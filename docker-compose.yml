@@ -18,6 +18,36 @@ services:
       timeout: 5s
       retries: 10
 
+  stirling-pdf:
+    image: frooodle/s-pdf:latest
+    container_name: ssa-stirling-pdf
+    restart: unless-stopped
+    environment:
+      DOCKER_ENABLE_SECURITY: "false"
+    expose:
+      - "8080"
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: ssa-n8n
+    profiles: ["n8n"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: n8n_db
+      DB_POSTGRESDB_USER: ${POSTGRES_USER:-ssa_admin}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:-ssa_dev_password}
+      WEBHOOK_HMAC_SECRET: ${WEBHOOK_HMAC_SECRET:-pt-ssa-local-dev-webhook-hmac-secret}
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+
   portal:
     build:
       context: .
@@ -30,6 +60,7 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-ssa_admin}:${POSTGRES_PASSWORD:-ssa_dev_password}@postgres:5432/${POSTGRES_DB:-ssa_erp}
       JWT_SECRET: ${JWT_SECRET}
+      AUTOMATION_MODE: ${AUTOMATION_MODE:-local_simulator}
       WEBHOOK_HMAC_SECRET: ${WEBHOOK_HMAC_SECRET:-pt-ssa-local-dev-webhook-hmac-secret}
       N8N_WEBHOOK_BASE_URL: ${N8N_WEBHOOK_BASE_URL:-http://n8n:5678/webhook}
       STIRLING_PDF_URL: ${STIRLING_PDF_URL:-http://stirling-pdf:8080}
@@ -50,3 +81,4 @@ services:
 
 volumes:
   postgres_data:
+  n8n_data:

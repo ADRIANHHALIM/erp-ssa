@@ -39,5 +39,7 @@ export async function GET(request: NextRequest) {
     }),
   ]);
 
-  return NextResponse.json({ aiTasks, outboxEvents, auditLogs });
+  const automationMode = process.env.AUTOMATION_MODE === 'n8n' ? 'n8n' : 'local_simulator';
+
+  return NextResponse.json({ automationMode, aiTasks, outboxEvents, auditLogs });
 }

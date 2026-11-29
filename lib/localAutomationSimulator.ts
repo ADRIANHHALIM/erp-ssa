@@ -1,0 +1,160 @@
+import type { WebhookOutbox } from '@prisma/client';
+import type { N8nCallbackPayload } from './n8nCallbackProcessor';
+
+export function simulateN8nWorkflow(outbox: WebhookOutbox): N8nCallbackPayload | null {
+  const payload = (outbox.payload ?? {}) as Record<string, unknown>;
+  const idempotencyKey = `sim-cb-${outbox.id}-${outbox.attempts + 1}`;
+
+  switch (outbox.eventType) {
+    case 'boq.audit_requested':
+    case 'boq.approved': {
+      const subtotalDirect = Number(payload.subtotalDirect ?? 0);
+      const mobilizationTotal = Number(payload.mobilizationTotal ?? 0);
+      const grandTotal = Number(payload.grandTotal ?? 0);
+      const regionCode = String(payload.regionCode ?? 'BANTEN-CIKANDE');
+      const title = String(payload.title ?? 'Structural BoQ');
+      const mobRatioPct =
+        subtotalDirect > 0
+          ? Number(((mobilizationTotal / subtotalDirect) * 100).toFixed(2))
+          : 0;
+
+      const highMob = mobRatioPct > 12;
+      const outsideBase = regionCode !== 'BANTEN-CIKANDE';
+      const riskLevel = highMob ? 'HIGH' : outsideBase ? 'MEDIUM' : 'LOW';
+      const finding = highMob
+        ? `Mobilization ratio (${mobRatioPct}%) exceeds 12% EPC threshold for ${regionCode}. Review trailer/barge freight quote.`
+        : outsideBase
+        ? `Regional index applied for ${regionCode} (mobilization ${mobRatioPct}% of direct cost). Ready for Estimator review.`
+        : `Workshop base pricing (${regionCode}) within standard 1.00x baseline (mobilization ${mobRatioPct}%).`;
+
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      const firstItemId =
+        items[0] && typeof (items[0] as Record<string, unknown>).id === 'string'
+          ? String((items[0] as Record<string, unknown>).id)
+          : null;
+
+      return {
+        idempotencyKey,
+        outboxId: outbox.id,
+        projectId: outbox.projectId,
+        agentName: 'SSA BoQ Price Auditor',
+        actionType: 'BOQ_PRICE_AUDIT',
+        summary: `${title} (${regionCode}): ${finding}`,
+        recommendation: {
+          boqId: payload.boqId ?? outbox.aggregateId,
+          regionCode,
+          riskLevel,
+          mobilizationRatioPercent: mobRatioPct,
+          grandTotal,
+          finding,
+        },
+        requiresHumanApproval: true,
+        ...(outbox.eventType === 'boq.audit_requested' && firstItemId
+          ? {
+              domainUpdate: {
+                type: 'BOQ_FLAG' as const,
+                entityId: firstItemId,
+                value: finding,
+              },
+            }
+          : {}),
+      };
+    }
+
+    case 'hr.leave_submitted': {
+      const leaveId = String(payload.leaveRequestId ?? outbox.aggregateId);
+      const employeeName = String(payload.employeeName ?? 'Site Personnel');
+      const jobTitle = String(payload.jobTitle ?? 'Technician');
+      const leaveType = String(payload.leaveType ?? 'ANNUAL');
+      const projectCode = String(payload.projectCode ?? 'PROJECT');
+      const headcount = Number(payload.activeSiteHeadcount ?? 1);
+
+      const caution = leaveType === 'PERMIT_TO_WORK' || headcount < 2;
+      const recommendationCode = caution ? 'CAUTION_REVIEW' : 'APPROVE';
+      const advisory = caution
+        ? `${recommendationCode}: ${leaveType} for ${employeeName} (${jobTitle}) on ${projectCode} (active headcount: ${headcount}). Verify backup coverage.`
+        : `${recommendationCode}: Site ${projectCode} headcount (${headcount}) can safely cover ${leaveType} for ${employeeName}.`;
+
+      return {
+        idempotencyKey,
+        outboxId: outbox.id,
+        projectId: outbox.projectId,
+        agentName: 'SSA HR Manpower Agent',
+        actionType: 'LEAVE_COVERAGE_CHECK',
+        summary: advisory,
+        recommendation: {
+          leaveRequestId: leaveId,
+          recommendationCode,
+          activeSiteHeadcount: headcount,
+          leaveType,
+          advisory,
+        },
+        requiresHumanApproval: true,
+        domainUpdate: {
+          type: 'LEAVE_RECOMMENDATION',
+          entityId: leaveId,
+          value: advisory,
+        },
+      };
+    }
+
+    case 'hr.payroll_dispatched': {
+      const payslipId = String(payload.payslipId ?? outbox.aggregateId);
+      const employeeName = String(payload.employeeName ?? 'Employee');
+      const employeeNik = String(payload.employeeNik ?? '');
+      const period = String(payload.period ?? '');
+
+      return {
+        idempotencyKey,
+        outboxId: outbox.id,
+        projectId: outbox.projectId,
+        agentName: 'SSA Payroll Dispatcher',
+        actionType: 'PAYSLIP_DISPATCH',
+        summary: `Dispatched encrypted payslip (${period}) for ${employeeName} (${employeeNik}).`,
+        recommendation: {
+          payslipId,
+          period,
+          passwordFormat: 'DDMMYYYY',
+          channel: 'local_simulator',
+        },
+        requiresHumanApproval: false,
+        domainUpdate: {
+          type: 'PAYSLIP_DISPATCHED',
+          entityId: payslipId,
+          value: 'SENT',
+        },
+      };
+    }
+
+    case 'procurement.po_issued': {
+      const prNumber = String(payload.prNumber ?? outbox.aggregateId);
+      const supplierName = String(payload.supplierName ?? 'Selected Vendor');
+      const awardedAmount = Number(payload.awardedAmount ?? 0);
+      const budgetEstimate = Number(payload.budgetEstimate ?? 0);
+      const withinBudget = budgetEstimate <= 0 || awardedAmount <= budgetEstimate;
+
+      return {
+        idempotencyKey,
+        outboxId: outbox.id,
+        projectId: outbox.projectId,
+        agentName: 'SSA Procurement Compliance Agent',
+        actionType: 'PO_COMPLIANCE_CHECK',
+        summary: `${prNumber} awarded to ${supplierName} (${
+          withinBudget ? 'within BoQ budget ceiling' : 'above BoQ budget ceiling'
+        }).`,
+        recommendation: {
+          prId: payload.prId ?? outbox.aggregateId,
+          prNumber,
+          supplierName,
+          awardedAmount,
+          budgetEstimate,
+          withinBudget,
+        },
+        requiresHumanApproval: true,
+      };
+    }
+
+    default:
+      return null;
+  }
+}

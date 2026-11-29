@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
+import { simulateN8nWorkflow } from './localAutomationSimulator';
+import { processVerifiedCallback } from './n8nCallbackProcessor';
 
 const REPLAY_WINDOW_SECONDS = 300; // 5 minutes
 
@@ -106,13 +108,54 @@ export async function dispatchOutboxById(outboxId: string): Promise<{
     return { id: outboxId, status: 'FAILED', error: 'Outbox row not found' };
   }
 
+  const secret = getWebhookSecret();
+  const mode = process.env.AUTOMATION_MODE === 'n8n' ? 'n8n' : 'local_simulator';
+
+  if (mode === 'local_simulator') {
+    try {
+      const simulated = simulateN8nWorkflow(row);
+      const timestamp = String(Math.floor(Date.now() / 1000));
+
+      if (simulated) {
+        const rawCb = JSON.stringify(simulated);
+        const cbSig = signWebhookPayload(timestamp, rawCb, secret);
+        const check = verifyWebhookSignature(timestamp, rawCb, cbSig, secret);
+        if (!check.valid) {
+          throw new Error(check.reason || 'HMAC self-verification failed');
+        }
+        await processVerifiedCallback(simulated);
+      }
+
+      await prisma.webhookOutbox.update({
+        where: { id: row.id },
+        data: {
+          status: 'DISPATCHED',
+          attempts: { increment: 1 },
+          lastError: null,
+        },
+      });
+      return { id: row.id, status: 'DISPATCHED' };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Simulator error';
+      await prisma.webhookOutbox.update({
+        where: { id: row.id },
+        data: {
+          status: 'FAILED',
+          attempts: { increment: 1 },
+          lastError: message.slice(0, 300),
+        },
+      });
+      return { id: row.id, status: 'FAILED', error: message };
+    }
+  }
+
   const baseUrl = (process.env.N8N_WEBHOOK_BASE_URL || 'http://n8n:5678/webhook').replace(/\/$/, '');
   const slug = EVENT_SLUG_MAP[row.eventType] ?? row.eventType.replace(/\./g, '-');
   const targetUrl = `${baseUrl}/${slug}`;
 
   const timestamp = String(Math.floor(Date.now() / 1000));
   const rawBody = JSON.stringify(row.payload);
-  const signature = signWebhookPayload(timestamp, rawBody, getWebhookSecret());
+  const signature = signWebhookPayload(timestamp, rawBody, secret);
 
   try {
     const controller = new AbortController();

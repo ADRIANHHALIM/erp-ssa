@@ -59,6 +59,7 @@ const OUTBOX_STYLE: Record<OutboxRow['status'], string> = {
 export default function AuditPage() {
   const { user, showToast } = useERP();
   const [activeTab, setActiveTab] = useState<'hitl' | 'outbox' | 'logs'>('hitl');
+  const [automationMode, setAutomationMode] = useState<'local_simulator' | 'n8n'>('local_simulator');
   const [aiTasks, setAiTasks] = useState<AiTaskRow[]>([]);
   const [outboxEvents, setOutboxEvents] = useState<OutboxRow[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([]);
@@ -81,6 +82,7 @@ export default function AuditPage() {
       const res = await fetch('/api/audit', { credentials: 'include' });
       if (res.ok) {
         const data = await res.json();
+        setAutomationMode(data.automationMode === 'n8n' ? 'n8n' : 'local_simulator');
         setAiTasks(data.aiTasks ?? []);
         setOutboxEvents(data.outboxEvents ?? []);
         setAuditLogs(data.auditLogs ?? []);
@@ -152,6 +154,24 @@ export default function AuditPage() {
             <ShieldCheck size={22} className="text-[#C2410C]" />
             <span>Webhook Outbox & AI HITL Audit</span>
           </h2>
+          <div className="mt-2">
+            <span
+              className={`inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-2.5 py-1 rounded border ${
+                automationMode === 'n8n'
+                  ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                  : 'bg-[#FFFFFF] text-[#1E242B] border-[#D6D8DC]'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  automationMode === 'n8n' ? 'bg-emerald-600' : 'bg-[#C2410C]'
+                }`}
+              />
+              {automationMode === 'n8n'
+                ? 'Automation Mode: Live n8n Orchestrator'
+                : 'Automation Mode: Local Simulator (n8n Webhook Contract Active)'}
+            </span>
+          </div>
         </div>
 
         {activeTab === 'outbox' && canDispatch && (
