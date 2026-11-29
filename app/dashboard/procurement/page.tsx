@@ -1,350 +1,460 @@
-// app/dashboard/procurement/page.tsx
 'use client';
 
-import React, { useState } from 'react';
-import { 
-  ClipboardList, 
-  Plus, 
-  Search, 
-  Truck, 
-  CheckCircle2, 
-  Clock, 
-  DollarSign, 
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  ClipboardList,
+  Plus,
+  CheckCircle2,
+  Award,
   X,
-  FileCheck,
-  Building,
-  ArrowRight
+  AlertCircle,
 } from 'lucide-react';
+import { useERP } from '@/lib/erpContext';
+import { formatIdr } from '@/lib/format';
 
-interface PurchaseOrder {
+interface SupplierRef {
   id: string;
-  vendor: string;
-  orderDate: string;
-  deliveryDate: string;
-  itemsSummary: string;
-  warehouse: string;
-  amount: number;
-  status: 'Draft' | 'Approved' | 'Shipped' | 'Received';
+  code: string;
+  name: string;
+  category: string;
+  paymentTerms: string | null;
+  rating: number;
 }
 
-const initialPOs: PurchaseOrder[] = [
-  { id: 'PO-2026-101', vendor: 'Silicon Micro Corp', orderDate: '2026-05-01', deliveryDate: '2026-05-10', itemsSummary: 'ARM Processor Chips 3.2GHz (x500)', warehouse: 'Central Distribution Hub', amount: 45000.00, status: 'Approved' },
-  { id: 'PO-2026-102', vendor: 'Global Logistics Supply', orderDate: '2026-04-28', deliveryDate: '2026-05-04', itemsSummary: 'Reinforced Shipping Cartons (x2000)', warehouse: 'West Coast Transit', amount: 6200.00, status: 'Shipped' },
-  { id: 'PO-2026-103', vendor: 'Apex Metals & Alloys', orderDate: '2026-04-25', deliveryDate: '2026-05-02', itemsSummary: 'CNC Aluminum Billet 6061-T6 (x80)', warehouse: 'Central Distribution Hub', amount: 18900.00, status: 'Received' },
-  { id: 'PO-2026-104', vendor: 'Omni Pack Solutions', orderDate: '2026-05-03', deliveryDate: '2026-05-15', itemsSummary: 'Biodegradable Bubble Wrap 500m', warehouse: 'EU Logistics Center', amount: 2400.00, status: 'Draft' },
-];
+interface VendorQuoteRow {
+  id: string;
+  prId: string;
+  supplierId: string;
+  quotedAmount: number;
+  leadTimeDays: number;
+  notes: string | null;
+  isSelected: boolean;
+  supplier: SupplierRef;
+}
+
+interface PurchaseRequestRow {
+  id: string;
+  prNumber: string;
+  projectId: string;
+  title: string;
+  status: 'DRAFT' | 'OPEN_BIDDING' | 'PO_ISSUED' | 'COMPLETED';
+  totalEstimate: number;
+  createdAt: string;
+  project: { id: string; code: string; name: string };
+  boqHeader: { id: string; title: string; version: number; grandTotal: number } | null;
+  vendorQuotes: VendorQuoteRow[];
+}
+
+const PR_STATUS_STYLE: Record<PurchaseRequestRow['status'], string> = {
+  DRAFT: 'bg-[#F7F6F2] text-[#1E242B] border-[#D6D8DC]',
+  OPEN_BIDDING: 'bg-amber-50 text-amber-900 border-amber-300',
+  PO_ISSUED: 'bg-emerald-50 text-emerald-900 border-emerald-300',
+  COMPLETED: 'bg-[#1E242B] text-white border-[#1E242B]',
+};
 
 export default function ProcurementPage() {
-  const [orders, setOrders] = useState<PurchaseOrder[]>(initialPOs);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterStatus, setFilterStatus] = useState<string>('All');
-  
-  // Modal for new PO
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [formData, setFormData] = useState({
-    vendor: 'Silicon Micro Corp',
-    deliveryDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-    itemsSummary: '',
-    warehouse: 'Central Distribution Hub',
-    amount: '',
+  const { user, activeProjectId, activeProject, showToast } = useERP();
+  const [prs, setPrs] = useState<PurchaseRequestRow[]>([]);
+  const [suppliers, setSuppliers] = useState<SupplierRef[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showAllProjects, setShowAllProjects] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [quoteModalPr, setQuoteModalPr] = useState<PurchaseRequestRow | null>(null);
+  const [quoteForm, setQuoteForm] = useState({
+    supplierId: '',
+    quotedAmount: '',
+    leadTimeDays: '14',
+    notes: '',
   });
 
-  const totalCommittedSpend = orders.reduce((sum, o) => sum + o.amount, 0);
+  const canManageQuotes = user ? ['PROCUREMENT', 'HR_ADMIN'].includes(user.role) : false;
 
-  const filteredOrders = orders.filter(o => {
-    const matchStatus = filterStatus === 'All' || o.status === filterStatus;
-    const matchSearch = o.vendor.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      o.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      o.itemsSummary.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchStatus && matchSearch;
-  });
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const query = !showAllProjects && activeProjectId ? `?projectId=${encodeURIComponent(activeProjectId)}` : '';
+      const [prRes, supRes] = await Promise.all([
+        fetch(`/api/procurement${query}`, { credentials: 'include' }),
+        fetch('/api/suppliers', { credentials: 'include' }),
+      ]);
 
-  const handleCreatePO = (e: React.FormEvent) => {
+      if (prRes.ok) {
+        const data = await prRes.json();
+        setPrs(data.purchaseRequests ?? []);
+      }
+      if (supRes.ok) {
+        const sData = await supRes.json();
+        const loadedSups: SupplierRef[] = sData.suppliers ?? [];
+        setSuppliers(loadedSups);
+        if (loadedSups.length > 0) {
+          setQuoteForm((prev) => ({ ...prev, supplierId: prev.supplierId || loadedSups[0].id }));
+        }
+      }
+    } catch {
+      setErrorMsg('Failed to load procurement records.');
+    } finally {
+      setLoading(false);
+    }
+  }, [activeProjectId, showAllProjects]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleSubmitQuote = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newPO: PurchaseOrder = {
-      id: `PO-2026-10${orders.length + 5}`,
-      vendor: formData.vendor,
-      orderDate: new Date().toISOString().split('T')[0],
-      deliveryDate: formData.deliveryDate,
-      itemsSummary: formData.itemsSummary || 'General Stock Replenishment',
-      warehouse: formData.warehouse,
-      amount: parseFloat(formData.amount) || 1000,
-      status: 'Draft',
-    };
+    if (!quoteModalPr) return;
+    setBusyId('quote-submit');
+    setErrorMsg(null);
 
-    setOrders([newPO, ...orders]);
-    setIsModalOpen(false);
-    setFormData({
-      vendor: 'Silicon Micro Corp',
-      deliveryDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-      itemsSummary: '',
-      warehouse: 'Central Distribution Hub',
-      amount: '',
-    });
+    try {
+      const res = await fetch(`/api/procurement/${quoteModalPr.id}/quotes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          supplierId: quoteForm.supplierId,
+          quotedAmount: Number(quoteForm.quotedAmount),
+          leadTimeDays: Number(quoteForm.leadTimeDays),
+          notes: quoteForm.notes || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Failed to submit quote');
+        return;
+      }
+      setQuoteModalPr(null);
+      setQuoteForm((prev) => ({ ...prev, quotedAmount: '', notes: '' }));
+      showToast('Vendor quotation recorded');
+      await loadData();
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  const handleAdvanceStatus = (id: string) => {
-    setOrders(orders.map(o => {
-      if (o.id === id) {
-        if (o.status === 'Draft') return { ...o, status: 'Approved' };
-        if (o.status === 'Approved') return { ...o, status: 'Shipped' };
-        if (o.status === 'Shipped') return { ...o, status: 'Received' };
+  const handleAwardPo = async (prId: string, quoteId: string) => {
+    setBusyId(quoteId);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/procurement/${prId}/award`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ quoteId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Failed to award PO');
+        return;
       }
-      return o;
-    }));
+      showToast('PO Awarded & WebhookOutbox event queued');
+      await loadData();
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
-    <div className="space-y-8 fade-in">
-      {/* Header */}
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-2xl font-bold text-white tracking-tight">Procurement & Purchase Orders</h2>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-300 border border-blue-500/20">
-              Supply Chain
-            </span>
-          </div>
-          <p className="text-zinc-400 text-sm mt-1">
-            Vendor purchase requisitions, automated PO generation, goods receiving & 3-way matching.
+          <p className="text-xs font-mono uppercase tracking-wider text-[#525B66]">
+            Supply Chain & Vendor Bidding · {showAllProjects ? 'All Projects' : activeProject?.code ?? 'Active Project'}
           </p>
+          <h2 className="text-2xl font-bold text-[#1E242B] mt-0.5 flex items-center gap-2">
+            <ClipboardList size={22} className="text-[#C2410C]" />
+            <span>Procurement & Vendor Comparison Matrix</span>
+          </h2>
         </div>
 
-        <button 
-          onClick={() => setIsModalOpen(true)}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-medium shadow-[0_0_15px_rgba(59,130,246,0.3)] flex items-center gap-2 transition-all"
+        <button
+          type="button"
+          onClick={() => setShowAllProjects((prev) => !prev)}
+          className="min-h-[44px] px-4 py-2 rounded-lg border border-[#D6D8DC] bg-[#FFFFFF] hover:border-[#C2410C] text-sm font-medium text-[#1E242B] cursor-pointer"
         >
-          <Plus size={16} /> Create Purchase Order
+          {showAllProjects ? `Filter: ${activeProject?.code ?? 'Current'}` : 'Show All Projects'}
         </button>
       </div>
 
-      {/* Procurement Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-[#0a0a0a] border border-white/[0.05] p-5 rounded-2xl">
-          <div className="flex justify-between items-start mb-2">
-            <span className="text-xs font-medium text-zinc-400">Total Purchase Commitments</span>
-            <span className="p-1.5 rounded-lg bg-blue-500/10 text-blue-400">
-              <DollarSign size={16} />
-            </span>
-          </div>
-          <h3 className="text-2xl font-bold text-white">${totalCommittedSpend.toLocaleString('en-US', { minimumFractionDigits: 2 })}</h3>
-          <p className="text-xs text-zinc-500 mt-1">Active vendor orders</p>
+      {errorMsg && (
+        <div
+          role="alert"
+          className="flex items-center gap-2.5 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
+          <AlertCircle size={18} className="shrink-0 text-red-700" />
+          <span>{errorMsg}</span>
         </div>
+      )}
 
-        <div className="bg-[#0a0a0a] border border-white/[0.05] p-5 rounded-2xl">
-          <div className="flex justify-between items-start mb-2">
-            <span className="text-xs font-medium text-zinc-400">Pending Goods Receipt</span>
-            <span className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
-              <Truck size={16} />
-            </span>
-          </div>
-          <h3 className="text-2xl font-bold text-white">
-            {orders.filter(o => o.status === 'Approved' || o.status === 'Shipped').length} POs
-          </h3>
-          <p className="text-xs text-amber-400 mt-1">En route to warehouses</p>
+      {loading ? (
+        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-10 text-center text-sm text-[#525B66]">
+          Loading Purchase Requests & Vendor Quotes...
         </div>
-
-        <div className="bg-[#0a0a0a] border border-white/[0.05] p-5 rounded-2xl">
-          <div className="flex justify-between items-start mb-2">
-            <span className="text-xs font-medium text-zinc-400">Vendor Fulfillment Rate</span>
-            <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
-              <FileCheck size={16} />
-            </span>
-          </div>
-          <h3 className="text-2xl font-bold text-white">96.8%</h3>
-          <p className="text-xs text-emerald-400 mt-1">On-time delivery average</p>
+      ) : prs.length === 0 ? (
+        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-8 text-center">
+          <p className="text-sm font-semibold text-[#1E242B]">
+            No Purchase Requests for {showAllProjects ? 'any project' : activeProject?.code}.
+          </p>
+          <p className="text-xs text-[#525B66] mt-1">
+            Approve a structural BoQ and click &ldquo;Convert to Purchase Request&rdquo; to initiate vendor bidding.
+          </p>
         </div>
+      ) : (
+        <div className="space-y-6">
+          {prs.map((pr) => {
+            const lowestAmount =
+              pr.vendorQuotes.length > 0
+                ? Math.min(...pr.vendorQuotes.map((q) => q.quotedAmount))
+                : null;
 
-        <div className="bg-[#0a0a0a] border border-white/[0.05] p-5 rounded-2xl">
-          <div className="flex justify-between items-start mb-2">
-            <span className="text-xs font-medium text-zinc-400">3-Way Match Success</span>
-            <span className="p-1.5 rounded-lg bg-violet-500/10 text-violet-400">
-              <CheckCircle2 size={16} />
-            </span>
-          </div>
-          <h3 className="text-2xl font-bold text-white">100%</h3>
-          <p className="text-xs text-zinc-500 mt-1">PO vs GRN vs Invoice</p>
-        </div>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-white/[0.06] pb-4">
-        <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto">
-          {['All', 'Draft', 'Approved', 'Shipped', 'Received'].map(status => (
-            <button
-              key={status}
-              onClick={() => setFilterStatus(status)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                filterStatus === status
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-white/[0.03] text-zinc-400 hover:text-white'
-              }`}
-            >
-              {status}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative w-full sm:w-72">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
-          <input 
-            type="text"
-            placeholder="Search vendor or PO #..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-[#0a0a0a] border border-white/[0.08] rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-blue-500"
-          />
-        </div>
-      </div>
-
-      {/* Purchase Orders Table */}
-      <div className="bg-[#0a0a0a] border border-white/[0.06] rounded-2xl overflow-hidden shadow-xl">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-white/[0.06] bg-white/[0.02] text-xs font-semibold text-zinc-400 uppercase tracking-wider">
-                <th className="py-4 px-6">PO Number</th>
-                <th className="py-4 px-6">Vendor Name</th>
-                <th className="py-4 px-6">Items Description</th>
-                <th className="py-4 px-6">Delivery Hub</th>
-                <th className="py-4 px-6">Promised Date</th>
-                <th className="py-4 px-6 text-right">Amount (USD)</th>
-                <th className="py-4 px-6 text-center">Status</th>
-                <th className="py-4 px-6 text-right">Workflow</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.04]">
-              {filteredOrders.map(po => (
-                <tr key={po.id} className="hover:bg-white/[0.02] transition-colors">
-                  <td className="py-4 px-6 font-mono text-blue-400 font-bold">{po.id}</td>
-                  <td className="py-4 px-6 font-medium text-white">{po.vendor}</td>
-                  <td className="py-4 px-6 text-zinc-300">{po.itemsSummary}</td>
-                  <td className="py-4 px-6 text-zinc-400">{po.warehouse}</td>
-                  <td className="py-4 px-6 text-zinc-400">{po.deliveryDate}</td>
-                  <td className="py-4 px-6 text-right font-mono font-bold text-white">
-                    ${po.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                  </td>
-                  <td className="py-4 px-6 text-center">
-                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                      po.status === 'Received' ? 'bg-emerald-500/10 text-emerald-400' :
-                      po.status === 'Shipped' ? 'bg-blue-500/10 text-blue-400' :
-                      po.status === 'Approved' ? 'bg-purple-500/10 text-purple-400' :
-                      'bg-zinc-800 text-zinc-400'
-                    }`}>
-                      {po.status}
-                    </span>
-                  </td>
-                  <td className="py-4 px-6 text-right">
-                    {po.status !== 'Received' ? (
-                      <button
-                        onClick={() => handleAdvanceStatus(po.id)}
-                        className="px-3 py-1 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1"
-                      >
-                        {po.status === 'Draft' ? 'Approve' : po.status === 'Approved' ? 'Mark Shipped' : 'Receive GRN'}
-                        <ArrowRight size={12} />
-                      </button>
-                    ) : (
-                      <span className="text-xs text-emerald-400 font-medium inline-flex items-center gap-1">
-                        <CheckCircle2 size={14} /> Stock Received
+            return (
+              <div
+                key={pr.id}
+                className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl overflow-hidden"
+              >
+                <div className="p-5 border-b border-[#D6D8DC] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded bg-[#1E242B] text-white tabular-nums">
+                        {pr.prNumber}
                       </span>
+                      <span
+                        className={`text-xs font-mono font-semibold px-2.5 py-0.5 rounded border ${PR_STATUS_STYLE[pr.status]}`}
+                      >
+                        {pr.status}
+                      </span>
+                      <span className="text-xs font-mono text-[#525B66]">{pr.project.code}</span>
+                    </div>
+                    <h3 className="text-base font-bold text-[#1E242B] mt-2">{pr.title}</h3>
+                    {pr.boqHeader && (
+                      <p className="text-xs text-[#525B66] mt-0.5">
+                        Source BoQ: {pr.boqHeader.title} (v{pr.boqHeader.version})
+                      </p>
                     )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                  </div>
 
-      {/* Modal for Creating PO */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-[#121214] border border-white/[0.1] rounded-2xl w-full max-w-lg p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
-              <h3 className="text-lg font-bold text-white">Issue Vendor Purchase Order (PO)</h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-zinc-400 hover:text-white">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-4 py-2 text-right">
+                      <span className="block text-[11px] font-medium text-[#525B66]">
+                        BoQ Budget Ceiling
+                      </span>
+                      <span className="text-base font-bold text-[#1E242B] font-mono tabular-nums">
+                        {formatIdr(pr.totalEstimate)}
+                      </span>
+                    </div>
+
+                    {canManageQuotes && pr.status === 'OPEN_BIDDING' && (
+                      <button
+                        type="button"
+                        onClick={() => setQuoteModalPr(pr)}
+                        className="min-h-[44px] px-4 py-2 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg flex items-center gap-2 cursor-pointer"
+                      >
+                        <Plus size={16} />
+                        <span>Add Vendor Quote</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Vendor Comparison Matrix */}
+                <div className="overflow-x-auto">
+                  {pr.vendorQuotes.length === 0 ? (
+                    <div className="p-6 text-sm text-[#525B66]">
+                      No vendor quotations submitted yet. Add quotes from qualified EPC suppliers to compare bids.
+                    </div>
+                  ) : (
+                    <table className="w-full text-sm text-left">
+                      <thead className="bg-[#F7F6F2] border-b border-[#D6D8DC] text-xs font-mono uppercase text-[#525B66]">
+                        <tr>
+                          <th className="px-4 py-3">Supplier</th>
+                          <th className="px-4 py-3">Payment Terms</th>
+                          <th className="px-4 py-3 text-right">Quoted Amount (IDR)</th>
+                          <th className="px-4 py-3 text-right">Variance vs Budget</th>
+                          <th className="px-4 py-3 text-right">Lead Time</th>
+                          <th className="px-4 py-3 text-right">Decision</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#D6D8DC]">
+                        {pr.vendorQuotes.map((q) => {
+                          const variance = q.quotedAmount - pr.totalEstimate;
+                          const variancePct =
+                            pr.totalEstimate > 0
+                              ? ((variance / pr.totalEstimate) * 100).toFixed(1)
+                              : '0.0';
+                          const isLowest = lowestAmount !== null && q.quotedAmount === lowestAmount;
+
+                          return (
+                            <tr
+                              key={q.id}
+                              className={q.isSelected ? 'bg-emerald-50/60' : 'hover:bg-[#F7F6F2]/60'}
+                            >
+                              <td className="px-4 py-3.5">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-semibold text-[#1E242B]">
+                                    {q.supplier.name}
+                                  </span>
+                                  {isLowest && (
+                                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
+                                      LOWEST COST
+                                    </span>
+                                  )}
+                                  {q.isSelected && (
+                                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#1E242B] text-white flex items-center gap-1">
+                                      <CheckCircle2 size={11} /> AWARDED
+                                    </span>
+                                  )}
+                                </div>
+                                {q.notes && (
+                                  <p className="text-xs text-[#525B66] mt-0.5">{q.notes}</p>
+                                )}
+                              </td>
+                              <td className="px-4 py-3.5 text-xs font-mono text-[#525B66]">
+                                {q.supplier.paymentTerms ?? 'NET 30'}
+                              </td>
+                              <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-[#1E242B]">
+                                {formatIdr(q.quotedAmount)}
+                              </td>
+                              <td className="px-4 py-3.5 text-right font-mono text-xs tabular-nums">
+                                <span
+                                  className={
+                                    variance <= 0 ? 'text-emerald-800 font-semibold' : 'text-[#C2410C] font-semibold'
+                                  }
+                                >
+                                  {variance > 0 ? '+' : ''}
+                                  {variancePct}%
+                                </span>
+                              </td>
+                              <td className="px-4 py-3.5 text-right font-mono tabular-nums text-[#1E242B]">
+                                {q.leadTimeDays} days
+                              </td>
+                              <td className="px-4 py-3.5 text-right">
+                                {pr.status === 'OPEN_BIDDING' && canManageQuotes ? (
+                                  <button
+                                    type="button"
+                                    disabled={busyId !== null}
+                                    onClick={() => handleAwardPo(pr.id, q.id)}
+                                    className="min-h-[44px] px-3.5 py-2 bg-[#1E242B] hover:bg-[#C2410C] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                                  >
+                                    <Award size={14} />
+                                    <span>{busyId === q.id ? 'Awarding...' : 'Award PO'}</span>
+                                  </button>
+                                ) : q.isSelected ? (
+                                  <span className="text-xs font-mono font-semibold text-emerald-900">
+                                    PO Issued
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-[#525B66]">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add Vendor Quote Modal */}
+      {quoteModalPr && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl w-full max-w-md p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-[#D6D8DC]">
+              <div>
+                <h3 className="text-base font-bold text-[#1E242B]">Submit Vendor Quote</h3>
+                <p className="text-xs font-mono text-[#525B66]">{quoteModalPr.prNumber}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQuoteModalPr(null)}
+                aria-label="Close quote modal"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#525B66] hover:text-[#1E242B] cursor-pointer"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleCreatePO} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-zinc-300">Supplier / Vendor</label>
-                <input 
+            <form onSubmit={handleSubmitQuote} className="mt-4 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-[#1E242B] mb-1">Supplier</label>
+                <select
+                  value={quoteForm.supplierId}
+                  onChange={(e) => setQuoteForm({ ...quoteForm, supplierId: e.target.value })}
+                  className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm text-[#1E242B]"
+                  required
+                >
+                  {suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      [{s.code}] {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#1E242B] mb-1">
+                  Quoted Amount (IDR)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1000"
+                  value={quoteForm.quotedAmount}
+                  onChange={(e) => setQuoteForm({ ...quoteForm, quotedAmount: e.target.value })}
+                  placeholder={String(quoteModalPr.totalEstimate)}
+                  className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono tabular-nums text-[#1E242B]"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#1E242B] mb-1">
+                  Lead Time (Days)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="365"
+                  value={quoteForm.leadTimeDays}
+                  onChange={(e) => setQuoteForm({ ...quoteForm, leadTimeDays: e.target.value })}
+                  className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono tabular-nums text-[#1E242B]"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#1E242B] mb-1">Notes</label>
+                <input
                   type="text"
-                  required
-                  value={formData.vendor}
-                  onChange={(e) => setFormData({ ...formData, vendor: e.target.value })}
-                  className="w-full bg-white/[0.03] border border-white/[0.08] rounded-xl px-3.5 py-2 text-sm text-white"
+                  value={quoteForm.notes}
+                  onChange={(e) => setQuoteForm({ ...quoteForm, notes: e.target.value })}
+                  placeholder="Delivery terms, mill cert, warranty"
+                  className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm text-[#1E242B]"
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-zinc-300">Items / Materials Requisition Description</label>
-                <textarea 
-                  required
-                  rows={2}
-                  value={formData.itemsSummary}
-                  onChange={(e) => setFormData({ ...formData, itemsSummary: e.target.value })}
-                  placeholder="e.g. 100x Electronic Control Modules (Part #ECM-491)"
-                  className="w-full bg-white/[0.03] border border-white/[0.08] rounded-xl px-3.5 py-2 text-sm text-white resize-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-zinc-300">Receiving Warehouse Hub</label>
-                  <select
-                    value={formData.warehouse}
-                    onChange={(e) => setFormData({ ...formData, warehouse: e.target.value })}
-                    className="w-full bg-[#0a0a0a] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white"
-                  >
-                    <option value="Central Distribution Hub">Central Distribution Hub</option>
-                    <option value="West Coast Transit">West Coast Transit</option>
-                    <option value="EU Logistics Center">EU Logistics Center</option>
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-zinc-300">Expected Delivery</label>
-                  <input 
-                    type="date"
-                    required
-                    value={formData.deliveryDate}
-                    onChange={(e) => setFormData({ ...formData, deliveryDate: e.target.value })}
-                    className="w-full bg-white/[0.03] border border-white/[0.08] rounded-xl px-3.5 py-2 text-sm text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-zinc-300">Total Purchase Order Value (USD)</label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 font-bold">$</span>
-                  <input 
-                    type="number"
-                    step="0.01"
-                    required
-                    placeholder="0.00"
-                    value={formData.amount}
-                    onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                    className="w-full pl-8 pr-4 py-2 bg-white/[0.03] border border-white/[0.08] rounded-xl text-white font-bold"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-3 border-t border-white/[0.06]">
+              <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 bg-white/[0.04] text-zinc-300 rounded-xl text-sm"
+                  onClick={() => setQuoteModalPr(null)}
+                  className="min-h-[44px] px-4 rounded-lg border border-[#D6D8DC] text-sm font-medium text-[#1E242B] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl text-sm shadow-md"
+                  disabled={busyId === 'quote-submit'}
+                  className="min-h-[44px] px-5 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg cursor-pointer"
                 >
-                  Generate PO Document
+                  {busyId === 'quote-submit' ? 'Saving...' : 'Save Quote'}
                 </button>
               </div>
             </form>

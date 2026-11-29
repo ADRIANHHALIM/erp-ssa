@@ -1,160 +1,310 @@
 'use client';
 
-import { useState } from 'react';
-import { Truck, Search, MoreHorizontal, Edit, Trash2, X, Plus, Mail, Phone, MapPin } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Truck, Plus, Star, X, AlertCircle } from 'lucide-react';
+import { useERP } from '@/lib/erpContext';
 
-const initialSuppliers = [
-  { id: 'SUP-001', name: 'Apex Electronics Mfg', email: 'orders@apexelectronics.com', phone: '+1 (555) 992-1020', address: 'Shenzhen, China' },
-  { id: 'SUP-002', name: 'OfficeStyle Furniture', email: 'wholesale@officestyle.net', phone: '+1 (555) 443-2211', address: 'Grand Rapids, MI' },
-];
+interface SupplierRow {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  npwp: string | null;
+  email: string | null;
+  phone: string | null;
+  paymentTerms: string | null;
+  rating: number;
+}
 
 export default function SuppliersPage() {
-  const [suppliers, setSuppliers] = useState(initialSuppliers);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
-  
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [formData, setFormData] = useState({ name: '', email: '', phone: '', address: '' });
+  const { user, showToast } = useERP();
+  const [suppliers, setSuppliers] = useState<SupplierRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleAddClick = () => {
-    setEditingId(null);
-    setFormData({ name: '', email: '', phone: '', address: '' });
-    setIsModalOpen(true);
-  };
+  const [form, setForm] = useState({
+    code: '',
+    name: '',
+    category: 'Structural Steel Mill',
+    npwp: '',
+    email: '',
+    phone: '',
+    paymentTerms: 'NET 30',
+  });
 
-  const handleEditClick = (s: any) => {
-    setEditingId(s.id);
-    setFormData({ name: s.name, email: s.email, phone: s.phone, address: s.address });
-    setIsModalOpen(true);
-    setActiveDropdown(null);
-  };
+  const canCreate = user ? ['PROCUREMENT', 'HR_ADMIN'].includes(user.role) : false;
 
-  const handleDeleteClick = (id: string) => {
-    setSuppliers(suppliers.filter(s => s.id !== id));
-    setActiveDropdown(null);
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editingId) {
-      setSuppliers(suppliers.map(s => s.id === editingId ? { ...formData, id: editingId } : s));
-    } else {
-      const newId = `SUP-00${suppliers.length + 1}`;
-      setSuppliers([{ ...formData, id: newId }, ...suppliers]);
+  const loadSuppliers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/suppliers', { credentials: 'include' });
+      if (res.ok) {
+        const data = await res.json();
+        setSuppliers(data.suppliers ?? []);
+      }
+    } finally {
+      setLoading(false);
     }
-    setIsModalOpen(false);
+  }, []);
+
+  useEffect(() => {
+    loadSuppliers();
+  }, [loadSuppliers]);
+
+  const categories = ['ALL', ...Array.from(new Set(suppliers.map((s) => s.category)))];
+  const filtered =
+    categoryFilter === 'ALL' ? suppliers : suppliers.filter((s) => s.category === categoryFilter);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/suppliers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(form),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Failed to create supplier');
+        return;
+      }
+      setModalOpen(false);
+      setForm({
+        code: '',
+        name: '',
+        category: 'Structural Steel Mill',
+        npwp: '',
+        email: '',
+        phone: '',
+        paymentTerms: 'NET 30',
+      });
+      showToast('Qualified EPC supplier registered');
+      await loadSuppliers();
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <div className="space-y-6 relative">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-white tracking-tight">Suppliers</h2>
-          <p className="text-zinc-400 text-sm mt-1">Manage vendor details and supply chain contacts.</p>
+          <p className="text-xs font-mono uppercase tracking-wider text-[#525B66]">
+            Vendor Qualification & Master Registry
+          </p>
+          <h2 className="text-2xl font-bold text-[#1E242B] mt-0.5 flex items-center gap-2">
+            <Truck size={22} className="text-[#C2410C]" />
+            <span>EPC Suppliers & Subcontractors</span>
+          </h2>
         </div>
-        <button 
-          onClick={handleAddClick}
-          className="flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-sm font-medium rounded-xl shadow-[0_0_15px_rgba(139,92,246,0.3)] transition-all"
-        >
-          <Plus size={16} /> Add Supplier
-        </button>
+
+        {canCreate && (
+          <button
+            type="button"
+            onClick={() => {
+              setErrorMsg(null);
+              setForm((prev) => ({
+                ...prev,
+                code: `SUP-SSA-00${suppliers.length + 1}`,
+              }));
+              setModalOpen(true);
+            }}
+            className="min-h-[44px] px-4 py-2 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg flex items-center gap-2 cursor-pointer"
+          >
+            <Plus size={16} />
+            <span>Register Supplier</span>
+          </button>
+        )}
       </div>
 
-      <div className="bg-[#0a0a0a] border border-white/[0.05] rounded-2xl overflow-visible">
-        <div className="p-4 border-b border-white/[0.05]">
-          <div className="relative max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" size={16} />
-            <input 
-              type="text" 
-              placeholder="Search suppliers..." 
-              className="w-full bg-white/[0.02] border border-white/[0.05] rounded-xl pl-10 pr-4 py-2 text-sm text-zinc-200 focus:outline-none focus:border-violet-500/50 transition-all"
-            />
-          </div>
-        </div>
+      <div className="flex flex-wrap gap-2">
+        {categories.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            onClick={() => setCategoryFilter(cat)}
+            className={`min-h-[44px] px-3.5 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+              categoryFilter === cat
+                ? 'bg-[#1E242B] text-white border-[#1E242B]'
+                : 'bg-[#FFFFFF] text-[#1E242B] border-[#D6D8DC] hover:border-[#C2410C]'
+            }`}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
 
-        <div className="overflow-x-auto min-h-[300px]">
-          <table className="w-full text-sm text-left">
-            <thead className="text-xs text-zinc-500 uppercase bg-white/[0.02] border-b border-white/[0.05]">
-              <tr>
-                <th className="px-6 py-4 font-medium">Vendor Name</th>
-                <th className="px-6 py-4 font-medium">Contact Details</th>
-                <th className="px-6 py-4 font-medium">Location</th>
-                <th className="px-6 py-4 font-medium text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.05]">
-              {suppliers.map((s) => (
-                <tr key={s.id} className="hover:bg-white/[0.02] transition-colors group">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-zinc-900 border border-white/[0.05] flex items-center justify-center shrink-0">
-                        <Truck size={14} className="text-zinc-400" />
-                      </div>
-                      <div>
-                        <p className="font-medium text-zinc-200">{s.name}</p>
-                        <p className="text-xs text-zinc-500">{s.id}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 text-zinc-400"><Mail size={12} /> {s.email}</div>
-                      <div className="flex items-center gap-2 text-zinc-400"><Phone size={12} /> {s.phone}</div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-zinc-400">
-                    <div className="flex items-center gap-2"><MapPin size={12} /> {s.address}</div>
-                  </td>
-                  <td className="px-6 py-4 text-right relative">
-                    <button 
-                      onClick={() => setActiveDropdown(activeDropdown === s.id ? null : s.id)}
-                      className="p-1.5 text-zinc-500 hover:text-white hover:bg-white/[0.1] rounded-lg transition-colors focus:outline-none"
-                    >
-                      <MoreHorizontal size={16} />
-                    </button>
-                    {activeDropdown === s.id && (
-                      <div className="absolute right-8 top-10 w-36 bg-[#121212] border border-white/[0.1] rounded-xl shadow-2xl z-20 py-1 overflow-hidden">
-                        <button onClick={() => handleEditClick(s)} className="w-full px-4 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white flex items-center gap-2"><Edit size={14} /> Edit</button>
-                        <button onClick={() => handleDeleteClick(s.id)} className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 flex items-center gap-2"><Trash2 size={14} /> Delete</button>
-                      </div>
-                    )}
-                  </td>
+      <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl overflow-hidden">
+        {loading ? (
+          <div className="p-8 text-center text-sm text-[#525B66]">Loading suppliers...</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-[#F7F6F2] border-b border-[#D6D8DC] text-xs font-mono uppercase text-[#525B66]">
+                <tr>
+                  <th className="px-4 py-3.5">Code</th>
+                  <th className="px-4 py-3.5">Supplier Name</th>
+                  <th className="px-4 py-3.5">Category</th>
+                  <th className="px-4 py-3.5">NPWP</th>
+                  <th className="px-4 py-3.5">Payment Terms</th>
+                  <th className="px-4 py-3.5 text-right">Rating</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-[#D6D8DC]">
+                {filtered.map((sup) => (
+                  <tr key={sup.id} className="hover:bg-[#F7F6F2]/60">
+                    <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[#1E242B]">
+                      {sup.code}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <span className="font-semibold text-[#1E242B] block">{sup.name}</span>
+                      <span className="text-xs text-[#525B66]">
+                        {sup.email ?? '—'} {sup.phone ? `· ${sup.phone}` : ''}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 text-xs text-[#1E242B]">{sup.category}</td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-[#525B66] tabular-nums">
+                      {sup.npwp ?? '—'}
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-[#1E242B]">
+                      {sup.paymentTerms ?? 'NET 30'}
+                    </td>
+                    <td className="px-4 py-3.5 text-right font-mono tabular-nums">
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#1E242B]">
+                        <Star size={13} className="text-[#C2410C] fill-[#C2410C]" />
+                        {sup.rating.toFixed(1)}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0a0a0a] border border-white/[0.1] rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col">
-            <div className="px-6 py-4 border-b border-white/[0.05] flex justify-between items-center bg-white/[0.01]">
-              <h3 className="text-lg font-semibold text-white">{editingId ? 'Edit Supplier' : 'Add New Supplier'}</h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-zinc-500 hover:text-white"><X size={20} /></button>
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl w-full max-w-md p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-[#D6D8DC]">
+              <h3 className="text-base font-bold text-[#1E242B]">Register EPC Supplier</h3>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                aria-label="Close modal"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#525B66] cursor-pointer"
+              >
+                <X size={18} />
+              </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">Supplier / Company Name</label>
-                <input required type="text" value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} className="w-full bg-white/[0.02] border border-white/[0.05] rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-violet-500/50" />
+
+            {errorMsg && (
+              <div className="mt-3 flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900">
+                <AlertCircle size={15} />
+                <span>{errorMsg}</span>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">Email Address</label>
-                <input required type="email" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} className="w-full bg-white/[0.02] border border-white/[0.05] rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-violet-500/50" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">Phone Number</label>
-                  <input required type="text" value={formData.phone} onChange={(e) => setFormData({...formData, phone: e.target.value})} className="w-full bg-white/[0.02] border border-white/[0.05] rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-violet-500/50" />
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#1E242B] mb-1">Code</label>
+                  <input
+                    type="text"
+                    value={form.code}
+                    onChange={(e) => setForm({ ...form, code: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono"
+                    required
+                  />
                 </div>
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">Location / Address</label>
-                  <input required type="text" value={formData.address} onChange={(e) => setFormData({...formData, address: e.target.value})} className="w-full bg-white/[0.02] border border-white/[0.05] rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-violet-500/50" />
+                <div>
+                  <label className="block text-xs font-medium text-[#1E242B] mb-1">Category</label>
+                  <input
+                    type="text"
+                    value={form.category}
+                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
+                    required
+                  />
                 </div>
               </div>
-              <div className="pt-4 flex justify-end gap-3 mt-4">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-sm text-zinc-300 hover:text-white bg-white/[0.02] border border-white/[0.05] rounded-xl">Cancel</button>
-                <button type="submit" className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-sm font-medium rounded-xl shadow-[0_0_15px_rgba(139,92,246,0.3)]">Save</button>
+
+              <div>
+                <label className="block text-xs font-medium text-[#1E242B] mb-1">Company Name</label>
+                <input
+                  type="text"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#1E242B] mb-1">NPWP</label>
+                  <input
+                    type="text"
+                    value={form.npwp}
+                    onChange={(e) => setForm({ ...form, npwp: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#1E242B] mb-1">
+                    Payment Terms
+                  </label>
+                  <input
+                    type="text"
+                    value={form.paymentTerms}
+                    onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#1E242B] mb-1">Email</label>
+                  <input
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#1E242B] mb-1">Phone</label>
+                  <input
+                    type="text"
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="min-h-[44px] px-4 rounded-lg border border-[#D6D8DC] text-sm font-medium text-[#1E242B] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="min-h-[44px] px-5 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg cursor-pointer"
+                >
+                  {busy ? 'Saving...' : 'Save Supplier'}
+                </button>
               </div>
             </form>
           </div>

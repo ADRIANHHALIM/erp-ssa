@@ -286,15 +286,48 @@ async function main() {
     },
   ];
 
+  const suppliersByCode = new Map<string, string>();
   for (const s of supplierSeeds) {
-    await prisma.supplier.upsert({
+    const record = await prisma.supplier.upsert({
       where: { code: s.code },
       update: s,
       create: s,
     });
+    suppliersByCode.set(s.code, record.id);
   }
 
   const cikandeProjectId = projectsByCode.get('PRJ-SSA-2026-001')!;
+
+  const existingPrCount = await prisma.purchaseRequest.count();
+  if (existingPrCount === 0) {
+    await prisma.purchaseRequest.create({
+      data: {
+        prNumber: 'PR-SSA-2026-100',
+        projectId: cikandeProjectId,
+        title: 'Pengadaan Baja Profil WF 300 & Baut HTB A325 — Fabrikasi Cikande',
+        status: 'OPEN_BIDDING',
+        totalEstimate: 540000000,
+        vendorQuotes: {
+          create: [
+            {
+              supplierId: suppliersByCode.get('SUP-SSA-001')!,
+              quotedAmount: 518500000,
+              leadTimeDays: 14,
+              notes: 'FOB Cikande, mill certificate SNI/JIS included.',
+              isSelected: false,
+            },
+            {
+              supplierId: suppliersByCode.get('SUP-SSA-002')!,
+              quotedAmount: 549200000,
+              leadTimeDays: 10,
+              notes: 'Express delivery batch, partial stock ready.',
+              isSelected: false,
+            },
+          ],
+        },
+      },
+    });
+  }
 
   const employeeSeeds = [
     {

@@ -1,6 +1,18 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
+
+const createProjectSchema = z.object({
+  code: z.string().min(3).max(60).trim().toUpperCase(),
+  name: z.string().min(3).max(255).trim(),
+  clientName: z.string().min(2).max(255).trim(),
+  regionId: z.string().uuid(),
+  siteAddress: z.string().min(5),
+  siteLat: z.number().min(-90).max(90),
+  siteLng: z.number().min(-180).max(180),
+  geofenceRadiusM: z.number().int().min(50).max(10000).default(500),
+});
 
 export async function GET() {
   const auth = await requireApiSession();
@@ -28,4 +40,33 @@ export async function GET() {
   ]);
 
   return NextResponse.json({ projects, regions });
+}
+
+export async function POST(request: NextRequest) {
+  const auth = await requireApiSession(['HR_ADMIN', 'ENGINEER', 'ESTIMATOR']);
+  if (auth.errorResponse) return auth.errorResponse;
+
+  const body = await request.json();
+  const parsed = createProjectSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'Invalid project payload', details: parsed.error.format() },
+      { status: 400 }
+    );
+  }
+
+  const existing = await prisma.project.findUnique({ where: { code: parsed.data.code } });
+  if (existing) {
+    return NextResponse.json({ error: `Project code ${parsed.data.code} already exists.` }, { status: 409 });
+  }
+
+  const project = await prisma.project.create({
+    data: {
+      ...parsed.data,
+      status: 'ACTIVE',
+    },
+    include: { region: true },
+  });
+
+  return NextResponse.json({ project }, { status: 201 });
 }

@@ -1,12 +1,54 @@
 'use client';
 
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowRight, MapPin, ShieldCheck, Layers } from 'lucide-react';
+import {
+  ArrowRight,
+  MapPin,
+  Calculator,
+  ClipboardList,
+  Users,
+  AlertTriangle,
+  Webhook,
+} from 'lucide-react';
 import { useERP } from '@/lib/erpContext';
 import { SSA_ROLE_LABELS } from '@/lib/businessModules';
+import { formatIdr } from '@/lib/format';
+
+interface OverviewStats {
+  activeProjectsCount: number;
+  totalBoqCount: number;
+  totalBoqValue: number;
+  openPrCount: number;
+  issuedPoCount: number;
+  totalEmployeesCount: number;
+  hseExpiringCount: number;
+  pendingOutboxCount: number;
+}
 
 export default function DashboardPage() {
-  const { user, activeProject, visibleModules, loading } = useERP();
+  const { user, activeProject, activeProjectId, visibleModules, loading } = useERP();
+  const [stats, setStats] = useState<OverviewStats | null>(null);
+
+  useEffect(() => {
+    if (!activeProjectId) return;
+    let cancelled = false;
+
+    fetch(`/api/overview?projectId=${encodeURIComponent(activeProjectId)}`, {
+      credentials: 'include',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.overview) {
+          setStats(data.overview);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProjectId]);
 
   return (
     <div className="space-y-6">
@@ -21,7 +63,8 @@ export default function DashboardPage() {
             </h2>
             {user && (
               <p className="text-sm text-[#525B66] mt-1">
-                Active Role: <span className="font-semibold text-[#1E242B]">{SSA_ROLE_LABELS[user.role]}</span>
+                Active Role:{' '}
+                <span className="font-semibold text-[#1E242B]">{SSA_ROLE_LABELS[user.role]}</span>
               </p>
             )}
           </div>
@@ -42,6 +85,69 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Live PostgreSQL KPI Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-5">
+          <div className="flex items-center justify-between text-xs font-medium text-[#525B66]">
+            <span>Project BoQ Value</span>
+            <Calculator size={16} className="text-[#C2410C]" />
+          </div>
+          <p className="text-xl font-bold text-[#1E242B] font-mono tabular-nums mt-2">
+            {stats ? formatIdr(stats.totalBoqValue) : '—'}
+          </p>
+          <p className="text-xs text-[#525B66] mt-1 tabular-nums">
+            {stats ? `${stats.totalBoqCount} BoQ revisions · ${stats.activeProjectsCount} active projects` : 'Loading...'}
+          </p>
+        </div>
+
+        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-5">
+          <div className="flex items-center justify-between text-xs font-medium text-[#525B66]">
+            <span>Procurement Pipeline</span>
+            <ClipboardList size={16} className="text-[#C2410C]" />
+          </div>
+          <p className="text-xl font-bold text-[#1E242B] font-mono tabular-nums mt-2">
+            {stats ? `${stats.openPrCount} Open PR` : '—'}
+          </p>
+          <p className="text-xs text-[#525B66] mt-1 tabular-nums">
+            {stats ? `${stats.issuedPoCount} PO issued on active project` : 'Loading...'}
+          </p>
+        </div>
+
+        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-5">
+          <div className="flex items-center justify-between text-xs font-medium text-[#525B66]">
+            <span>Assigned Workforce & HSE</span>
+            <Users size={16} className="text-[#C2410C]" />
+          </div>
+          <p className="text-xl font-bold text-[#1E242B] font-mono tabular-nums mt-2">
+            {stats ? `${stats.totalEmployeesCount} Personnel` : '—'}
+          </p>
+          <p className="text-xs mt-1 tabular-nums flex items-center gap-1">
+            {stats && stats.hseExpiringCount > 0 ? (
+              <span className="text-[#C2410C] font-semibold flex items-center gap-1">
+                <AlertTriangle size={13} />
+                {stats.hseExpiringCount} HSE cert expiring/expired
+              </span>
+            ) : (
+              <span className="text-[#525B66]">All HSE certs compliant</span>
+            )}
+          </p>
+        </div>
+
+        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-5">
+          <div className="flex items-center justify-between text-xs font-medium text-[#525B66]">
+            <span>Webhook Outbox Queue</span>
+            <Webhook size={16} className="text-[#C2410C]" />
+          </div>
+          <p className="text-xl font-bold text-[#1E242B] font-mono tabular-nums mt-2">
+            {stats ? `${stats.pendingOutboxCount} Pending` : '—'}
+          </p>
+          <p className="text-xs text-[#525B66] mt-1">
+            Queued for Phase 3 n8n dispatcher
+          </p>
+        </div>
+      </div>
+
+      {/* Role-Filtered Module Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {visibleModules
           .filter((m) => m.id !== 'overview')
@@ -70,35 +176,6 @@ export default function DashboardPage() {
               </div>
             </Link>
           ))}
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-5 flex items-start gap-3">
-          <Layers size={20} className="text-[#C2410C] shrink-0 mt-0.5" />
-          <div>
-            <h4 className="text-sm font-semibold text-[#1E242B]">
-              Multi-Schema PostgreSQL Isolation
-            </h4>
-            <p className="text-xs text-[#525B66] mt-1">
-              Domain tables are partitioned across <code className="font-mono">public</code>,{' '}
-              <code className="font-mono">epc</code>, <code className="font-mono">hr</code>, and{' '}
-              <code className="font-mono">audit</code> schemas for clean service boundaries.
-            </p>
-          </div>
-        </div>
-        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-5 flex items-start gap-3">
-          <ShieldCheck size={20} className="text-[#C2410C] shrink-0 mt-0.5" />
-          <div>
-            <h4 className="text-sm font-semibold text-[#1E242B]">
-              Server-Enforced RBAC & Session Security
-            </h4>
-            <p className="text-xs text-[#525B66] mt-1">
-              Every protected route and API endpoint verifies signed <code className="font-mono">HttpOnly</code>{' '}
-              JWT sessions via <code className="font-mono">proxy.ts</code> and{' '}
-              <code className="font-mono">requireApiSession</code>.
-            </p>
-          </div>
-        </div>
       </div>
     </div>
   );
