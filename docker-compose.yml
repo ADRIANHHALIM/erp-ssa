@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ssa-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ssa_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ssa_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-ssa_erp}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init-schemas.sql:/docker-entrypoint-initdb.d/01-init-schemas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ssa_admin} -d ${POSTGRES_DB:-ssa_erp}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  portal:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ssa-portal
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ssa_admin}:${POSTGRES_PASSWORD:-ssa_dev_password}@postgres:5432/${POSTGRES_DB:-ssa_erp}
+      JWT_SECRET: ${JWT_SECRET}
+      NODE_ENV: production
+    expose:
+      - "3000"
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: ssa-nginx
+    restart: unless-stopped
+    depends_on:
+      - portal
+    ports:
+      - "80:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+
+volumes:
+  postgres_data:

@@ -1,0 +1,456 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["public", "hr", "epc", "audit"]
+}
+
+// ======================
+//  PUBLIC SCHEMA (IDENTITY & TENANCY)
+// ======================
+
+enum UserRole {
+  HR_ADMIN
+  ESTIMATOR
+  PROCUREMENT
+  ENGINEER
+  WORKER
+
+  @@schema("public")
+}
+
+model Organization {
+  id    String @id @default(uuid())
+  code  String @unique @db.VarChar(50)
+  name  String @db.VarChar(255)
+  users User[]
+
+  @@map("organizations")
+  @@schema("public")
+}
+
+model User {
+  id             String       @id @default(uuid())
+  organizationId String
+  email          String       @unique @db.VarChar(191)
+  passwordHash   String       @db.VarChar(255)
+  fullName       String       @db.VarChar(150)
+  role           UserRole     @default(WORKER)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee        Employee?
+  boqsCreated     BoqHeader[]      @relation("BoqCreatedBy")
+  boqsApproved    BoqHeader[]      @relation("BoqApprovedBy")
+  leavesReviewed  LeaveRequest[]   @relation("LeaveReviewedBy")
+  payrollsCreated PayrollRun[]     @relation("PayrollCreatedBy")
+  aiTasksReviewed AiApprovalTask[] @relation("AiTaskReviewedBy")
+  auditLogs       AuditLog[]       @relation("AuditActor")
+
+  @@map("users")
+  @@schema("public")
+}
+
+// ======================
+//  EPC SCHEMA (PROJECTS, BOQ, PROCUREMENT)
+// ======================
+
+enum BoqStatus {
+  DRAFT
+  AI_AUDITED
+  APPROVED
+  CONVERTED_TO_PR
+
+  @@schema("epc")
+}
+
+enum PrStatus {
+  DRAFT
+  OPEN_BIDDING
+  PO_ISSUED
+  COMPLETED
+
+  @@schema("epc")
+}
+
+model Region {
+  id                     String      @id @default(uuid())
+  code                   String      @unique @db.VarChar(60)
+  name                   String      @db.VarChar(150)
+  laborIndex             Decimal     @db.Decimal(6, 4)
+  materialIndex          Decimal     @db.Decimal(6, 4)
+  mobilizationCostPerTon Decimal     @db.Decimal(14, 2)
+  baseNotes              String?     @db.Text
+
+  projects   Project[]
+  boqHeaders BoqHeader[]
+
+  @@map("regions")
+  @@schema("epc")
+}
+
+model Project {
+  id              String   @id @default(uuid())
+  code            String   @unique @db.VarChar(60)
+  name            String   @db.VarChar(255)
+  clientName      String   @db.VarChar(255)
+  regionId        String
+  siteAddress     String   @db.Text
+  siteLat         Decimal  @db.Decimal(10, 7)
+  siteLng         Decimal  @db.Decimal(10, 7)
+  geofenceRadiusM Int      @default(500)
+  status          String   @default("ACTIVE") @db.VarChar(40)
+  createdAt       DateTime @default(now())
+
+  region           Region            @relation(fields: [regionId], references: [id])
+  boqHeaders       BoqHeader[]
+  purchaseRequests PurchaseRequest[]
+  employees        Employee[]
+  attendanceLogs   AttendanceLog[]
+  leaveRequests    LeaveRequest[]
+  webhookOutboxes  WebhookOutbox[]
+  aiApprovalTasks  AiApprovalTask[]
+  auditLogs        AuditLog[]
+
+  @@map("projects")
+  @@schema("epc")
+}
+
+model MaterialCatalog {
+  id                String    @id @default(uuid())
+  code              String    @unique @db.VarChar(60)
+  name              String    @db.VarChar(255)
+  category          String    @db.VarChar(100)
+  unit              String    @db.VarChar(40)
+  baseMaterialRate  Decimal   @db.Decimal(14, 2)
+  baseLaborRate     Decimal   @db.Decimal(14, 2)
+  baseEquipmentRate Decimal   @db.Decimal(14, 2)
+  weightKgPerUnit   Decimal   @db.Decimal(12, 3)
+
+  boqItems BoqItem[]
+
+  @@map("material_catalog")
+  @@schema("epc")
+}
+
+model BoqHeader {
+  id                String    @id @default(uuid())
+  projectId         String
+  version           Int       @default(1)
+  title             String    @db.VarChar(255)
+  status            BoqStatus @default(DRAFT)
+  regionId          String
+  subtotalDirect    Decimal   @default(0) @db.Decimal(16, 2)
+  mobilizationTotal Decimal   @default(0) @db.Decimal(16, 2)
+  grandTotal        Decimal   @default(0) @db.Decimal(16, 2)
+  createdById       String
+  approvedById      String?
+  createdAt         DateTime  @default(now())
+
+  project          Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  region           Region            @relation(fields: [regionId], references: [id])
+  createdBy        User              @relation("BoqCreatedBy", fields: [createdById], references: [id])
+  approvedBy       User?             @relation("BoqApprovedBy", fields: [approvedById], references: [id])
+  items            BoqItem[]
+  purchaseRequests PurchaseRequest[]
+
+  @@map("boq_headers")
+  @@schema("epc")
+}
+
+model BoqItem {
+  id              String  @id @default(uuid())
+  boqHeaderId     String
+  catalogId       String?
+  itemName        String  @db.VarChar(255)
+  unit            String  @db.VarChar(40)
+  quantity        Decimal @db.Decimal(14, 3)
+  unitRateApplied Decimal @db.Decimal(14, 2)
+  totalCost       Decimal @db.Decimal(16, 2)
+  aiFlag          String? @db.VarChar(255)
+  notes           String? @db.Text
+
+  boqHeader BoqHeader        @relation(fields: [boqHeaderId], references: [id], onDelete: Cascade)
+  catalog   MaterialCatalog? @relation(fields: [catalogId], references: [id])
+
+  @@map("boq_items")
+  @@schema("epc")
+}
+
+model Supplier {
+  id           String  @id @default(uuid())
+  code         String  @unique @db.VarChar(60)
+  name         String  @db.VarChar(255)
+  category     String  @db.VarChar(100)
+  npwp         String? @db.VarChar(50)
+  email        String? @db.VarChar(191)
+  phone        String? @db.VarChar(30)
+  paymentTerms String? @db.VarChar(100)
+  rating       Decimal @default(4.5) @db.Decimal(3, 2)
+
+  vendorQuotes VendorQuote[]
+
+  @@map("suppliers")
+  @@schema("epc")
+}
+
+model PurchaseRequest {
+  id            String   @id @default(uuid())
+  prNumber      String   @unique @db.VarChar(60)
+  projectId     String
+  boqHeaderId   String?
+  title         String   @db.VarChar(255)
+  status        PrStatus @default(DRAFT)
+  totalEstimate Decimal  @default(0) @db.Decimal(16, 2)
+  createdAt     DateTime @default(now())
+
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  boqHeader    BoqHeader?    @relation(fields: [boqHeaderId], references: [id])
+  vendorQuotes VendorQuote[]
+
+  @@map("purchase_requests")
+  @@schema("epc")
+}
+
+model VendorQuote {
+  id           String   @id @default(uuid())
+  prId         String
+  supplierId   String
+  quotedAmount Decimal  @db.Decimal(16, 2)
+  leadTimeDays Int
+  notes        String?  @db.Text
+  aiScore      Decimal? @db.Decimal(5, 2)
+  isSelected   Boolean  @default(false)
+
+  purchaseRequest PurchaseRequest @relation(fields: [prId], references: [id], onDelete: Cascade)
+  supplier        Supplier        @relation(fields: [supplierId], references: [id])
+
+  @@map("vendor_quotes")
+  @@schema("epc")
+}
+
+// ======================
+//  HR SCHEMA (EMPLOYEES, ATTENDANCE, LEAVE, PAYROLL)
+// ======================
+
+enum AttendanceType {
+  CLOCK_IN
+  CLOCK_OUT
+
+  @@schema("hr")
+}
+
+enum LeaveType {
+  ANNUAL
+  SICK
+  PERMIT_TO_WORK
+
+  @@schema("hr")
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@schema("hr")
+}
+
+enum PayrollStatus {
+  DRAFT
+  FINALIZED
+  DISPATCHED
+
+  @@schema("hr")
+}
+
+enum DispatchStatus {
+  PENDING
+  SENT
+  FAILED
+
+  @@schema("hr")
+}
+
+model Employee {
+  id                String    @id @default(uuid())
+  userId            String?   @unique
+  nik               String    @unique @db.VarChar(50)
+  fullName          String    @db.VarChar(150)
+  division          String    @db.VarChar(100)
+  jobTitle          String    @db.VarChar(100)
+  assignedProjectId String?
+  baseSalary        Decimal   @db.Decimal(14, 2)
+  birthDate         DateTime
+  hseCertName       String?   @db.VarChar(150)
+  hseCertExpiry     DateTime?
+  email             String?   @db.VarChar(191)
+  phone             String?   @db.VarChar(30)
+  bankAccount       String?   @db.VarChar(100)
+
+  user            User?           @relation(fields: [userId], references: [id])
+  assignedProject Project?        @relation(fields: [assignedProjectId], references: [id])
+  attendanceLogs  AttendanceLog[]
+  leaveRequests   LeaveRequest[]
+  payslips        Payslip[]
+
+  @@map("employees")
+  @@schema("hr")
+}
+
+model AttendanceLog {
+  id              String         @id @default(uuid())
+  employeeId      String
+  projectId       String
+  type            AttendanceType
+  lat             Decimal        @db.Decimal(10, 7)
+  lng             Decimal        @db.Decimal(10, 7)
+  distanceM       Decimal        @db.Decimal(10, 2)
+  withinGeofence  Boolean
+  livenessScore   Decimal        @db.Decimal(5, 2)
+  hseWarning      Boolean        @default(false)
+  photoUrl        String?        @db.VarChar(500)
+  serverTimestamp DateTime       @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("attendance_logs")
+  @@schema("hr")
+}
+
+model LeaveRequest {
+  id               String      @id @default(uuid())
+  employeeId       String
+  projectId        String
+  leaveType        LeaveType
+  startDate        DateTime
+  endDate          DateTime
+  reason           String      @db.Text
+  status           LeaveStatus @default(PENDING)
+  aiRecommendation String?     @db.Text
+  reviewedById     String?
+
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reviewedBy User?    @relation("LeaveReviewedBy", fields: [reviewedById], references: [id])
+
+  @@map("leave_requests")
+  @@schema("hr")
+}
+
+model PayrollRun {
+  id          String        @id @default(uuid())
+  period      String        @db.VarChar(20)
+  status      PayrollStatus @default(DRAFT)
+  totalNet    Decimal       @default(0) @db.Decimal(16, 2)
+  createdById String
+  createdAt   DateTime      @default(now())
+
+  createdBy User      @relation("PayrollCreatedBy", fields: [createdById], references: [id])
+  payslips  Payslip[]
+
+  @@map("payroll_runs")
+  @@schema("hr")
+}
+
+model Payslip {
+  id             String         @id @default(uuid())
+  payrollRunId   String
+  employeeId     String
+  grossSalary    Decimal        @db.Decimal(14, 2)
+  deductions     Decimal        @db.Decimal(14, 2)
+  netSalary      Decimal        @db.Decimal(14, 2)
+  pdfUrl         String?        @db.VarChar(500)
+  dispatchStatus DispatchStatus @default(PENDING)
+  dispatchedAt   DateTime?
+
+  payrollRun PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  employee   Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@map("payslips")
+  @@schema("hr")
+}
+
+// ======================
+//  AUDIT SCHEMA (OUTBOX, AI HITL, IMMUTABLE LOGS)
+// ======================
+
+enum OutboxStatus {
+  PENDING
+  DISPATCHED
+  FAILED
+
+  @@schema("audit")
+}
+
+enum AiTaskStatus {
+  AWAITING_REVIEW
+  APPROVED
+  REJECTED
+
+  @@schema("audit")
+}
+
+model WebhookOutbox {
+  id             String       @id @default(uuid())
+  eventType      String       @db.VarChar(100)
+  projectId      String?
+  aggregateType  String       @db.VarChar(80)
+  aggregateId    String       @db.VarChar(100)
+  idempotencyKey String       @unique @db.VarChar(120)
+  payload        Json
+  signature      String?      @db.VarChar(128)
+  status         OutboxStatus @default(PENDING)
+  attempts       Int          @default(0)
+  lastError      String?      @db.Text
+  createdAt      DateTime     @default(now())
+
+  project Project?         @relation(fields: [projectId], references: [id])
+  aiTasks AiApprovalTask[]
+
+  @@map("webhook_outbox")
+  @@schema("audit")
+}
+
+model AiApprovalTask {
+  id             String       @id @default(uuid())
+  outboxId       String?
+  projectId      String?
+  agentName      String       @db.VarChar(100)
+  actionType     String       @db.VarChar(100)
+  summary        String       @db.Text
+  recommendation Json
+  status         AiTaskStatus @default(AWAITING_REVIEW)
+  reviewedById   String?
+  reviewedAt     DateTime?
+  createdAt      DateTime     @default(now())
+
+  outbox     WebhookOutbox? @relation(fields: [outboxId], references: [id])
+  project    Project?       @relation(fields: [projectId], references: [id])
+  reviewedBy User?          @relation("AiTaskReviewedBy", fields: [reviewedById], references: [id])
+
+  @@map("ai_approval_tasks")
+  @@schema("audit")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  projectId  String?
+  actorId    String?
+  actorRole  String?  @db.VarChar(50)
+  action     String   @db.VarChar(100)
+  entityType String   @db.VarChar(100)
+  entityId   String?  @db.VarChar(100)
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  project Project? @relation(fields: [projectId], references: [id])
+  actor   User?    @relation("AuditActor", fields: [actorId], references: [id])
+
+  @@map("audit_logs")
+  @@schema("audit")
+}

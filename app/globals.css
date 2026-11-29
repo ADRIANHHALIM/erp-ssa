@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+:root {
+  /* 60% Neutral Canvas */
+  --ssa-canvas: #F7F6F2;
+  --ssa-surface: #FFFFFF;
+
+  /* 30% Structural Secondary */
+  --ssa-ink: #1E242B;
+  --ssa-ink-muted: #525B66;
+  --ssa-border: #D6D8DC;
+
+  /* 10% Distinctive Accent (Oxide Safety Ochre) */
+  --ssa-accent: #C2410C;
+  --ssa-accent-hover: #9A3412;
+}
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+body {
+  background-color: var(--ssa-canvas);
+  color: var(--ssa-ink);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ssa-accent);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
