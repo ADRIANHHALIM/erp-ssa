@@ -64,6 +64,8 @@ services:
       WEBHOOK_HMAC_SECRET: ${WEBHOOK_HMAC_SECRET:-pt-ssa-local-dev-webhook-hmac-secret}
       N8N_WEBHOOK_BASE_URL: ${N8N_WEBHOOK_BASE_URL:-http://n8n:5678/webhook}
       STIRLING_PDF_URL: ${STIRLING_PDF_URL:-http://stirling-pdf:8080}
+      BPS_API_KEY: ${BPS_API_KEY:-}
+      BPS_IKK_VAR_ID: ${BPS_IKK_VAR_ID:-}
       NODE_ENV: production
     expose:
       - "3000"

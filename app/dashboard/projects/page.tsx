@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { FolderKanban, Plus, MapPin, Edit3, X, AlertCircle } from 'lucide-react';
+import { FolderKanban, Plus, MapPin, Edit3, X, AlertCircle, Database } from 'lucide-react';
 import { useERP, SsaProject } from '@/lib/erpContext';
+import { getBpsSyncSourceMeta } from '@/lib/format';
 
 export default function ProjectsPage() {
   const { user, projects, regions, activeProjectId, setActiveProjectId, refreshContext, showToast } =
@@ -176,10 +177,32 @@ export default function ProjectsPage() {
                 <div>
                   <span className="text-[#525B66] block">GPS Geofence</span>
                   <span className="font-mono text-[#1E242B] tabular-nums flex items-center gap-1 mt-0.5">
-                    <MapPin size={12} className="text-[#C2410C]" />
+                    <MapPin size={12} className="text-[#C2410C]" aria-hidden="true" />
                     {Number(proj.siteLat).toFixed(4)}, {Number(proj.siteLng).toFixed(4)} (
                     {proj.geofenceRadiusM}m)
                   </span>
+                </div>
+                <div className="sm:col-span-2 pt-2.5 border-t border-[#D6D8DC]/70 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-[#1E242B] font-mono tabular-nums">
+                    <Database size={13} className="text-[#C2410C] shrink-0" aria-hidden="true" />
+                    <span>
+                      Mat {Number(proj.region.materialIndex).toFixed(2)}x | Upah{' '}
+                      {Number(proj.region.laborIndex).toFixed(2)}x | IKK BPS{' '}
+                      {proj.region.ikkValue !== null && proj.region.ikkValue !== undefined
+                        ? Number(proj.region.ikkValue).toFixed(2)
+                        : '-'}
+                    </span>
+                  </div>
+                  {(() => {
+                    const syncMeta = getBpsSyncSourceMeta(proj.region.syncSource);
+                    return (
+                      <span
+                        className={`text-[11px] font-mono font-semibold px-2 py-0.5 rounded border ${syncMeta.badgeClass}`}
+                      >
+                        {syncMeta.label}
+                      </span>
+                    );
+                  })()}
                 </div>
               </div>
 

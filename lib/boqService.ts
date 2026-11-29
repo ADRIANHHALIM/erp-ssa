@@ -1,6 +1,12 @@
-import type { BoqDivision, Prisma, Region } from '@prisma/client';
+import type { BoqDivision, DivisionSubmissionStatus, Prisma, Region } from '@prisma/client';
 import { BOQ_DIVISIONS } from './businessModules';
 import { calculateBoqItemLine, calculateRegionalUnitRates } from './boqPricing';
+
+const BPS_SYNC_ELIGIBLE_SECTION_STATUSES = new Set<DivisionSubmissionStatus>([
+  'DRAFT',
+  'NOT_STARTED',
+  'REVISION_REQUESTED',
+]);
 
 export async function ensureBoqSectionsInTx(
   tx: Prisma.TransactionClient,
@@ -31,14 +37,15 @@ export async function ensureBoqSectionsInTx(
   return byDivision;
 }
 
-/**
- * Recomputes all line items, division section subtotals, and header totals atomically inside a Prisma transaction.
- * Passing `switchedTargetRegion` recalculates baseline Material/Upah defaults while preserving engineer HITL manual overrides.
- */
-export async function recomputeBoqTotalsInTx(
+interface RecalculateHeaderOptions {
+  switchedTargetRegion?: Region;
+  bpsSyncedRegion?: Region;
+}
+
+async function recalculateBoqHeaderInTx(
   tx: Prisma.TransactionClient,
   boqHeaderId: string,
-  switchedTargetRegion?: Region
+  options: RecalculateHeaderOptions = {}
 ) {
   const header = await tx.boqHeader.findUnique({
     where: { id: boqHeaderId },
@@ -48,7 +55,7 @@ export async function recomputeBoqTotalsInTx(
     throw new Error('BOQ_NOT_FOUND');
   }
 
-  const activeRegion = switchedTargetRegion ?? header.region;
+  const activeRegion = options.switchedTargetRegion ?? options.bpsSyncedRegion ?? header.region;
   const regionParams = {
     laborIndex: Number(activeRegion.laborIndex),
     materialIndex: Number(activeRegion.materialIndex),
@@ -58,9 +65,7 @@ export async function recomputeBoqTotalsInTx(
   await ensureBoqSectionsInTx(tx, boqHeaderId);
 
   const [sections, items] = await Promise.all([
-    tx.boqDivisionSection.findMany({
-      where: { boqHeaderId },
-    }),
+    tx.boqDivisionSection.findMany({ where: { boqHeaderId } }),
     tx.boqItem.findMany({
       where: { boqHeaderId },
       include: { catalog: true },
@@ -68,6 +73,7 @@ export async function recomputeBoqTotalsInTx(
     }),
   ]);
 
+  const sectionStatusById = new Map(sections.map((s) => [s.id, s.status]));
   const sectionAccum = new Map<
     string,
     { subtotalMaterial: number; subtotalLabor: number; sectionTotal: number; nextLineNo: number }
@@ -83,6 +89,8 @@ export async function recomputeBoqTotalsInTx(
 
   let subtotalDirect = 0;
   let totalWeightKg = 0;
+  let updatedAutoItemsCount = 0;
+  let preservedOverrideItemsCount = 0;
 
   for (const item of items) {
     let defaultMat = Number(item.defaultMaterialRate);
@@ -90,7 +98,12 @@ export async function recomputeBoqTotalsInTx(
     let matRate = Number(item.materialUnitRate);
     let labRate = Number(item.laborUnitRate);
 
-    if (switchedTargetRegion && item.catalog) {
+    const sectionStatus = item.sectionId ? sectionStatusById.get(item.sectionId) : undefined;
+    const isBpsMutable =
+      Boolean(options.bpsSyncedRegion) &&
+      (!sectionStatus || BPS_SYNC_ELIGIBLE_SECTION_STATUSES.has(sectionStatus));
+
+    if (options.switchedTargetRegion && item.catalog) {
       const defaults = calculateRegionalUnitRates(
         {
           baseMaterialRate: Number(item.catalog.baseMaterialRate),
@@ -105,6 +118,23 @@ export async function recomputeBoqTotalsInTx(
       if (!item.isManuallyEdited) {
         matRate = defaultMat;
         labRate = defaultLab;
+      }
+    } else if (isBpsMutable && item.catalog) {
+      const defaults = calculateRegionalUnitRates(
+        {
+          baseMaterialRate: Number(item.catalog.baseMaterialRate),
+          baseLaborRate: Number(item.catalog.baseLaborRate),
+        },
+        regionParams
+      );
+      defaultMat = defaults.defaultMaterialRate;
+
+      // Keep engineer HITL unit rates untouched while updating baseline defaultMaterialRate for variance tracking
+      if (item.isManuallyEdited) {
+        preservedOverrideItemsCount += 1;
+      } else {
+        matRate = defaultMat;
+        updatedAutoItemsCount += 1;
       }
     }
 
@@ -155,7 +185,7 @@ export async function recomputeBoqTotalsInTx(
   );
   const grandTotal = subtotalDirect + mobilizationTotal;
 
-  return tx.boqHeader.update({
+  const updatedHeader = await tx.boqHeader.update({
     where: { id: boqHeaderId },
     data: {
       regionId: activeRegion.id,
@@ -182,4 +212,58 @@ export async function recomputeBoqTotalsInTx(
       },
     },
   });
+
+  return { updatedHeader, updatedAutoItemsCount, preservedOverrideItemsCount };
+}
+
+/**
+ * Recomputes all line items, division section subtotals, and header totals atomically inside a Prisma transaction.
+ * Passing `switchedTargetRegion` recalculates baseline Material/Upah defaults while preserving engineer HITL manual overrides.
+ */
+export async function recomputeBoqTotalsInTx(
+  tx: Prisma.TransactionClient,
+  boqHeaderId: string,
+  switchedTargetRegion?: Region
+) {
+  const { updatedHeader } = await recalculateBoqHeaderInTx(tx, boqHeaderId, {
+    switchedTargetRegion,
+  });
+  return updatedHeader;
+}
+
+/**
+ * Re-indexes unapproved BoQ headers (`DRAFT` / `AI_AUDITED`) bound to `updatedRegion` after a BPS IKK sync.
+ * Recalculates baseline `defaultMaterialRate` on `DRAFT` / `NOT_STARTED` / `REVISION_REQUESTED` sections
+ * while preserving manual engineer unit-rate overrides (`isManuallyEdited = true`).
+ */
+export async function syncBoqRatesForBpsRegionInTx(
+  tx: Prisma.TransactionClient,
+  updatedRegion: Region
+): Promise<{
+  affectedBoqCount: number;
+  updatedAutoItemsCount: number;
+  preservedOverrideItemsCount: number;
+}> {
+  const headers = await tx.boqHeader.findMany({
+    where: {
+      regionId: updatedRegion.id,
+      status: { in: ['DRAFT', 'AI_AUDITED'] },
+    },
+    select: { id: true },
+  });
+
+  let updatedAutoItemsCount = 0;
+  let preservedOverrideItemsCount = 0;
+
+  for (const h of headers) {
+    const res = await recalculateBoqHeaderInTx(tx, h.id, { bpsSyncedRegion: updatedRegion });
+    updatedAutoItemsCount += res.updatedAutoItemsCount;
+    preservedOverrideItemsCount += res.preservedOverrideItemsCount;
+  }
+
+  return {
+    affectedBoqCount: headers.length,
+    updatedAutoItemsCount,
+    preservedOverrideItemsCount,
+  };
 }

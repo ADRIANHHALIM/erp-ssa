@@ -21,10 +21,16 @@ import {
   BookOpen,
   X,
   XCircle,
+  RefreshCw,
 } from 'lucide-react';
 import type { BoqDivision, DivisionSubmissionStatus } from '@prisma/client';
 import { useERP } from '@/lib/erpContext';
-import { formatIdr, formatTon } from '@/lib/format';
+import {
+  formatIdr,
+  formatSyncTimestamp,
+  formatTon,
+  getBpsSyncSourceMeta,
+} from '@/lib/format';
 import { BOQ_DIVISION_MAP } from '@/lib/businessModules';
 import { calculateRegionalUnitRates } from '@/lib/boqPricing';
 
@@ -104,6 +110,9 @@ interface BoqRecord {
     materialIndex: number;
     mobilizationCostPerTon: number;
     priceSourceRef: string;
+    ikkValue: number | null;
+    syncSource: string;
+    lastSyncedAt: string | null;
   };
   project: { id: string; code: string; name: string };
   comparison: {
@@ -112,6 +121,26 @@ interface BoqRecord {
   } | null;
   sections: BoqSectionRecord[];
   items: BoqItemRow[];
+}
+
+interface BpsSyncRegionDelta {
+  code: string;
+  name: string;
+  ikkValue: number;
+  previousMaterialIndex: number;
+  newMaterialIndex: number;
+  deltaPercent: number;
+}
+
+interface BpsSyncBannerState {
+  source: 'BPS_LIVE_API' | 'BPS_SNAPSHOT_FALLBACK';
+  referenceYear: string;
+  fallbackReason?: string;
+  syncedAt: string;
+  affectedBoqCount: number;
+  updatedAutoItemsCount: number;
+  preservedOverrideItemsCount: number;
+  updates: BpsSyncRegionDelta[];
 }
 
 const BOQ_STATUS_BADGE: Record<BoqRecord['status'], string> = {
@@ -130,8 +159,15 @@ const SECTION_STATUS_STYLE: Record<DivisionSubmissionStatus, string> = {
 };
 
 export default function BoqPage() {
-  const { user, activeProjectId, activeProject, regions, showToast, refreshNotifications } =
-    useERP();
+  const {
+    user,
+    activeProjectId,
+    activeProject,
+    regions,
+    showToast,
+    refreshNotifications,
+    refreshContext,
+  } = useERP();
   const [boqs, setBoqs] = useState<BoqRecord[]>([]);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [selectedBoqId, setSelectedBoqId] = useState<string>('');
@@ -139,6 +175,7 @@ export default function BoqPage() {
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [bpsSyncResult, setBpsSyncResult] = useState<BpsSyncBannerState | null>(null);
 
   const [addMode, setAddMode] = useState<'catalog' | 'custom'>('catalog');
   const [addCatalogId, setAddCatalogId] = useState<string>('');
@@ -346,6 +383,43 @@ export default function BoqPage() {
       }
       showToast('Regional unit rates recalculated (manual overrides preserved)');
       await loadData();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSyncBps = async () => {
+    if (!isReviewer) return;
+    setBusyAction('sync-bps');
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/regions/sync-bps', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Failed to sync BPS IKK indices');
+        return;
+      }
+      setBpsSyncResult({
+        source: data.source,
+        referenceYear: data.referenceYear,
+        fallbackReason: data.fallbackReason,
+        syncedAt: data.syncedAt,
+        affectedBoqCount: Number(data.affectedBoqCount ?? 0),
+        updatedAutoItemsCount: Number(data.updatedAutoItemsCount ?? 0),
+        preservedOverrideItemsCount: Number(data.preservedOverrideItemsCount ?? 0),
+        updates: data.updates ?? [],
+      });
+      showToast(
+        data.source === 'BPS_LIVE_API'
+          ? `IKK BPS live data synced (${data.referenceYear})`
+          : `BPS snapshot applied (${data.referenceYear}); manual overrides preserved`
+      );
+      await Promise.all([loadData(), refreshContext()]);
+    } catch {
+      setErrorMsg('Network error while syncing IKK BPS indices.');
     } finally {
       setBusyAction(null);
     }
@@ -785,15 +859,58 @@ export default function BoqPage() {
                 </div>
 
                 <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#F7F6F2] border border-[#D6D8DC] text-xs text-[#1E242B]">
-                  <BookOpen size={14} className="text-[#C2410C] shrink-0" />
+                  <BookOpen size={14} className="text-[#C2410C] shrink-0" aria-hidden="true" />
                   <span>
                     <strong className="font-mono">Price Source Ref:</strong>{' '}
                     {activeBoq.region.priceSourceRef} (Material {activeBoq.region.materialIndex.toFixed(2)}x · Upah {activeBoq.region.laborIndex.toFixed(2)}x)
                   </span>
                 </div>
+
+                {(() => {
+                  const syncMeta = getBpsSyncSourceMeta(activeBoq.region.syncSource);
+                  return (
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#D6D8DC] bg-[#FFFFFF] font-mono tabular-nums text-[#1E242B]">
+                        IKK BPS:{' '}
+                        <strong>
+                          {activeBoq.region.ikkValue !== null &&
+                          activeBoq.region.ikkValue !== undefined
+                            ? Number(activeBoq.region.ikkValue).toFixed(2)
+                            : 'N/A'}
+                        </strong>
+                      </span>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded border font-mono font-semibold ${syncMeta.badgeClass}`}
+                      >
+                        {syncMeta.label}
+                      </span>
+                      <span className="font-mono text-[11px] text-[#525B66] tabular-nums">
+                        Last sync: {formatSyncTimestamp(activeBoq.region.lastSyncedAt)}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-stretch gap-2">
+                {isReviewer && (
+                  <button
+                    type="button"
+                    disabled={busyAction !== null}
+                    onClick={handleSyncBps}
+                    className="min-h-[44px] px-4 py-2 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] disabled:bg-[#D6D8DC] disabled:text-[#525B66] text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] transition-colors"
+                  >
+                    <RefreshCw
+                      size={14}
+                      aria-hidden="true"
+                      className={busyAction === 'sync-bps' ? 'motion-safe:animate-spin' : ''}
+                    />
+                    <span>
+                      {busyAction === 'sync-bps' ? 'Syncing IKK BPS...' : 'Sync IKK BPS'}
+                    </span>
+                  </button>
+                )}
+
                 {regions.map((reg) => {
                   const selected = reg.id === activeBoq.regionId;
                   return (
@@ -802,14 +919,18 @@ export default function BoqPage() {
                       type="button"
                       disabled={!canSwitchRegion || busyAction !== null}
                       onClick={() => handleRegionSwitch(reg.id)}
-                      className={`min-h-[44px] px-3.5 py-2 rounded-lg border text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-80 ${
+                      className={`min-h-[44px] px-3.5 py-2 rounded-lg border text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C2410C] ${
                         selected
                           ? 'bg-[#1E242B] text-white border-[#1E242B]'
                           : 'bg-[#F7F6F2] text-[#1E242B] border-[#D6D8DC] hover:border-[#C2410C]'
                       }`}
                     >
                       <span className="flex items-center gap-1.5 text-xs font-mono font-semibold">
-                        <MapPin size={13} className={selected ? 'text-[#C2410C]' : 'text-[#525B66]'} />
+                        <MapPin
+                          size={13}
+                          aria-hidden="true"
+                          className={selected ? 'text-[#C2410C]' : 'text-[#525B66]'}
+                        />
                         {reg.code}
                       </span>
                       <span
@@ -823,6 +944,86 @@ export default function BoqPage() {
                   );
                 })}
               </div>
+            </div>
+
+            <div role="status" aria-live="polite" aria-atomic="true">
+              {bpsSyncResult && (
+                <div className="rounded-lg border border-[#D6D8DC] bg-[#F7F6F2] p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded border ${getBpsSyncSourceMeta(bpsSyncResult.source).badgeClass}`}
+                        >
+                          {bpsSyncResult.source === 'BPS_LIVE_API'
+                            ? 'BPS Live API'
+                            : 'BPS Snapshot Fallback'}
+                        </span>
+                        <span className="text-xs font-mono font-semibold text-[#1E242B] tabular-nums">
+                          Reference Year: {bpsSyncResult.referenceYear}
+                        </span>
+                        <span className="text-[11px] font-mono text-[#525B66] tabular-nums">
+                          Synced: {formatSyncTimestamp(bpsSyncResult.syncedAt)}
+                        </span>
+                      </div>
+                      {bpsSyncResult.fallbackReason && (
+                        <p className="text-xs text-[#525B66]">
+                          Fallback notice: {bpsSyncResult.fallbackReason}
+                        </p>
+                      )}
+                      <p className="text-xs font-medium text-[#1E242B] tabular-nums">
+                        Updated {bpsSyncResult.updatedAutoItemsCount} regional material line item(s) across{' '}
+                        {bpsSyncResult.affectedBoqCount} draft BoQ(s); preserved{' '}
+                        {bpsSyncResult.preservedOverrideItemsCount} manual engineer HITL override(s).
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setBpsSyncResult(null)}
+                      aria-label="Close BPS sync report"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#D6D8DC] bg-[#FFFFFF] text-[#525B66] hover:text-[#1E242B] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C2410C]"
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  {bpsSyncResult.updates.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      {bpsSyncResult.updates.map((upd) => (
+                        <div
+                          key={upd.code}
+                          className="rounded-lg border border-[#D6D8DC] bg-[#FFFFFF] px-3 py-2.5 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono font-bold text-[#1E242B]">{upd.code}</span>
+                            <span className="font-mono text-[11px] text-[#525B66] tabular-nums">
+                              IKK {upd.ikkValue.toFixed(2)}
+                            </span>
+                          </div>
+                          <div className="mt-1 font-mono tabular-nums text-[#1E242B] flex items-center justify-between gap-2">
+                            <span>
+                              {upd.previousMaterialIndex.toFixed(4)}x &rarr;{' '}
+                              <strong>{upd.newMaterialIndex.toFixed(4)}x</strong>
+                            </span>
+                            <span
+                              className={`font-semibold ${
+                                upd.deltaPercent > 0
+                                  ? 'text-[#C2410C]'
+                                  : upd.deltaPercent < 0
+                                  ? 'text-emerald-800'
+                                  : 'text-[#525B66]'
+                              }`}
+                            >
+                              {upd.deltaPercent > 0 ? `+${upd.deltaPercent}%` : `${upd.deltaPercent}%`}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* 4 Financial Summary Cards */}

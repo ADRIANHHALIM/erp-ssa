@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
+import { serializeRegion } from '@/lib/boqSerializer';
 
 const updateProjectSchema = z.object({
   name: z.string().min(3).max(255).optional(),
@@ -49,5 +50,10 @@ export async function PATCH(
     include: { region: true },
   });
 
-  return NextResponse.json({ project: updated });
+  return NextResponse.json({
+    project: {
+      ...updated,
+      region: serializeRegion(updated.region),
+    },
+  });
 }

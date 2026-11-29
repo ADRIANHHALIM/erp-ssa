@@ -18,10 +18,14 @@ export interface SsaRegion {
   id: string;
   code: string;
   name: string;
-  laborIndex: string;
-  materialIndex: string;
-  mobilizationCostPerTon: string;
+  laborIndex: number | string;
+  materialIndex: number | string;
+  mobilizationCostPerTon: number | string;
   priceSourceRef?: string;
+  bpsProvinceKeyword?: string | null;
+  ikkValue?: number | null;
+  syncSource?: 'SEED_BASELINE' | 'BPS_LIVE_API' | 'BPS_SNAPSHOT_FALLBACK' | string;
+  lastSyncedAt?: string | null;
 }
 
 export interface SsaProject {

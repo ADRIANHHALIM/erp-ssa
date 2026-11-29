@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
+import { serializeRegion } from '@/lib/boqSerializer';
 
 const createProjectSchema = z.object({
   code: z.string().min(3).max(60).trim().toUpperCase(),
@@ -31,6 +32,10 @@ export async function GET() {
             materialIndex: true,
             mobilizationCostPerTon: true,
             priceSourceRef: true,
+            bpsProvinceKeyword: true,
+            ikkValue: true,
+            syncSource: true,
+            lastSyncedAt: true,
           },
         },
       },
@@ -40,7 +45,13 @@ export async function GET() {
     }),
   ]);
 
-  return NextResponse.json({ projects, regions });
+  return NextResponse.json({
+    projects: projects.map((p) => ({
+      ...p,
+      region: serializeRegion(p.region),
+    })),
+    regions: regions.map(serializeRegion),
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -76,5 +87,13 @@ export async function POST(request: NextRequest) {
     include: { region: true },
   });
 
-  return NextResponse.json({ project }, { status: 201 });
+  return NextResponse.json(
+    {
+      project: {
+        ...project,
+        region: serializeRegion(project.region),
+      },
+    },
+    { status: 201 }
+  );
 }

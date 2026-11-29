@@ -37,7 +37,26 @@ export type RegionLike = {
   laborIndex: Prisma.Decimal | number | string;
   materialIndex: Prisma.Decimal | number | string;
   mobilizationCostPerTon: Prisma.Decimal | number | string;
+  ikkValue?: Prisma.Decimal | number | string | null;
+  lastSyncedAt?: Date | string | null;
 };
+
+export function serializeRegion<T extends RegionLike>(region: T) {
+  return {
+    ...region,
+    laborIndex: Number(region.laborIndex),
+    materialIndex: Number(region.materialIndex),
+    mobilizationCostPerTon: Number(region.mobilizationCostPerTon),
+    ikkValue:
+      region.ikkValue !== null && region.ikkValue !== undefined
+        ? Number(region.ikkValue)
+        : null,
+    lastSyncedAt:
+      region.lastSyncedAt instanceof Date
+        ? region.lastSyncedAt.toISOString()
+        : (region.lastSyncedAt ?? null),
+  };
+}
 
 function serializeBoqItem(it: BoqWithRelations['items'][number]) {
   return {
@@ -112,10 +131,7 @@ export function serializeBoqHeader(boq: BoqWithRelations, baseRegion: RegionLike
 
   return {
     ...boq,
-    region: {
-      ...boq.region,
-      ...targetRegionParams,
-    },
+    region: serializeRegion(boq.region),
     subtotalDirect: Number(boq.subtotalDirect),
     mobilizationTotal: Number(boq.mobilizationTotal),
     grandTotal: Number(boq.grandTotal),

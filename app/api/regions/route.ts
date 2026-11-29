@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
+import { serializeRegion } from '@/lib/boqSerializer';
 
 export async function GET() {
   const auth = await requireApiSession();
@@ -10,5 +11,7 @@ export async function GET() {
     orderBy: { code: 'asc' },
   });
 
-  return NextResponse.json({ regions });
+  return NextResponse.json({
+    regions: regions.map(serializeRegion),
+  });
 }

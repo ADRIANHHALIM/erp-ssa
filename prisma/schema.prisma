@@ -99,14 +99,18 @@ enum PrStatus {
 }
 
 model Region {
-  id                     String  @id @default(uuid())
-  code                   String  @unique @db.VarChar(60)
-  name                   String  @db.VarChar(150)
-  laborIndex             Decimal @db.Decimal(6, 4)
-  materialIndex          Decimal @db.Decimal(6, 4)
-  mobilizationCostPerTon Decimal @db.Decimal(14, 2)
-  priceSourceRef         String  @default("HSPK Pemda + IKK BPS + UMP/UMK") @db.VarChar(255)
-  baseNotes              String? @db.Text
+  id                     String    @id @default(uuid())
+  code                   String    @unique @db.VarChar(60)
+  name                   String    @db.VarChar(150)
+  laborIndex             Decimal   @db.Decimal(6, 4)
+  materialIndex          Decimal   @db.Decimal(6, 4)
+  mobilizationCostPerTon Decimal   @db.Decimal(14, 2)
+  priceSourceRef         String    @default("HSPK Pemda + IKK BPS + UMP/UMK") @db.VarChar(255)
+  bpsProvinceKeyword     String?   @db.VarChar(120)
+  ikkValue               Decimal?  @db.Decimal(8, 2)
+  syncSource             String    @default("SEED_BASELINE") @db.VarChar(40)
+  lastSyncedAt           DateTime?
+  baseNotes              String?   @db.Text
 
   projects   Project[]
   boqHeaders BoqHeader[]

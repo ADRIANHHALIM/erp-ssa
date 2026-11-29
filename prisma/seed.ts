@@ -51,6 +51,10 @@ async function main() {
       materialIndex: 1.0,
       mobilizationCostPerTon: 350000,
       priceSourceRef: 'HSPK Provinsi Banten 2026 + IKK BPS 100.0 + UMP Banten',
+      bpsProvinceKeyword: 'banten',
+      ikkValue: 100.0,
+      syncSource: 'SEED_BASELINE',
+      lastSyncedAt: null,
       baseNotes: 'Baseline Jabodetabek-Banten fabrication & local haulage',
     },
     {
@@ -60,6 +64,10 @@ async function main() {
       materialIndex: 1.06,
       mobilizationCostPerTon: 1450000,
       priceSourceRef: 'HSPK Kab. Batang 2026 + IKK BPS 106.0 + UMK Kab. Batang',
+      bpsProvinceKeyword: 'jawa tengah',
+      ikkValue: 106.0,
+      syncSource: 'SEED_BASELINE',
+      lastSyncedAt: null,
       baseNotes: 'Inter-province heavy trailer mobilization from Cikande workshop',
     },
     {
@@ -69,6 +77,10 @@ async function main() {
       materialIndex: 1.22,
       mobilizationCostPerTon: 3850000,
       priceSourceRef: 'HSPK Kota Balikpapan / IKN 2026 + IKK BPS 122.0 + UMK Balikpapan',
+      bpsProvinceKeyword: 'kalimantan timur',
+      ikkValue: 122.0,
+      syncSource: 'SEED_BASELINE',
+      lastSyncedAt: null,
       baseNotes: 'Sea freight + LCT barge mobilization & remote site allowance',
     },
   ];
