@@ -1,7 +1,7 @@
 export interface CatalogRates {
   baseMaterialRate: number | string;
   baseLaborRate: number | string;
-  baseEquipmentRate: number | string;
+  baseEquipmentRate?: number | string;
   weightKgPerUnit: number | string;
 }
 
@@ -11,19 +11,28 @@ export interface RegionPricingParams {
   mobilizationCostPerTon: number | string;
 }
 
-export interface BoqItemInput {
+export interface BoqItemPricingInput {
   quantity: number | string;
-  catalog: CatalogRates;
+  materialUnitRate: number | string;
+  laborUnitRate: number | string;
+  isManuallyEdited?: boolean;
+  catalog?: CatalogRates | null;
 }
 
 export interface CalculatedBoqItem {
+  materialUnitRate: number;
+  laborUnitRate: number;
   unitRateApplied: number;
+  subtotalMaterial: number;
+  subtotalLabor: number;
   totalCost: number;
   weightTon: number;
 }
 
 export interface BoqTotals {
   subtotalDirect: number;
+  subtotalMaterial: number;
+  subtotalLabor: number;
   totalWeightTon: number;
   mobilizationTotal: number;
   grandTotal: number;
@@ -39,51 +48,82 @@ export interface RegionComparison {
 }
 
 /**
- * Calculates line-level pricing for a single BoQ item using regional multipliers.
- * Formula: unitRate = (matRate * matIndex) + (laborRate * laborIndex) + equipRate
+ * Splits catalog base rates into regional Material (IKK BPS / HSPK) and Upah (UMP/UMK) estimates.
  */
-export function calculateBoqItemPrice(
-  catalog: CatalogRates,
-  region: RegionPricingParams,
-  quantity: number | string
-): CalculatedBoqItem {
-  const qty = Number(quantity) || 0;
-  const matRate = Number(catalog.baseMaterialRate) || 0;
-  const laborRate = Number(catalog.baseLaborRate) || 0;
-  const equipRate = Number(catalog.baseEquipmentRate) || 0;
-  const weightKg = Number(catalog.weightKgPerUnit) || 0;
-
-  const matIndex = Number(region.materialIndex) || 1.0;
-  const laborIndex = Number(region.laborIndex) || 1.0;
-
-  const unitRateApplied = Math.round(
-    matRate * matIndex + laborRate * laborIndex + equipRate
-  );
-  const totalCost = Math.round(qty * unitRateApplied);
-  const weightTon = (qty * weightKg) / 1000;
+export function calculateRegionalUnitRates(
+  catalog: Pick<CatalogRates, 'baseMaterialRate' | 'baseLaborRate'>,
+  region: Pick<RegionPricingParams, 'materialIndex' | 'laborIndex'>
+): { defaultMaterialRate: number; defaultLaborRate: number } {
+  const matIdx = Number(region.materialIndex) || 1.0;
+  const labIdx = Number(region.laborIndex) || 1.0;
 
   return {
+    defaultMaterialRate: Math.round((Number(catalog.baseMaterialRate) || 0) * matIdx),
+    defaultLaborRate: Math.round((Number(catalog.baseLaborRate) || 0) * labIdx),
+  };
+}
+
+/**
+ * Deterministic line calculation:
+ * unitRateApplied = materialUnitRate + laborUnitRate
+ * totalCost = Math.round(quantity * (materialUnitRate + laborUnitRate))
+ */
+export function calculateBoqItemLine(
+  quantity: number | string,
+  materialUnitRate: number | string,
+  laborUnitRate: number | string,
+  weightKgPerUnit: number | string = 0
+): CalculatedBoqItem {
+  const qty = Number(quantity) || 0;
+  const matRate = Math.round(Number(materialUnitRate) || 0);
+  const labRate = Math.round(Number(laborUnitRate) || 0);
+  const unitRateApplied = matRate + labRate;
+  const totalCost = Math.round(qty * unitRateApplied);
+  const subtotalMaterial = Math.round(qty * matRate);
+  const subtotalLabor = totalCost - subtotalMaterial;
+  const weightTon = (qty * (Number(weightKgPerUnit) || 0)) / 1000;
+
+  return {
+    materialUnitRate: matRate,
+    laborUnitRate: labRate,
     unitRateApplied,
+    subtotalMaterial,
+    subtotalLabor,
     totalCost,
     weightTon,
   };
 }
 
 /**
- * Calculates header totals across an entire bill of quantities.
+ * Computes BoQ totals for a given region while honoring engineer HITL manual overrides.
  */
-export function calculateBoqTotals(
-  items: BoqItemInput[],
+export function calculateBoqTotalsForRegion(
+  items: BoqItemPricingInput[],
   region: RegionPricingParams
 ): BoqTotals {
   const mobCostPerTon = Number(region.mobilizationCostPerTon) || 0;
 
   let subtotalDirect = 0;
+  let subtotalMaterial = 0;
+  let subtotalLabor = 0;
   let totalWeightTon = 0;
 
   for (const item of items) {
-    const calc = calculateBoqItemPrice(item.catalog, region, item.quantity);
+    let matRate = Number(item.materialUnitRate) || 0;
+    let labRate = Number(item.laborUnitRate) || 0;
+
+    if (!item.isManuallyEdited && item.catalog) {
+      const defaults = calculateRegionalUnitRates(item.catalog, region);
+      matRate = defaults.defaultMaterialRate;
+      labRate = defaults.defaultLaborRate;
+    }
+
+    const weightKg = item.catalog ? Number(item.catalog.weightKgPerUnit) : 0;
+    const calc = calculateBoqItemLine(item.quantity, matRate, labRate, weightKg);
+
     subtotalDirect += calc.totalCost;
+    subtotalMaterial += calc.subtotalMaterial;
+    subtotalLabor += calc.subtotalLabor;
     totalWeightTon += calc.weightTon;
   }
 
@@ -92,6 +132,8 @@ export function calculateBoqTotals(
 
   return {
     subtotalDirect,
+    subtotalMaterial,
+    subtotalLabor,
     totalWeightTon: Number(totalWeightTon.toFixed(3)),
     mobilizationTotal,
     grandTotal,
@@ -102,12 +144,12 @@ export function calculateBoqTotals(
  * Compares financial impact of a target project site against the workshop base region.
  */
 export function compareAgainstBaseRegion(
-  items: BoqItemInput[],
+  items: BoqItemPricingInput[],
   targetRegion: RegionPricingParams,
   baseRegion: RegionPricingParams
 ): RegionComparison {
-  const targetTotals = calculateBoqTotals(items, targetRegion);
-  const baseTotals = calculateBoqTotals(items, baseRegion);
+  const targetTotals = calculateBoqTotalsForRegion(items, targetRegion);
+  const baseTotals = calculateBoqTotalsForRegion(items, baseRegion);
 
   const directCostDelta = targetTotals.subtotalDirect - baseTotals.subtotalDirect;
   const mobilizationDelta = targetTotals.mobilizationTotal - baseTotals.mobilizationTotal;

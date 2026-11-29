@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
-import { requireApiSession } from '@/lib/auth';
+import { BOQ_REVIEWER_ROLES, requireApiSession } from '@/lib/auth';
 import { recomputeBoqTotalsInTx } from '@/lib/boqService';
+import { BOQ_FULL_INCLUDE, serializeBoqHeader } from '@/lib/boqSerializer';
 
 const switchRegionSchema = z.object({
   regionId: z.string().uuid(),
@@ -12,7 +13,7 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiSession(['ESTIMATOR', 'ENGINEER', 'HR_ADMIN']);
+  const auth = await requireApiSession(BOQ_REVIEWER_ROLES);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
@@ -38,7 +39,7 @@ export async function PATCH(
     );
   }
 
-  const updated = await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async (tx) => {
     const result = await recomputeBoqTotalsInTx(tx, boq.id, targetRegion);
 
     await tx.auditLog.create({
@@ -57,9 +58,15 @@ export async function PATCH(
         },
       },
     });
-
-    return result;
   });
 
-  return NextResponse.json({ boq: updated });
+  const [freshBoq, baseRegion] = await Promise.all([
+    prisma.boqHeader.findUniqueOrThrow({
+      where: { id: boq.id },
+      include: BOQ_FULL_INCLUDE,
+    }),
+    prisma.region.findUnique({ where: { code: 'BANTEN-CIKANDE' } }),
+  ]);
+
+  return NextResponse.json({ boq: serializeBoqHeader(freshBoq, baseRegion) });
 }

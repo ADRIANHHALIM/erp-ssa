@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
-import { UserRole } from '@prisma/client';
+import { BoqDivision, DivisionSubmissionStatus, UserRole } from '@prisma/client';
 import prisma from '../lib/prisma';
 
 async function main() {
@@ -17,9 +17,12 @@ async function main() {
 
   const userSeeds: Array<{ email: string; fullName: string; role: UserRole }> = [
     { email: 'hr.admin@ptssa.co.id', fullName: 'Rina Kusuma', role: 'HR_ADMIN' },
+    { email: 'director@ptssa.co.id', fullName: 'Ir. Wahyu Wibowo', role: 'DIRECTOR' },
     { email: 'estimator@ptssa.co.id', fullName: 'Budi Santoso', role: 'ESTIMATOR' },
     { email: 'procurement@ptssa.co.id', fullName: 'Dewi Lestari', role: 'PROCUREMENT' },
-    { email: 'engineer@ptssa.co.id', fullName: 'Hendra Wijaya', role: 'ENGINEER' },
+    { email: 'civil@ptssa.co.id', fullName: 'Hendra Wijaya', role: 'ENG_CIVIL' },
+    { email: 'mechanical@ptssa.co.id', fullName: 'Dimas Pratama', role: 'ENG_MECHANICAL' },
+    { email: 'electrical@ptssa.co.id', fullName: 'Sari Wulandari', role: 'ENG_ELECTRICAL' },
     { email: 'worker.welder@ptssa.co.id', fullName: 'Agus Pratama', role: 'WORKER' },
   ];
 
@@ -47,6 +50,7 @@ async function main() {
       laborIndex: 1.0,
       materialIndex: 1.0,
       mobilizationCostPerTon: 350000,
+      priceSourceRef: 'HSPK Provinsi Banten 2026 + IKK BPS 100.0 + UMP Banten',
       baseNotes: 'Baseline Jabodetabek-Banten fabrication & local haulage',
     },
     {
@@ -55,6 +59,7 @@ async function main() {
       laborIndex: 0.92,
       materialIndex: 1.06,
       mobilizationCostPerTon: 1450000,
+      priceSourceRef: 'HSPK Kab. Batang 2026 + IKK BPS 106.0 + UMK Kab. Batang',
       baseNotes: 'Inter-province heavy trailer mobilization from Cikande workshop',
     },
     {
@@ -63,6 +68,7 @@ async function main() {
       laborIndex: 1.28,
       materialIndex: 1.22,
       mobilizationCostPerTon: 3850000,
+      priceSourceRef: 'HSPK Kota Balikpapan / IKN 2026 + IKK BPS 122.0 + UMK Balikpapan',
       baseNotes: 'Sea freight + LCT barge mobilization & remote site allowance',
     },
   ];
@@ -115,70 +121,174 @@ async function main() {
     projectsByCode.set(p.code, record.id);
   }
 
-  const catalogSeeds = [
+  const catalogSeeds: Array<{
+    code: string;
+    name: string;
+    division: BoqDivision;
+    category: string;
+    unit: string;
+    baseMaterialRate: number;
+    baseLaborRate: number;
+    baseEquipmentRate: number;
+    weightKgPerUnit: number;
+  }> = [
     {
       code: 'MAT-STR-WF300',
-      name: 'Baja WF 300x150x6.5x9 (SS400)',
+      name: 'Fabrikasi & Erection Baja WF 300x150x6.5x9 (SS400)',
+      division: 'CIVIL_STRUCTURAL',
       category: 'Structural Steel',
       unit: 'kg',
-      baseMaterialRate: 16500,
-      baseLaborRate: 3200,
-      baseEquipmentRate: 850,
+      baseMaterialRate: 17500,
+      baseLaborRate: 4200,
+      baseEquipmentRate: 0,
       weightKgPerUnit: 1,
     },
     {
       code: 'MAT-STR-HTBA325',
       name: 'Plat Sambung & Baut HTB A325',
+      division: 'CIVIL_STRUCTURAL',
       category: 'Connection & Fastener',
       unit: 'kg',
       baseMaterialRate: 24500,
-      baseLaborRate: 4100,
-      baseEquipmentRate: 600,
+      baseLaborRate: 4500,
+      baseEquipmentRate: 0,
       weightKgPerUnit: 1,
     },
     {
       code: 'MAT-COAT-SA25',
       name: 'Sandblasting SA 2.5 & Epoxy Coating',
+      division: 'CIVIL_STRUCTURAL',
       category: 'Surface Protection',
       unit: 'm2',
-      baseMaterialRate: 95000,
-      baseLaborRate: 45000,
-      baseEquipmentRate: 22000,
+      baseMaterialRate: 105000,
+      baseLaborRate: 48000,
+      baseEquipmentRate: 0,
       weightKgPerUnit: 0.8,
     },
     {
-      code: 'EQP-EREC-CR50T',
-      name: 'Erection & Crane 50T',
-      category: 'Erection & Rigging',
-      unit: 'ton',
-      baseMaterialRate: 0,
-      baseLaborRate: 1850000,
-      baseEquipmentRate: 2400000,
-      weightKgPerUnit: 1000,
-    },
-    {
       code: 'CIV-FND-K350',
-      name: 'Pondasi Beton K-350',
+      name: 'Pondasi Beton Bertulang K-350 + Bekisting',
+      division: 'CIVIL_STRUCTURAL',
       category: 'Civil Substructure',
       unit: 'm3',
-      baseMaterialRate: 1350000,
-      baseLaborRate: 380000,
-      baseEquipmentRate: 190000,
+      baseMaterialRate: 1450000,
+      baseLaborRate: 420000,
+      baseEquipmentRate: 0,
       weightKgPerUnit: 2400,
     },
     {
       code: 'MAT-ANC-M24',
       name: 'Anchor Bolt M24 (Grade 8.8 + Nut/Washer)',
+      division: 'CIVIL_STRUCTURAL',
       category: 'Anchor & Embeds',
       unit: 'pcs',
-      baseMaterialRate: 145000,
-      baseLaborRate: 25000,
-      baseEquipmentRate: 5000,
+      baseMaterialRate: 148000,
+      baseLaborRate: 28000,
+      baseEquipmentRate: 0,
       weightKgPerUnit: 4.2,
+    },
+    {
+      code: 'EQP-EREC-CR50T',
+      name: 'Erection & Rigging Mobile Crane 50T + Operator Crew',
+      division: 'MECHANICAL_PIPING',
+      category: 'Heavy Erection',
+      unit: 'ton',
+      baseMaterialRate: 2400000,
+      baseLaborRate: 1850000,
+      baseEquipmentRate: 0,
+      weightKgPerUnit: 1000,
+    },
+    {
+      code: 'MEC-PIP-CS6',
+      name: 'Instalasi Piping Carbon Steel Sch 40 Dia. 6"',
+      division: 'MECHANICAL_PIPING',
+      category: 'Process Piping',
+      unit: 'm',
+      baseMaterialRate: 685000,
+      baseLaborRate: 295000,
+      baseEquipmentRate: 0,
+      weightKgPerUnit: 28.26,
+    },
+    {
+      code: 'MEC-OVH-10T',
+      name: 'Instalasi & Commissioning Overhead Crane 10T',
+      division: 'MECHANICAL_PIPING',
+      category: 'Mechanical Equipment',
+      unit: 'unit',
+      baseMaterialRate: 145000000,
+      baseLaborRate: 28500000,
+      baseEquipmentRate: 0,
+      weightKgPerUnit: 3200,
+    },
+    {
+      code: 'ELC-PNL-LVMDP',
+      name: 'Pengadaan & Terminasi Panel LVMDP 800A',
+      division: 'ELECTRICAL_INSTRUMENT',
+      category: 'Power Distribution',
+      unit: 'unit',
+      baseMaterialRate: 78000000,
+      baseLaborRate: 12500000,
+      baseEquipmentRate: 0,
+      weightKgPerUnit: 450,
+    },
+    {
+      code: 'ELC-CBL-NYFGBY',
+      name: 'Tarik Kabel Power NYFGBY 4x95mm2 + Cable Tray',
+      division: 'ELECTRICAL_INSTRUMENT',
+      category: 'Power Cabling',
+      unit: 'm',
+      baseMaterialRate: 540000,
+      baseLaborRate: 115000,
+      baseEquipmentRate: 0,
+      weightKgPerUnit: 6.5,
+    },
+    {
+      code: 'ELC-GRD-LIGHT',
+      name: 'Sistem Grounding, Penangkal Petir & High-Bay LED',
+      division: 'ELECTRICAL_INSTRUMENT',
+      category: 'Grounding & Lighting',
+      unit: 'lot',
+      baseMaterialRate: 28500000,
+      baseLaborRate: 9500000,
+      baseEquipmentRate: 0,
+      weightKgPerUnit: 120,
+    },
+    {
+      code: 'HSE-DIR-SITE',
+      name: 'Direksi Keet, Gudang Material & Pagar Proyek',
+      division: 'HSE_PRELIMINARIES',
+      category: 'Site Preliminaries',
+      unit: 'ls',
+      baseMaterialRate: 42000000,
+      baseLaborRate: 16500000,
+      baseEquipmentRate: 0,
+      weightKgPerUnit: 0,
+    },
+    {
+      code: 'HSE-K3-SMK3',
+      name: 'Perlengkapan K3/APD, Inspeksi Scaffolding & APAR',
+      division: 'HSE_PRELIMINARIES',
+      category: 'HSE & Safety',
+      unit: 'ls',
+      baseMaterialRate: 26000000,
+      baseLaborRate: 11000000,
+      baseEquipmentRate: 0,
+      weightKgPerUnit: 0,
+    },
+    {
+      code: 'HSE-NDT-DOC',
+      name: 'As-Built Drawing, NDT Ultrasonic Inspection & QA',
+      division: 'HSE_PRELIMINARIES',
+      category: 'QA/QC Documentation',
+      unit: 'ls',
+      baseMaterialRate: 18000000,
+      baseLaborRate: 14500000,
+      baseEquipmentRate: 0,
+      weightKgPerUnit: 0,
     },
   ];
 
-  const catalogByCode = new Map<string, typeof catalogSeeds[number] & { id: string }>();
+  const catalogByCode = new Map<string, (typeof catalogSeeds)[number] & { id: string }>();
   for (const c of catalogSeeds) {
     const record = await prisma.materialCatalog.upsert({
       where: { code: c.code },
@@ -190,65 +300,207 @@ async function main() {
 
   const batangProjectId = projectsByCode.get('PRJ-SSA-2026-002')!;
   const estimatorId = usersByEmail.get('estimator@ptssa.co.id')!;
+  const hrAdminId = usersByEmail.get('hr.admin@ptssa.co.id')!;
+  const civilId = usersByEmail.get('civil@ptssa.co.id')!;
+  const mechId = usersByEmail.get('mechanical@ptssa.co.id')!;
 
-  const existingBoq = await prisma.boqHeader.findFirst({
+  let boqHeader = await prisma.boqHeader.findFirst({
     where: { projectId: batangProjectId, version: 1 },
   });
 
-  if (!existingBoq) {
-    const boqItemsSpec = [
-      { code: 'MAT-STR-WF300', qty: 42000 },
-      { code: 'MAT-STR-HTBA325', qty: 3800 },
-      { code: 'MAT-COAT-SA25', qty: 1150 },
-      { code: 'EQP-EREC-CR50T', qty: 45.8 },
-      { code: 'MAT-ANC-M24', qty: 240 },
-    ];
+  const existingSectionCount = boqHeader
+    ? await prisma.boqDivisionSection.count({ where: { boqHeaderId: boqHeader.id } })
+    : 0;
+
+  if (!boqHeader || existingSectionCount === 0) {
+    if (!boqHeader) {
+      boqHeader = await prisma.boqHeader.create({
+        data: {
+          projectId: batangProjectId,
+          version: 1,
+          title: 'BoQ Pekerjaan Struktur Baja & MEP — Conveyor & Turbine Bay Unit 2',
+          status: 'DRAFT',
+          regionId: batangId,
+          subtotalDirect: 0,
+          mobilizationTotal: 0,
+          grandTotal: 0,
+          createdById: estimatorId,
+        },
+      });
+    } else {
+      await prisma.boqItem.deleteMany({ where: { boqHeaderId: boqHeader.id } });
+    }
 
     const laborIdx = 0.92;
     const matIdx = 1.06;
     const mobPerTon = 1450000;
 
-    let subtotalDirect = 0;
+    const sectionSpecs: Array<{
+      division: BoqDivision;
+      assignedRole: UserRole;
+      status: DivisionSubmissionStatus;
+      submittedById?: string;
+      submittedAt?: Date;
+      approvedById?: string;
+      approvedAt?: Date;
+      reviewNotes?: string;
+      items: Array<{
+        code: string;
+        qty: number;
+        overrideMatRate?: number;
+        overrideLabRate?: number;
+        overrideReason?: string;
+        notes?: string;
+      }>;
+    }> = [
+      {
+        division: 'CIVIL_STRUCTURAL',
+        assignedRole: 'ENG_CIVIL',
+        status: 'APPROVED',
+        submittedById: civilId,
+        submittedAt: new Date(Date.now() - 48 * 3600 * 1000),
+        approvedById: hrAdminId,
+        approvedAt: new Date(Date.now() - 24 * 3600 * 1000),
+        reviewNotes: 'Volume pondasi & WF sesuai drawing REV-02. Override material disetujui.',
+        items: [
+          {
+            code: 'MAT-STR-WF300',
+            qty: 42000,
+            overrideMatRate: 19200,
+            overrideReason: 'Penyesuaian harga mill certificate SS400 Grade A pengiriman Batang',
+            notes: 'Main column & roof truss grid A-F',
+          },
+          {
+            code: 'MAT-STR-HTBA325',
+            qty: 3800,
+            notes: 'Gusset plate & end-plate splice',
+          },
+          {
+            code: 'CIV-FND-K350',
+            qty: 165,
+            notes: 'Pedestal beton bay turbin & anchor grouting',
+          },
+        ],
+      },
+      {
+        division: 'MECHANICAL_PIPING',
+        assignedRole: 'ENG_MECHANICAL',
+        status: 'SUBMITTED',
+        submittedById: mechId,
+        submittedAt: new Date(Date.now() - 8 * 3600 * 1000),
+        items: [
+          {
+            code: 'EQP-EREC-CR50T',
+            qty: 45.8,
+            notes: 'Lifting truss bay & gantry girder',
+          },
+          {
+            code: 'MEC-PIP-CS6',
+            qty: 320,
+            notes: 'Cooling water header & fire hydrant line',
+          },
+        ],
+      },
+      {
+        division: 'ELECTRICAL_INSTRUMENT',
+        assignedRole: 'ENG_ELECTRICAL',
+        status: 'DRAFT',
+        items: [
+          {
+            code: 'ELC-PNL-LVMDP',
+            qty: 2,
+            notes: 'Panel distribusi utama bay 2 (masih finalisasi kabel feeder)',
+          },
+        ],
+      },
+      {
+        division: 'HSE_PRELIMINARIES',
+        assignedRole: 'HR_ADMIN',
+        status: 'NOT_STARTED',
+        items: [],
+      },
+    ];
+
+    let totalDirect = 0;
     let totalWeightKg = 0;
 
-    const computedItems = boqItemsSpec.map(({ code, qty }) => {
-      const cat = catalogByCode.get(code)!;
-      const unitRate =
-        cat.baseMaterialRate * matIdx +
-        cat.baseLaborRate * laborIdx +
-        cat.baseEquipmentRate;
-      const totalCost = Math.round(unitRate * qty);
-      subtotalDirect += totalCost;
-      totalWeightKg += cat.weightKgPerUnit * qty;
+    for (const sec of sectionSpecs) {
+      let secMat = 0;
+      let secLab = 0;
+      let secTotal = 0;
 
-      return {
-        catalogId: cat.id,
-        itemName: cat.name,
-        unit: cat.unit,
-        quantity: qty,
-        unitRateApplied: Math.round(unitRate),
-        totalCost,
-        notes: 'Initial structural estimate — PLTU Batang Unit 2',
-      };
-    });
+      const itemsToCreate = sec.items.map((spec, idx) => {
+        const cat = catalogByCode.get(spec.code)!;
+        const defaultMat = Math.round(cat.baseMaterialRate * matIdx);
+        const defaultLab = Math.round(cat.baseLaborRate * laborIdx);
+        const matRate = spec.overrideMatRate ?? defaultMat;
+        const labRate = spec.overrideLabRate ?? defaultLab;
+        const unitRate = matRate + labRate;
+        const lineMat = Math.round(spec.qty * matRate);
+        const lineTotal = Math.round(spec.qty * unitRate);
+        const lineLab = lineTotal - lineMat;
+
+        secMat += lineMat;
+        secLab += lineLab;
+        secTotal += lineTotal;
+        totalDirect += lineTotal;
+        totalWeightKg += spec.qty * cat.weightKgPerUnit;
+
+        return {
+          boqHeaderId: boqHeader!.id,
+          lineNo: idx + 1,
+          catalogId: cat.id,
+          itemName: cat.name,
+          unit: cat.unit,
+          quantity: spec.qty,
+          materialUnitRate: matRate,
+          laborUnitRate: labRate,
+          defaultMaterialRate: defaultMat,
+          defaultLaborRate: defaultLab,
+          isManuallyEdited: spec.overrideMatRate !== undefined || spec.overrideLabRate !== undefined,
+          overrideReason: spec.overrideReason ?? null,
+          unitRateApplied: unitRate,
+          totalCost: lineTotal,
+          notes: spec.notes ?? null,
+        };
+      });
+
+      const createdSection = await prisma.boqDivisionSection.create({
+        data: {
+          boqHeaderId: boqHeader.id,
+          division: sec.division,
+          assignedRole: sec.assignedRole,
+          status: sec.status,
+          subtotalMaterial: secMat,
+          subtotalLabor: secLab,
+          sectionTotal: secTotal,
+          submittedById: sec.submittedById ?? null,
+          submittedAt: sec.submittedAt ?? null,
+          approvedById: sec.approvedById ?? null,
+          approvedAt: sec.approvedAt ?? null,
+          reviewNotes: sec.reviewNotes ?? null,
+        },
+      });
+
+      if (itemsToCreate.length > 0) {
+        await prisma.boqItem.createMany({
+          data: itemsToCreate.map((item) => ({
+            ...item,
+            sectionId: createdSection.id,
+          })),
+        });
+      }
+    }
 
     const mobilizationTotal = Math.round((totalWeightKg / 1000) * mobPerTon);
-    const grandTotal = subtotalDirect + mobilizationTotal;
+    const grandTotal = totalDirect + mobilizationTotal;
 
-    await prisma.boqHeader.create({
+    await prisma.boqHeader.update({
+      where: { id: boqHeader.id },
       data: {
-        projectId: batangProjectId,
-        version: 1,
-        title: 'BoQ Pekerjaan Struktur Baja — Conveyor & Turbine Bay Unit 2',
-        status: 'DRAFT',
-        regionId: batangId,
-        subtotalDirect,
+        subtotalDirect: totalDirect,
         mobilizationTotal,
         grandTotal,
-        createdById: estimatorId,
-        items: {
-          create: computedItems,
-        },
       },
     });
   }
@@ -298,8 +550,10 @@ async function main() {
 
   const cikandeProjectId = projectsByCode.get('PRJ-SSA-2026-001')!;
 
-  const existingPrCount = await prisma.purchaseRequest.count();
-  if (existingPrCount === 0) {
+  const existingPr100 = await prisma.purchaseRequest.findUnique({
+    where: { prNumber: 'PR-SSA-2026-100' },
+  });
+  if (!existingPr100) {
     await prisma.purchaseRequest.create({
       data: {
         prNumber: 'PR-SSA-2026-100',
@@ -329,13 +583,61 @@ async function main() {
     });
   }
 
+  const existingPr101 = await prisma.purchaseRequest.findUnique({
+    where: { prNumber: 'PR-SSA-2026-101' },
+  });
+  if (!existingPr101) {
+    await prisma.purchaseRequest.create({
+      data: {
+        prNumber: 'PR-SSA-2026-101',
+        projectId: cikandeProjectId,
+        title: 'Pengadaan Panel Distribusi & Grounding Material — Workshop Cikande',
+        status: 'OPEN_BIDDING',
+        totalEstimate: 315000000,
+        vendorQuotes: {
+          create: [
+            {
+              supplierId: suppliersByCode.get('SUP-SSA-002')!,
+              quotedAmount: 294000000,
+              leadTimeDays: 12,
+              notes: 'Under Rp 500M DOA threshold (Standard Tier test)',
+              isSelected: false,
+            },
+            {
+              supplierId: suppliersByCode.get('SUP-SSA-003')!,
+              quotedAmount: 312000000,
+              leadTimeDays: 7,
+              notes: 'Ready stock workshop panel & earthing kit',
+              isSelected: false,
+            },
+          ],
+        },
+      },
+    });
+  }
+
   const employeeSeeds = [
+    {
+      nik: 'SSA-2020-002',
+      userId: usersByEmail.get('director@ptssa.co.id') ?? null,
+      fullName: 'Ir. Wahyu Wibowo',
+      division: 'Executive Management',
+      jobTitle: 'Project Director',
+      assignedProjectId: cikandeProjectId,
+      baseSalary: 38000000,
+      birthDate: new Date('1978-06-18'),
+      hseCertName: 'ASEAN Chartered Professional Engineer (ACPE)',
+      hseCertExpiry: new Date('2028-12-31'),
+      email: 'director@ptssa.co.id',
+      phone: '+62 811-1000-0001',
+      bankAccount: 'BCA 5220001122',
+    },
     {
       nik: 'SSA-2021-001',
       userId: usersByEmail.get('hr.admin@ptssa.co.id') ?? null,
       fullName: 'Rina Kusuma',
       division: 'Human Capital & GA',
-      jobTitle: 'HR & Payroll Manager',
+      jobTitle: 'HR & Central Admin Manager',
       assignedProjectId: cikandeProjectId,
       baseSalary: 18500000,
       birthDate: new Date('1989-04-12'),
@@ -349,8 +651,8 @@ async function main() {
       nik: 'SSA-2022-014',
       userId: usersByEmail.get('estimator@ptssa.co.id') ?? null,
       fullName: 'Budi Santoso',
-      division: 'Engineering & Estimation',
-      jobTitle: 'Lead Structural Estimator',
+      division: 'Proposal & Cost Control',
+      jobTitle: 'Lead Cost Estimator',
       assignedProjectId: batangProjectId,
       baseSalary: 17000000,
       birthDate: new Date('1991-07-23'),
@@ -361,19 +663,64 @@ async function main() {
       bankAccount: 'Mandiri 1330098412201',
     },
     {
+      nik: 'SSA-2022-019',
+      userId: usersByEmail.get('procurement@ptssa.co.id') ?? null,
+      fullName: 'Dewi Lestari',
+      division: 'Supply Chain & Procurement',
+      jobTitle: 'Procurement Specialist',
+      assignedProjectId: cikandeProjectId,
+      baseSalary: 15000000,
+      birthDate: new Date('1992-09-10'),
+      hseCertName: 'Certified Procurement Specialist',
+      hseCertExpiry: new Date('2027-09-30'),
+      email: 'procurement@ptssa.co.id',
+      phone: '+62 812-4400-3300',
+      bankAccount: 'Mandiri 1330088123400',
+    },
+    {
       nik: 'SSA-2023-028',
-      userId: usersByEmail.get('engineer@ptssa.co.id') ?? null,
+      userId: usersByEmail.get('civil@ptssa.co.id') ?? null,
       fullName: 'Hendra Wijaya',
-      division: 'Site Construction',
-      jobTitle: 'Site Structural Engineer',
+      division: 'Civil & Structural Engineering',
+      jobTitle: 'Lead Structural Engineer',
       assignedProjectId: batangProjectId,
-      baseSalary: 15500000,
+      baseSalary: 16500000,
       birthDate: new Date('1993-02-09'),
       hseCertName: 'Ahli K3 Konstruksi Muda',
       hseCertExpiry: new Date('2027-05-20'),
-      email: 'engineer@ptssa.co.id',
+      email: 'civil@ptssa.co.id',
       phone: '+62 815-7703-3303',
       bankAccount: 'BNI 0844129901',
+    },
+    {
+      nik: 'SSA-2023-041',
+      userId: usersByEmail.get('mechanical@ptssa.co.id') ?? null,
+      fullName: 'Dimas Pratama',
+      division: 'Mechanical & Piping Engineering',
+      jobTitle: 'Mechanical & Piping Engineer',
+      assignedProjectId: batangProjectId,
+      baseSalary: 16000000,
+      birthDate: new Date('1992-10-14'),
+      hseCertName: 'Welding Inspector CSWIP 3.1',
+      hseCertExpiry: new Date('2027-11-01'),
+      email: 'mechanical@ptssa.co.id',
+      phone: '+62 817-5501-4401',
+      bankAccount: 'BCA 5220891120',
+    },
+    {
+      nik: 'SSA-2023-055',
+      userId: usersByEmail.get('electrical@ptssa.co.id') ?? null,
+      fullName: 'Sari Wulandari',
+      division: 'Electrical & Instrumentation',
+      jobTitle: 'Electrical & E&I Engineer',
+      assignedProjectId: batangProjectId,
+      baseSalary: 15800000,
+      birthDate: new Date('1994-03-21'),
+      hseCertName: 'Ahli K3 Listrik Kemnaker',
+      hseCertExpiry: new Date('2027-06-30'),
+      email: 'electrical@ptssa.co.id',
+      phone: '+62 818-2209-5501',
+      bankAccount: 'BNI 0844991102',
     },
     {
       nik: 'SSA-2024-089',
@@ -401,7 +748,9 @@ async function main() {
     });
   }
 
-  console.log('Seeded PT SSA organization, 5 users, 3 regions, 2 projects, 6 catalog items, 1 draft BoQ, 3 suppliers, and 4 employees.');
+  console.log(
+    'Seeded PT SSA 8 division portals, 3 regions (with HSPK/IKK/UMP refs), 14 multi-division catalog items, 4-section Batang BoQ, 2 PRs, and 8 employees.'
+  );
 }
 
 main()

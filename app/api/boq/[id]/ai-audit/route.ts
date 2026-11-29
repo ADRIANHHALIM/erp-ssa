@@ -8,7 +8,14 @@ export async function POST(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiSession(['ESTIMATOR', 'ENGINEER', 'HR_ADMIN']);
+  const auth = await requireApiSession([
+    'ESTIMATOR',
+    'HR_ADMIN',
+    'DIRECTOR',
+    'ENG_CIVIL',
+    'ENG_MECHANICAL',
+    'ENG_ELECTRICAL',
+  ]);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
@@ -40,8 +47,11 @@ export async function POST(
       name: it.itemName,
       unit: it.unit,
       quantity: Number(it.quantity),
+      materialUnitRate: Number(it.materialUnitRate),
+      laborUnitRate: Number(it.laborUnitRate),
       unitRateApplied: Number(it.unitRateApplied),
       totalCost: Number(it.totalCost),
+      isManuallyEdited: it.isManuallyEdited,
     })),
     requestedBy: auth.session.fullName,
   };

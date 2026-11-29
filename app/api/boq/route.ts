@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
-import { calculateBoqItemPrice, calculateBoqTotals, compareAgainstBaseRegion } from '@/lib/boqPricing';
+import { calculateBoqItemLine, calculateRegionalUnitRates } from '@/lib/boqPricing';
+import { ensureBoqSectionsInTx, recomputeBoqTotalsInTx } from '@/lib/boqService';
+import { BOQ_FULL_INCLUDE, serializeBoqHeader } from '@/lib/boqSerializer';
 
 const createBoqSchema = z.object({
   projectId: z.string().uuid(),
@@ -16,7 +18,7 @@ const createBoqSchema = z.object({
         notes: z.string().optional(),
       })
     )
-    .min(1),
+    .optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -30,88 +32,26 @@ export async function GET(request: NextRequest) {
     prisma.boqHeader.findMany({
       where: projectId ? { projectId } : undefined,
       orderBy: { createdAt: 'desc' },
-      include: {
-        region: true,
-        project: {
-          select: { id: true, code: true, name: true },
-        },
-        createdBy: {
-          select: { id: true, fullName: true, role: true },
-        },
-        approvedBy: {
-          select: { id: true, fullName: true, role: true },
-        },
-        items: {
-          include: {
-            catalog: true,
-          },
-          orderBy: { itemName: 'asc' },
-        },
-      },
+      include: BOQ_FULL_INCLUDE,
     }),
     prisma.region.findUnique({
       where: { code: 'BANTEN-CIKANDE' },
     }),
   ]);
 
-  const enriched = boqs.map((boq) => {
-    let totalWeightTon = 0;
-    const itemsInput = boq.items.map((item) => {
-      const weightKg = item.catalog ? Number(item.catalog.weightKgPerUnit) : 0;
-      totalWeightTon += (Number(item.quantity) * weightKg) / 1000;
-      return {
-        quantity: Number(item.quantity),
-        catalog: {
-          baseMaterialRate: item.catalog ? Number(item.catalog.baseMaterialRate) : 0,
-          baseLaborRate: item.catalog ? Number(item.catalog.baseLaborRate) : 0,
-          baseEquipmentRate: item.catalog ? Number(item.catalog.baseEquipmentRate) : 0,
-          weightKgPerUnit: weightKg,
-        },
-      };
-    });
-
-    const targetRegionParams = {
-      laborIndex: Number(boq.region.laborIndex),
-      materialIndex: Number(boq.region.materialIndex),
-      mobilizationCostPerTon: Number(boq.region.mobilizationCostPerTon),
-    };
-
-    const comparison = baseRegion
-      ? compareAgainstBaseRegion(itemsInput, targetRegionParams, {
-          laborIndex: Number(baseRegion.laborIndex),
-          materialIndex: Number(baseRegion.materialIndex),
-          mobilizationCostPerTon: Number(baseRegion.mobilizationCostPerTon),
-        })
-      : null;
-
-    return {
-      ...boq,
-      region: {
-        ...boq.region,
-        ...targetRegionParams,
-      },
-      subtotalDirect: Number(boq.subtotalDirect),
-      mobilizationTotal: Number(boq.mobilizationTotal),
-      grandTotal: Number(boq.grandTotal),
-      totalWeightTon: Number(totalWeightTon.toFixed(3)),
-      comparison,
-      items: boq.items.map((it) => ({
-        ...it,
-        quantity: Number(it.quantity),
-        unitRateApplied: Number(it.unitRateApplied),
-        totalCost: Number(it.totalCost),
-        weightTon: it.catalog
-          ? Number(((Number(it.quantity) * Number(it.catalog.weightKgPerUnit)) / 1000).toFixed(3))
-          : 0,
-      })),
-    };
-  });
-
+  const enriched = boqs.map((boq) => serializeBoqHeader(boq, baseRegion));
   return NextResponse.json({ boqs: enriched });
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await requireApiSession(['ESTIMATOR', 'ENGINEER', 'HR_ADMIN']);
+  const auth = await requireApiSession([
+    'ESTIMATOR',
+    'HR_ADMIN',
+    'DIRECTOR',
+    'ENG_CIVIL',
+    'ENG_MECHANICAL',
+    'ENG_ELECTRICAL',
+  ]);
   if (auth.errorResponse) return auth.errorResponse;
 
   const body = await request.json();
@@ -123,14 +63,17 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { projectId, regionId, title, items } = parsed.data;
+  const { projectId, regionId, title, items = [] } = parsed.data;
 
-  const [project, region, catalogItems] = await Promise.all([
+  const [project, region, catalogItems, existingVersionsCount] = await Promise.all([
     prisma.project.findUnique({ where: { id: projectId } }),
     prisma.region.findUnique({ where: { id: regionId } }),
-    prisma.materialCatalog.findMany({
-      where: { id: { in: items.map((i) => i.catalogId) } },
-    }),
+    items.length > 0
+      ? prisma.materialCatalog.findMany({
+          where: { id: { in: items.map((i) => i.catalogId) } },
+        })
+      : Promise.resolve([]),
+    prisma.boqHeader.count({ where: { projectId } }),
   ]);
 
   if (!project || !region) {
@@ -139,82 +82,69 @@ export async function POST(request: NextRequest) {
 
   const catalogMap = new Map(catalogItems.map((c) => [c.id, c]));
 
-  const boqItemsData = items.map((input) => {
-    const catalog = catalogMap.get(input.catalogId);
-    if (!catalog) throw new Error(`Catalog item ${input.catalogId} not found`);
-
-    const calc = calculateBoqItemPrice(
-      {
-        baseMaterialRate: Number(catalog.baseMaterialRate),
-        baseLaborRate: Number(catalog.baseLaborRate),
-        baseEquipmentRate: Number(catalog.baseEquipmentRate),
-        weightKgPerUnit: Number(catalog.weightKgPerUnit),
-      },
-      {
-        laborIndex: Number(region.laborIndex),
-        materialIndex: Number(region.materialIndex),
-        mobilizationCostPerTon: Number(region.mobilizationCostPerTon),
-      },
-      input.quantity
-    );
-
-    return {
-      catalogId: catalog.id,
-      itemName: catalog.name,
-      unit: catalog.unit,
-      quantity: input.quantity,
-      unitRateApplied: calc.unitRateApplied,
-      totalCost: calc.totalCost,
-      notes: input.notes ?? null,
-      catalog,
-    };
-  });
-
-  const totals = calculateBoqTotals(
-    boqItemsData.map((d) => ({
-      quantity: d.quantity,
-      catalog: {
-        baseMaterialRate: Number(d.catalog.baseMaterialRate),
-        baseLaborRate: Number(d.catalog.baseLaborRate),
-        baseEquipmentRate: Number(d.catalog.baseEquipmentRate),
-        weightKgPerUnit: Number(d.catalog.weightKgPerUnit),
-      },
-    })),
-    {
-      laborIndex: Number(region.laborIndex),
-      materialIndex: Number(region.materialIndex),
-      mobilizationCostPerTon: Number(region.mobilizationCostPerTon),
-    }
-  );
-
   const boq = await prisma.$transaction(async (tx) => {
-    const created = await tx.boqHeader.create({
+    const createdHeader = await tx.boqHeader.create({
       data: {
         projectId,
         regionId,
+        version: existingVersionsCount + 1,
         title,
         status: 'DRAFT',
-        subtotalDirect: totals.subtotalDirect,
-        mobilizationTotal: totals.mobilizationTotal,
-        grandTotal: totals.grandTotal,
         createdById: auth.session.sub,
-        items: {
-          create: boqItemsData.map((d) => ({
-            catalogId: d.catalogId,
-            itemName: d.itemName,
-            unit: d.unit,
-            quantity: d.quantity,
-            unitRateApplied: d.unitRateApplied,
-            totalCost: d.totalCost,
-            notes: d.notes,
-          })),
-        },
-      },
-      include: {
-        items: true,
-        region: true,
       },
     });
+
+    const sectionIdsByDivision = await ensureBoqSectionsInTx(tx, createdHeader.id);
+
+    const regionParams = {
+      laborIndex: Number(region.laborIndex),
+      materialIndex: Number(region.materialIndex),
+      mobilizationCostPerTon: Number(region.mobilizationCostPerTon),
+    };
+
+    for (let idx = 0; idx < items.length; idx++) {
+      const input = items[idx];
+      const catalog = catalogMap.get(input.catalogId);
+      if (!catalog) throw new Error(`Catalog item ${input.catalogId} not found`);
+
+      const defaults = calculateRegionalUnitRates(
+        {
+          baseMaterialRate: Number(catalog.baseMaterialRate),
+          baseLaborRate: Number(catalog.baseLaborRate),
+        },
+        regionParams
+      );
+      const calc = calculateBoqItemLine(
+        input.quantity,
+        defaults.defaultMaterialRate,
+        defaults.defaultLaborRate,
+        Number(catalog.weightKgPerUnit)
+      );
+
+      const sectionId = sectionIdsByDivision.get(catalog.division) ?? null;
+
+      await tx.boqItem.create({
+        data: {
+          boqHeaderId: createdHeader.id,
+          sectionId,
+          lineNo: idx + 1,
+          catalogId: catalog.id,
+          itemName: catalog.name,
+          unit: catalog.unit,
+          quantity: input.quantity,
+          materialUnitRate: calc.materialUnitRate,
+          laborUnitRate: calc.laborUnitRate,
+          defaultMaterialRate: defaults.defaultMaterialRate,
+          defaultLaborRate: defaults.defaultLaborRate,
+          isManuallyEdited: false,
+          unitRateApplied: calc.unitRateApplied,
+          totalCost: calc.totalCost,
+          notes: input.notes ?? null,
+        },
+      });
+    }
+
+    await recomputeBoqTotalsInTx(tx, createdHeader.id);
 
     await tx.auditLog.create({
       data: {
@@ -223,17 +153,20 @@ export async function POST(request: NextRequest) {
         actorRole: auth.session.role,
         action: 'BOQ_CREATED',
         entityType: 'BoqHeader',
-        entityId: created.id,
+        entityId: createdHeader.id,
         metadata: {
           title,
-          grandTotal: totals.grandTotal,
           itemCount: items.length,
         },
       },
     });
 
-    return created;
+    return tx.boqHeader.findUniqueOrThrow({
+      where: { id: createdHeader.id },
+      include: BOQ_FULL_INCLUDE,
+    });
   });
 
-  return NextResponse.json({ boq }, { status: 201 });
+  const baseRegion = await prisma.region.findUnique({ where: { code: 'BANTEN-CIKANDE' } });
+  return NextResponse.json({ boq: serializeBoqHeader(boq, baseRegion) }, { status: 201 });
 }

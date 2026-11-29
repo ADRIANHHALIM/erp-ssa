@@ -9,7 +9,7 @@ const dispatchSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const auth = await requireApiSession(['HR_ADMIN', 'ESTIMATOR', 'PROCUREMENT']);
+  const auth = await requireApiSession(['HR_ADMIN', 'DIRECTOR', 'ESTIMATOR', 'PROCUREMENT']);
   if (auth.errorResponse) return auth.errorResponse;
 
   const body = await request.json().catch(() => ({}));

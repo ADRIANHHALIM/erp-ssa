@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -18,9 +18,12 @@ import {
   HardHat,
   X,
   Building2,
+  Bell,
+  Check,
+  ExternalLink,
 } from 'lucide-react';
 import { ERPProvider, useERP } from '@/lib/erpContext';
-import { SSA_ROLE_LABELS } from '@/lib/businessModules';
+import { SSA_PORTAL_META, SSA_ROLE_LABELS } from '@/lib/businessModules';
 
 const iconMap: Record<string, React.ElementType> = {
   LayoutDashboard,
@@ -36,6 +39,8 @@ const iconMap: Record<string, React.ElementType> = {
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
 
   const {
@@ -44,11 +49,42 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     activeProjectId,
     setActiveProjectId,
     visibleModules,
+    notifications,
+    unreadNotificationsCount,
+    refreshNotifications,
+    markNotificationRead,
     loading,
     toastMessage,
     dismissToast,
     logout,
   } = useERP();
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      refreshNotifications();
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [refreshNotifications]);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNotifOpen(false);
+    };
+    const handleClickOutside = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKey);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [notifOpen]);
+
+  const portalMeta = user ? SSA_PORTAL_META[user.role] : null;
 
   return (
     <div className="flex h-screen bg-[#F7F6F2] text-[#1E242B] font-sans">
@@ -86,8 +122,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                 <h1 className="font-bold text-sm tracking-tight text-white truncate">
                   PT SSA Portal
                 </h1>
-                <p className="text-[11px] font-mono text-zinc-300 uppercase tracking-wider">
-                  EPC Operations
+                <p className="text-[11px] font-mono text-zinc-300 uppercase tracking-wider truncate">
+                  {portalMeta ? portalMeta.badge : 'EPC Operations'}
                 </p>
               </div>
             )}
@@ -157,6 +193,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setSidebarOpen(!sidebarOpen)}
+              aria-expanded={sidebarOpen}
               aria-label="Toggle navigation sidebar"
               className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border border-[#D6D8DC] bg-[#F7F6F2] text-[#1E242B] hover:border-[#C2410C] transition-colors cursor-pointer shrink-0"
             >
@@ -173,7 +210,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                 value={activeProjectId}
                 onChange={(e) => setActiveProjectId(e.target.value)}
                 disabled={loading || projects.length === 0}
-                className="min-h-[44px] max-w-xs sm:max-w-md bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 py-2 text-sm font-medium text-[#1E242B] tabular-nums focus:border-[#C2410C] outline-none cursor-pointer"
+                className="min-h-[44px] max-w-[200px] sm:max-w-xs lg:max-w-sm bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 py-2 text-sm font-medium text-[#1E242B] tabular-nums focus:border-[#C2410C] outline-none cursor-pointer"
               >
                 {projects.length === 0 ? (
                   <option value="">Loading projects...</option>
@@ -189,9 +226,105 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            {user ? (
+            {/* Notification Bell Panel Trigger */}
+            <div ref={notifRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !notifOpen;
+                  setNotifOpen(next);
+                  if (next) refreshNotifications();
+                }}
+                aria-expanded={notifOpen}
+                aria-label={`Notifications (${unreadNotificationsCount} unread)`}
+                className="min-w-[44px] min-h-[44px] px-2.5 flex items-center justify-center gap-1.5 rounded-lg border border-[#D6D8DC] bg-[#F7F6F2] hover:border-[#C2410C] text-[#1E242B] transition-colors cursor-pointer relative"
+              >
+                <Bell size={18} className={unreadNotificationsCount > 0 ? 'text-[#C2410C]' : 'text-[#525B66]'} />
+                {unreadNotificationsCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#C2410C] text-white text-[11px] font-mono font-bold tabular-nums leading-none">
+                    {unreadNotificationsCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl shadow-lg z-50 overflow-hidden">
+                  <div className="px-4 py-3 bg-[#1E242B] text-white flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-mono uppercase tracking-wider text-zinc-300">
+                        Portal Inbox · {user?.role ?? ''}
+                      </p>
+                      <p className="text-sm font-semibold">
+                        Notifications ({unreadNotificationsCount} unread)
+                      </p>
+                    </div>
+                    {unreadNotificationsCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => markNotificationRead('all')}
+                        className="min-h-[32px] px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-xs font-medium text-white flex items-center gap-1 cursor-pointer"
+                      >
+                        <Check size={12} /> Mark all read
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="max-h-96 overflow-y-auto divide-y divide-[#D6D8DC]">
+                    {notifications.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-[#525B66]">
+                        Belum ada notifikasi atau pengingat divisi saat ini.
+                      </div>
+                    ) : (
+                      notifications.map((n) => (
+                        <div
+                          key={n.id}
+                          className={`p-3.5 text-sm transition-colors ${
+                            n.isRead ? 'bg-[#FFFFFF]' : 'bg-amber-50/70'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-[#F7F6F2] border border-[#D6D8DC] text-[#1E242B]">
+                              {n.type}
+                            </span>
+                            <span className="text-[11px] font-mono text-[#525B66] tabular-nums">
+                              {n.createdAt.slice(0, 16).replace('T', ' ')}
+                            </span>
+                          </div>
+                          <p className="font-semibold text-[#1E242B] mt-1.5 text-xs">{n.title}</p>
+                          <p className="text-xs text-[#525B66] mt-0.5 leading-relaxed">{n.message}</p>
+                          <div className="mt-2 flex items-center justify-between gap-2">
+                            <Link
+                              href={n.actionUrl}
+                              onClick={() => {
+                                if (!n.isRead) markNotificationRead(n.id);
+                                setNotifOpen(false);
+                              }}
+                              className="text-xs font-semibold text-[#C2410C] hover:underline inline-flex items-center gap-1"
+                            >
+                              <span>Buka Modul</span>
+                              <ExternalLink size={12} />
+                            </Link>
+                            {!n.isRead && (
+                              <button
+                                type="button"
+                                onClick={() => markNotificationRead(n.id)}
+                                className="text-[11px] font-mono text-[#525B66] hover:text-[#1E242B] cursor-pointer"
+                              >
+                                Mark read
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {user && portalMeta ? (
               <div className="flex items-center gap-3">
-                <div className="text-right hidden sm:block">
+                <div className="text-right hidden md:block">
                   <p className="text-sm font-semibold text-[#1E242B] leading-tight">
                     {user.fullName}
                   </p>
@@ -199,8 +332,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                     {SSA_ROLE_LABELS[user.role]}
                   </p>
                 </div>
-                <span className="px-2.5 py-1 rounded-md bg-[#F7F6F2] border border-[#D6D8DC] text-xs font-mono font-semibold text-[#1E242B] tabular-nums">
-                  {user.role}
+                <span className="px-2.5 py-1.5 rounded-md bg-[#1E242B] text-white text-xs font-mono font-semibold tabular-nums">
+                  {portalMeta.portalName}
                 </span>
               </div>
             ) : (

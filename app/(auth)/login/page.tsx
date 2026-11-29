@@ -4,12 +4,30 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, LogIn, HardHat, AlertCircle } from 'lucide-react';
 
-const DEMO_ROLES = [
-  { label: 'HR Admin', email: 'hr.admin@ptssa.co.id', code: 'HR_ADMIN' },
-  { label: 'Estimator', email: 'estimator@ptssa.co.id', code: 'ESTIMATOR' },
-  { label: 'Procurement', email: 'procurement@ptssa.co.id', code: 'PROCUREMENT' },
-  { label: 'Engineer', email: 'engineer@ptssa.co.id', code: 'ENGINEER' },
-  { label: 'Site Worker', email: 'worker.welder@ptssa.co.id', code: 'WORKER' },
+const DEMO_PORTAL_GROUPS = [
+  {
+    groupLabel: 'Central Command & Management',
+    accounts: [
+      { label: 'HR & Central Admin', email: 'hr.admin@ptssa.co.id', code: 'HR_ADMIN' },
+      { label: 'Project Director', email: 'director@ptssa.co.id', code: 'DIRECTOR' },
+    ],
+  },
+  {
+    groupLabel: 'Engineering Divisions (BoQ Contributors)',
+    accounts: [
+      { label: 'Civil & Structural', email: 'civil@ptssa.co.id', code: 'ENG_CIVIL' },
+      { label: 'Mechanical & Piping', email: 'mechanical@ptssa.co.id', code: 'ENG_MECHANICAL' },
+      { label: 'Electrical & E&I', email: 'electrical@ptssa.co.id', code: 'ENG_ELECTRICAL' },
+    ],
+  },
+  {
+    groupLabel: 'Commercial & Site Operations',
+    accounts: [
+      { label: 'Estimator / Cost Ctrl', email: 'estimator@ptssa.co.id', code: 'ESTIMATOR' },
+      { label: 'Procurement Lead', email: 'procurement@ptssa.co.id', code: 'PROCUREMENT' },
+      { label: 'Site Field Worker', email: 'worker.welder@ptssa.co.id', code: 'WORKER' },
+    ],
+  },
 ] as const;
 
 export default function LoginPage() {
@@ -61,8 +79,8 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-[#F7F6F2] text-[#1E242B] flex items-center justify-center p-6">
-      <div className="w-full max-w-md">
-        <div className="mb-8 flex items-center gap-3.5">
+      <div className="w-full max-w-xl">
+        <div className="mb-6 flex items-center gap-3.5">
           <div className="w-12 h-12 bg-[#1E242B] border border-[#D6D8DC] rounded-lg flex items-center justify-center shrink-0">
             <HardHat className="text-[#C2410C]" size={24} />
           </div>
@@ -71,16 +89,16 @@ export default function LoginPage() {
               PT Sepuluh Sumber Anugerah
             </p>
             <h1 className="text-2xl font-bold tracking-tight text-[#1E242B]">
-              EPC Operations Portal
+              EPC Multi-Division Portal
             </h1>
           </div>
         </div>
 
-        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-8 shadow-sm">
-          <div className="mb-6 pb-4 border-b border-[#D6D8DC]">
+        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-6 sm:p-8 shadow-sm">
+          <div className="mb-5 pb-4 border-b border-[#D6D8DC]">
             <h2 className="text-lg font-semibold text-[#1E242B]">Operator Sign In</h2>
             <p className="text-sm text-[#525B66] mt-0.5">
-              Authenticate with your PT SSA corporate credentials.
+              Sign in with your PT SSA corporate credentials or select one of 8 division portals below.
             </p>
           </div>
 
@@ -95,45 +113,49 @@ export default function LoginPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-[#1E242B] mb-1.5">
-                Corporate Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@ptssa.co.id"
-                className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-3.5 py-2.5 text-sm text-[#1E242B] placeholder:text-[#525B66]/60 focus:border-[#C2410C] outline-none transition-colors"
-                required
-                disabled={loading}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-[#1E242B] mb-1.5">
-                Password
-              </label>
-              <div className="relative">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="email" className="block text-sm font-medium text-[#1E242B] mb-1.5">
+                  Corporate Email
+                </label>
                 <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter password"
-                  className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-3.5 py-2.5 pr-12 text-sm text-[#1E242B] placeholder:text-[#525B66]/60 focus:border-[#C2410C] outline-none transition-colors"
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@ptssa.co.id"
+                  className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-3.5 py-2.5 text-sm text-[#1E242B] placeholder:text-[#525B66]/60 focus:border-[#C2410C] outline-none transition-colors"
                   required
                   disabled={loading}
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-[#525B66] hover:text-[#1E242B]"
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
+              </div>
+
+              <div>
+                <label htmlFor="password" className="block text-sm font-medium text-[#1E242B] mb-1.5">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter password"
+                    className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-3.5 py-2.5 pr-12 text-sm text-[#1E242B] placeholder:text-[#525B66]/60 focus:border-[#C2410C] outline-none transition-colors"
+                    required
+                    disabled={loading}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-[#525B66] hover:text-[#1E242B] cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -147,26 +169,36 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-[#D6D8DC]">
-            <p className="text-xs font-mono uppercase tracking-wider text-[#525B66] mb-3">
-              PoC Role Quick-Login (Real Auth)
+          <div className="mt-6 pt-5 border-t border-[#D6D8DC] space-y-4">
+            <p className="text-xs font-mono uppercase tracking-wider text-[#525B66]">
+              8 Division Portal Quick-Login (Real JWT Auth · Pass: SsaDemo2026!)
             </p>
-            <div className="grid grid-cols-2 gap-2">
-              {DEMO_ROLES.map((role) => (
-                <button
-                  key={role.code}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => handleDemoFill(role.email)}
-                  className="min-h-[44px] px-3 py-2 text-left rounded-lg border border-[#D6D8DC] bg-[#F7F6F2] hover:border-[#C2410C] hover:bg-[#FFFFFF] transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  <span className="block text-xs font-semibold text-[#1E242B]">{role.label}</span>
-                  <span className="block text-[11px] font-mono text-[#525B66] tabular-nums truncate">
-                    {role.code}
-                  </span>
-                </button>
-              ))}
-            </div>
+
+            {DEMO_PORTAL_GROUPS.map((group) => (
+              <div key={group.groupLabel}>
+                <p className="text-[11px] font-semibold text-[#525B66] mb-1.5">
+                  {group.groupLabel}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {group.accounts.map((acct) => (
+                    <button
+                      key={acct.code}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => handleDemoFill(acct.email)}
+                      className="min-h-[44px] px-3 py-2 text-left rounded-lg border border-[#D6D8DC] bg-[#F7F6F2] hover:border-[#C2410C] hover:bg-[#FFFFFF] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <span className="block text-xs font-semibold text-[#1E242B] truncate">
+                        {acct.label}
+                      </span>
+                      <span className="block text-[11px] font-mono text-[#525B66] tabular-nums truncate">
+                        {acct.code}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>

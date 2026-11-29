@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import prisma from '@/lib/prisma';
-import { requireApiSession } from '@/lib/auth';
+import { BOQ_REVIEWER_ROLES, requireApiSession } from '@/lib/auth';
 
 export async function POST(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiSession(['ESTIMATOR', 'ENGINEER', 'HR_ADMIN']);
+  const auth = await requireApiSession(BOQ_REVIEWER_ROLES);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
@@ -16,6 +16,7 @@ export async function POST(
     include: {
       region: true,
       project: { select: { code: true, name: true } },
+      sections: true,
       items: true,
     },
   });
@@ -26,6 +27,16 @@ export async function POST(
 
   if (boq.status === 'APPROVED' || boq.status === 'CONVERTED_TO_PR') {
     return NextResponse.json({ error: 'BoQ is already approved.' }, { status: 409 });
+  }
+
+  if (boq.sections.length > 0 && boq.sections.some((s) => s.status !== 'APPROVED')) {
+    return NextResponse.json(
+      {
+        error:
+          'All 4 BoQ division sections must be APPROVED before finalizing Master BoQ approval.',
+      },
+      { status: 409 }
+    );
   }
 
   const idempotencyKey = `boq-approved-${boq.id}-v${boq.version}-${randomUUID()}`;

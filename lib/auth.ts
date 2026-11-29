@@ -5,7 +5,23 @@ import { NextResponse } from 'next/server';
 export const SESSION_COOKIE_NAME = 'ssa_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
 
-export type SsaRole = 'HR_ADMIN' | 'ESTIMATOR' | 'PROCUREMENT' | 'ENGINEER' | 'WORKER';
+export type SsaRole =
+  | 'HR_ADMIN'
+  | 'DIRECTOR'
+  | 'ESTIMATOR'
+  | 'PROCUREMENT'
+  | 'ENG_CIVIL'
+  | 'ENG_MECHANICAL'
+  | 'ENG_ELECTRICAL'
+  | 'WORKER';
+
+export const ENGINEERING_ROLES: SsaRole[] = [
+  'ENG_CIVIL',
+  'ENG_MECHANICAL',
+  'ENG_ELECTRICAL',
+];
+
+export const BOQ_REVIEWER_ROLES: SsaRole[] = ['HR_ADMIN', 'ESTIMATOR', 'DIRECTOR'];
 
 export interface SessionPayload {
   sub: string;

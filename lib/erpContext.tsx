@@ -21,6 +21,7 @@ export interface SsaRegion {
   laborIndex: string;
   materialIndex: string;
   mobilizationCostPerTon: string;
+  priceSourceRef?: string;
 }
 
 export interface SsaProject {
@@ -36,6 +37,20 @@ export interface SsaProject {
   region: SsaRegion;
 }
 
+export interface SsaNotification {
+  id: string;
+  projectId: string | null;
+  targetRole: SsaRole;
+  type: string;
+  title: string;
+  message: string;
+  actionUrl: string;
+  isRead: boolean;
+  createdAt: string;
+  project?: { code: string; name: string } | null;
+  sender?: { fullName: string; role: SsaRole } | null;
+}
+
 interface ERPContextType {
   user: SsaUser | null;
   projects: SsaProject[];
@@ -44,6 +59,10 @@ interface ERPContextType {
   activeProject: SsaProject | null;
   setActiveProjectId: (projectId: string) => void;
   visibleModules: SsaNavModule[];
+  notifications: SsaNotification[];
+  unreadNotificationsCount: number;
+  refreshNotifications: () => Promise<void>;
+  markNotificationRead: (notificationId: string) => Promise<void>;
   loading: boolean;
   toastMessage: string | null;
   showToast: (msg: string) => void;
@@ -62,6 +81,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   const [projects, setProjects] = useState<SsaProject[]>([]);
   const [regions, setRegions] = useState<SsaRegion[]>([]);
   const [activeProjectId, setActiveProjectIdState] = useState<string>('');
+  const [notifications, setNotifications] = useState<SsaNotification[]>([]);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -74,12 +95,42 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
   const dismissToast = () => setToastMessage(null);
 
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const res = await fetch('/api/notifications', { credentials: 'include' });
+      if (res.ok) {
+        const data = await res.json();
+        setNotifications(data.notifications ?? []);
+        setUnreadNotificationsCount(Number(data.unreadCount ?? 0));
+      }
+    } catch {
+      // Avoid interrupting workspace if notifications endpoint transiently fails
+    }
+  }, []);
+
+  const markNotificationRead = useCallback(async (notificationId: string) => {
+    try {
+      const res = await fetch(`/api/notifications/${encodeURIComponent(notificationId)}/read`, {
+        method: 'PATCH',
+        credentials: 'include',
+      });
+      if (res.ok) {
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === notificationId ? { ...n, isRead: true } : n))
+        );
+        setUnreadNotificationsCount((prev) => Math.max(0, prev - 1));
+      }
+    } catch {
+      // Ignore silent failure
+    }
+  }, []);
+
   const refreshContext = useCallback(async () => {
     try {
-      setLoading(true);
-      const [meRes, projRes] = await Promise.all([
+      const [meRes, projRes, notifRes] = await Promise.all([
         fetch('/api/auth/me', { credentials: 'include' }),
         fetch('/api/projects', { credentials: 'include' }),
+        fetch('/api/notifications', { credentials: 'include' }),
       ]);
 
       if (meRes.status === 401) {
@@ -105,6 +156,12 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           setActiveProjectIdState(matched.id);
         }
       }
+
+      if (notifRes.ok) {
+        const notifData = await notifRes.json();
+        setNotifications(notifData.notifications ?? []);
+        setUnreadNotificationsCount(Number(notifData.unreadCount ?? 0));
+      }
     } catch (err) {
       console.error('Failed to load SSA portal context:', err);
     } finally {
@@ -113,7 +170,10 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   useEffect(() => {
-    refreshContext();
+    const timer = setTimeout(() => {
+      void refreshContext();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [refreshContext]);
 
   const setActiveProjectId = (projectId: string) => {
@@ -145,6 +205,10 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         activeProject,
         setActiveProjectId,
         visibleModules,
+        notifications,
+        unreadNotificationsCount,
+        refreshNotifications,
+        markNotificationRead,
         loading,
         toastMessage,
         showToast,

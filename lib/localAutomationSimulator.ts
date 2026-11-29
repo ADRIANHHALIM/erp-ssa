@@ -61,6 +61,55 @@ export function simulateN8nWorkflow(outbox: WebhookOutbox): N8nCallbackPayload |
       };
     }
 
+    case 'boq.division_submitted': {
+      const division = String(payload.division ?? 'DIVISION');
+      const divisionLabel = String(payload.divisionLabel ?? division);
+      const projectCode = String(payload.projectCode ?? 'PROJECT');
+      const sectionTotal = Number(payload.sectionTotal ?? 0);
+      const editedCount = Number(payload.manuallyEditedCount ?? 0);
+
+      return {
+        idempotencyKey,
+        outboxId: outbox.id,
+        projectId: outbox.projectId,
+        agentName: 'SSA BoQ Coordinator Agent',
+        actionType: 'BOQ_DIVISION_SUBMITTED',
+        summary: `${divisionLabel} (${projectCode}) submitted for review (${editedCount} HITL rate override line(s), Total Rp ${Math.round(sectionTotal).toLocaleString('id-ID')}).`,
+        recommendation: {
+          division,
+          divisionLabel,
+          sectionTotal,
+          manuallyEditedCount: editedCount,
+          submittedBy: payload.submittedBy ?? 'Division Engineer',
+        },
+        requiresHumanApproval: false,
+      };
+    }
+
+    case 'boq.division_reminder': {
+      const division = String(payload.division ?? 'DIVISION');
+      const divisionLabel = String(payload.divisionLabel ?? division);
+      const targetRole = String(payload.targetRole ?? 'ENG_CIVIL');
+      const projectCode = String(payload.projectCode ?? 'PROJECT');
+
+      return {
+        idempotencyKey,
+        outboxId: outbox.id,
+        projectId: outbox.projectId,
+        agentName: 'SSA Notification Dispatcher',
+        actionType: 'BOQ_REMINDER_DISPATCH',
+        summary: `Dispatched BoQ submission reminder to ${targetRole} (${divisionLabel}) for ${projectCode} via Portal Bell + WhatsApp/Email webhook contract.`,
+        recommendation: {
+          division,
+          targetRole,
+          projectCode,
+          sentBy: payload.sentBy ?? 'HR_ADMIN',
+          channel: 'in_app_and_webhook_contract',
+        },
+        requiresHumanApproval: false,
+      };
+    }
+
     case 'hr.leave_submitted': {
       const leaveId = String(payload.leaveRequestId ?? outbox.aggregateId);
       const employeeName = String(payload.employeeName ?? 'Site Personnel');
@@ -139,7 +188,7 @@ export function simulateN8nWorkflow(outbox: WebhookOutbox): N8nCallbackPayload |
         projectId: outbox.projectId,
         agentName: 'SSA Procurement Compliance Agent',
         actionType: 'PO_COMPLIANCE_CHECK',
-        summary: `${prNumber} awarded to ${supplierName} (${
+        summary: `${prNumber} PO approved & issued to ${supplierName} (${
           withinBudget ? 'within BoQ budget ceiling' : 'above BoQ budget ceiling'
         }).`,
         recommendation: {
@@ -148,6 +197,7 @@ export function simulateN8nWorkflow(outbox: WebhookOutbox): N8nCallbackPayload |
           supplierName,
           awardedAmount,
           budgetEstimate,
+          approvalTier: payload.approvalTier ?? 'STANDARD_UNDER_500M',
           withinBudget,
         },
         requiresHumanApproval: true,

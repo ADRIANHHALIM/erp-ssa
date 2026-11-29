@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { randomUUID } from 'crypto';
 import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
+
+const DOA_EXECUTIVE_THRESHOLD_IDR = 500_000_000;
 
 const awardSchema = z.object({
   quoteId: z.string().uuid(),
@@ -12,7 +13,7 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ prId: string }> }
 ) {
-  const auth = await requireApiSession(['PROCUREMENT', 'HR_ADMIN']);
+  const auth = await requireApiSession(['PROCUREMENT']);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { prId } = await context.params;
@@ -25,7 +26,7 @@ export async function POST(
   const pr = await prisma.purchaseRequest.findUnique({
     where: { id: prId },
     include: {
-      project: { select: { code: true, name: true } },
+      project: { select: { id: true, code: true, name: true } },
       vendorQuotes: { include: { supplier: true } },
     },
   });
@@ -33,9 +34,9 @@ export async function POST(
   if (!pr) {
     return NextResponse.json({ error: 'Purchase Request not found' }, { status: 404 });
   }
-  if (pr.status !== 'OPEN_BIDDING') {
+  if (pr.status !== 'OPEN_BIDDING' && pr.status !== 'REJECTED') {
     return NextResponse.json(
-      { error: 'Only OPEN_BIDDING Purchase Requests can be awarded.' },
+      { error: 'Only OPEN_BIDDING or REJECTED Purchase Requests can be submitted for PO approval.' },
       { status: 409 }
     );
   }
@@ -45,19 +46,16 @@ export async function POST(
     return NextResponse.json({ error: 'Quote does not belong to this PR' }, { status: 404 });
   }
 
-  const idempotencyKey = `po-issued-${pr.id}-${winningQuote.id}-${randomUUID()}`;
-  const outboxPayload = {
-    prId: pr.id,
-    prNumber: pr.prNumber,
-    projectId: pr.projectId,
-    projectCode: pr.project.code,
-    supplierId: winningQuote.supplierId,
-    supplierName: winningQuote.supplier.name,
-    awardedAmount: Number(winningQuote.quotedAmount),
-    budgetEstimate: Number(pr.totalEstimate),
-    leadTimeDays: winningQuote.leadTimeDays,
-    awardedBy: auth.session.fullName,
-  };
+  const quotedAmount = Number(winningQuote.quotedAmount);
+  const approvalTier =
+    quotedAmount < DOA_EXECUTIVE_THRESHOLD_IDR
+      ? 'STANDARD_UNDER_500M'
+      : 'EXECUTIVE_OVER_500M';
+
+  const tierLabel =
+    approvalTier === 'STANDARD_UNDER_500M'
+      ? 'Standard DOA (< Rp 500 Juta — HR Admin / Director)'
+      : 'Executive DOA (>= Rp 500 Juta — Director Final Approval)';
 
   const updatedPr = await prisma.$transaction(async (tx) => {
     await tx.vendorQuote.updateMany({
@@ -72,7 +70,37 @@ export async function POST(
 
     const result = await tx.purchaseRequest.update({
       where: { id: pr.id },
-      data: { status: 'PO_ISSUED' },
+      data: {
+        status: 'PENDING_APPROVAL',
+        approvalTier,
+        requestedById: auth.session.sub,
+        approvedById: null,
+        approvedAt: null,
+        approvalNotes: null,
+      },
+    });
+
+    await tx.notification.createMany({
+      data: [
+        {
+          projectId: pr.projectId,
+          targetRole: 'DIRECTOR',
+          senderId: auth.session.sub,
+          type: 'PO_APPROVAL_REQUIRED',
+          title: `PO Approval Required: ${pr.prNumber}`,
+          message: `${winningQuote.supplier.name} diajukan sebesar Rp ${Math.round(quotedAmount).toLocaleString('id-ID')} (${tierLabel}).`,
+          actionUrl: '/dashboard/procurement',
+        },
+        {
+          projectId: pr.projectId,
+          targetRole: 'HR_ADMIN',
+          senderId: auth.session.sub,
+          type: 'PO_APPROVAL_REQUIRED',
+          title: `PO Pending Review: ${pr.prNumber}`,
+          message: `${winningQuote.supplier.name} sebesar Rp ${Math.round(quotedAmount).toLocaleString('id-ID')} — ${tierLabel}.`,
+          actionUrl: '/dashboard/procurement',
+        },
+      ],
     });
 
     await tx.auditLog.create({
@@ -80,27 +108,26 @@ export async function POST(
         projectId: pr.projectId,
         actorId: auth.session.sub,
         actorRole: auth.session.role,
-        action: 'PO_AWARDED',
+        action: 'PO_SUBMITTED_FOR_DOA_APPROVAL',
         entityType: 'PurchaseRequest',
         entityId: pr.id,
-        metadata: outboxPayload,
-      },
-    });
-
-    await tx.webhookOutbox.create({
-      data: {
-        eventType: 'procurement.po_issued',
-        projectId: pr.projectId,
-        aggregateType: 'PurchaseRequest',
-        aggregateId: pr.id,
-        idempotencyKey,
-        payload: outboxPayload,
-        status: 'PENDING',
+        metadata: {
+          prNumber: pr.prNumber,
+          supplierId: winningQuote.supplierId,
+          supplierName: winningQuote.supplier.name,
+          quotedAmount,
+          approvalTier,
+        },
       },
     });
 
     return result;
   });
 
-  return NextResponse.json({ purchaseRequest: updatedPr });
+  return NextResponse.json({
+    purchaseRequest: {
+      ...updatedPr,
+      totalEstimate: Number(updatedPr.totalEstimate),
+    },
+  });
 }

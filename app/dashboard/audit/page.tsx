@@ -69,10 +69,18 @@ export default function AuditPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const canDecide = user
-    ? ['HR_ADMIN', 'ESTIMATOR', 'PROCUREMENT', 'ENGINEER'].includes(user.role)
+    ? [
+        'HR_ADMIN',
+        'DIRECTOR',
+        'ESTIMATOR',
+        'PROCUREMENT',
+        'ENG_CIVIL',
+        'ENG_MECHANICAL',
+        'ENG_ELECTRICAL',
+      ].includes(user.role)
     : false;
   const canDispatch = user
-    ? ['HR_ADMIN', 'ESTIMATOR', 'PROCUREMENT'].includes(user.role)
+    ? ['HR_ADMIN', 'DIRECTOR', 'ESTIMATOR', 'PROCUREMENT'].includes(user.role)
     : false;
 
   const loadAudit = useCallback(async () => {

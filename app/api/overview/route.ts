@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
     activeProjectsCount,
     boqs,
     openPrCount,
+    pendingApprovalPrCount,
     issuedPoCount,
     totalEmployeesCount,
     hseExpiringCount,
@@ -24,12 +25,28 @@ export async function GET(request: NextRequest) {
     prisma.project.count({ where: { status: 'ACTIVE' } }),
     prisma.boqHeader.findMany({
       where: projectId ? { projectId } : undefined,
-      select: { grandTotal: true, status: true },
+      include: {
+        sections: {
+          select: {
+            id: true,
+            division: true,
+            assignedRole: true,
+            status: true,
+            sectionTotal: true,
+          },
+        },
+      },
     }),
     prisma.purchaseRequest.count({
       where: {
         ...(projectId ? { projectId } : {}),
         status: 'OPEN_BIDDING',
+      },
+    }),
+    prisma.purchaseRequest.count({
+      where: {
+        ...(projectId ? { projectId } : {}),
+        status: 'PENDING_APPROVAL',
       },
     }),
     prisma.purchaseRequest.count({
@@ -56,6 +73,13 @@ export async function GET(request: NextRequest) {
   ]);
 
   const totalBoqValue = boqs.reduce((sum, b) => sum + Number(b.grandTotal), 0);
+  const primaryBoq = boqs[0] ?? null;
+  const boqSections = primaryBoq
+    ? primaryBoq.sections.map((s) => ({
+        ...s,
+        sectionTotal: Number(s.sectionTotal),
+      }))
+    : [];
 
   return NextResponse.json({
     overview: {
@@ -63,10 +87,12 @@ export async function GET(request: NextRequest) {
       totalBoqCount: boqs.length,
       totalBoqValue,
       openPrCount,
+      pendingApprovalPrCount,
       issuedPoCount,
       totalEmployeesCount,
       hseExpiringCount,
       pendingOutboxCount,
+      boqSections,
     },
   });
 }

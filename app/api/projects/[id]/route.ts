@@ -18,7 +18,14 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiSession(['HR_ADMIN', 'ENGINEER', 'ESTIMATOR']);
+  const auth = await requireApiSession([
+    'HR_ADMIN',
+    'DIRECTOR',
+    'ESTIMATOR',
+    'ENG_CIVIL',
+    'ENG_MECHANICAL',
+    'ENG_ELECTRICAL',
+  ]);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;

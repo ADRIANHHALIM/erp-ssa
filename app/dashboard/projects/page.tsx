@@ -23,7 +23,11 @@ export default function ProjectsPage() {
     geofenceRadiusM: '500',
   });
 
-  const canEdit = user ? ['HR_ADMIN', 'ENGINEER', 'ESTIMATOR'].includes(user.role) : false;
+  const canEdit = user
+    ? ['HR_ADMIN', 'DIRECTOR', 'ESTIMATOR', 'ENG_CIVIL', 'ENG_MECHANICAL', 'ENG_ELECTRICAL'].includes(
+        user.role
+      )
+    : false;
 
   const openCreate = () => {
     setEditing(null);

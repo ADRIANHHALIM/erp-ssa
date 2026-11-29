@@ -12,7 +12,15 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiSession(['HR_ADMIN', 'ESTIMATOR', 'PROCUREMENT', 'ENGINEER']);
+  const auth = await requireApiSession([
+    'HR_ADMIN',
+    'DIRECTOR',
+    'ESTIMATOR',
+    'PROCUREMENT',
+    'ENG_CIVIL',
+    'ENG_MECHANICAL',
+    'ENG_ELECTRICAL',
+  ]);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;

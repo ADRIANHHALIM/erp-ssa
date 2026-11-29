@@ -35,9 +35,9 @@ export async function POST(
   if (!pr || !supplier) {
     return NextResponse.json({ error: 'Purchase Request or Supplier not found' }, { status: 404 });
   }
-  if (pr.status !== 'OPEN_BIDDING') {
+  if (pr.status !== 'OPEN_BIDDING' && pr.status !== 'REJECTED') {
     return NextResponse.json(
-      { error: 'Quotes can only be submitted while PR is OPEN_BIDDING.' },
+      { error: 'Quotes can only be submitted while PR is OPEN_BIDDING or REJECTED.' },
       { status: 409 }
     );
   }

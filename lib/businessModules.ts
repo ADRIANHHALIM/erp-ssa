@@ -1,3 +1,4 @@
+import type { BoqDivision } from '@prisma/client';
 import type { SsaRole } from './auth';
 
 export interface SsaNavModule {
@@ -12,20 +13,129 @@ export interface SsaNavModule {
 
 export const SSA_ROLE_LABELS: Record<SsaRole, string> = {
   HR_ADMIN: 'HR & Central Admin',
-  ESTIMATOR: 'Structural Estimator',
+  DIRECTOR: 'Project Director / Approver',
+  ESTIMATOR: 'Proposal & Cost Control',
   PROCUREMENT: 'Procurement Lead',
-  ENGINEER: 'Site Engineer',
-  WORKER: 'Field Worker',
+  ENG_CIVIL: 'Civil & Structural Engineering',
+  ENG_MECHANICAL: 'Mechanical & Piping Engineering',
+  ENG_ELECTRICAL: 'Electrical & Instrumentation',
+  WORKER: 'Site Field Worker',
+};
+
+export const SSA_PORTAL_META: Record<
+  SsaRole,
+  { portalName: string; badge: string; focusSummary: string }
+> = {
+  HR_ADMIN: {
+    portalName: 'Portal HR & Central Command',
+    badge: 'CENTRAL',
+    focusSummary: 'Pantau kelengkapan BoQ seluruh divisi, kirim reminder, merge PDF, serta kelola HR & Payroll.',
+  },
+  DIRECTOR: {
+    portalName: 'Portal Management / Approver',
+    badge: 'DOA EXECUTIVE',
+    focusSummary: 'Persetujuan akhir PO bernilai >= Rp 500 Juta (DOA) & pengesahan Master BoQ proyek.',
+  },
+  ESTIMATOR: {
+    portalName: 'Portal Proposal & Cost Control',
+    badge: 'COST CONTROL',
+    focusSummary: 'Kelola indeks harga regional (HSPK/IKK BPS/UMP), review override divisi & audit margin BoQ.',
+  },
+  PROCUREMENT: {
+    portalName: 'Portal Procurement & Supply Chain',
+    badge: 'SOURCING',
+    focusSummary: 'Konversi Master BoQ ter-approve ke PR, bandingkan penawaran vendor & ajukan pemenang PO.',
+  },
+  ENG_CIVIL: {
+    portalName: 'Portal Civil & Structural Engineering',
+    badge: 'CIVIL / STR',
+    focusSummary: 'Isi & sesuaikan BoQ Pekerjaan Sipil & Struktur Baja (WF, pondasi K-350, coating) lalu submit.',
+  },
+  ENG_MECHANICAL: {
+    portalName: 'Portal Mechanical & Piping Engineering',
+    badge: 'MECH / PIPING',
+    focusSummary: 'Isi & sesuaikan BoQ Pekerjaan Mekanikal, Erection Crane & Piping lalu submit ke Central Admin.',
+  },
+  ENG_ELECTRICAL: {
+    portalName: 'Portal Electrical & Instrumentation',
+    badge: 'ELEC / E&I',
+    focusSummary: 'Isi & sesuaikan BoQ Panel LVMDP, kabel power/tray & grounding lalu submit ke Central Admin.',
+  },
+  WORKER: {
+    portalName: 'Portal Pekerja Lapangan',
+    badge: 'FIELD OPS',
+    focusSummary: 'Check-in absensi GPS geofence + liveness, ajukan izin/PTW & unduh slip gaji terenkripsi.',
+  },
+};
+
+export interface BoqDivisionMeta {
+  division: BoqDivision;
+  assignedRole: SsaRole;
+  code: string;
+  label: string;
+  shortLabel: string;
+  description: string;
+}
+
+export const BOQ_DIVISIONS: BoqDivisionMeta[] = [
+  {
+    division: 'CIVIL_STRUCTURAL',
+    assignedRole: 'ENG_CIVIL',
+    code: 'DIV-I',
+    label: 'Pekerjaan Sipil & Struktur Baja',
+    shortLabel: 'Civil & Structural',
+    description: 'Pondasi beton K-350, fabrikasi baja WF, HTB, sandblasting & coating.',
+  },
+  {
+    division: 'MECHANICAL_PIPING',
+    assignedRole: 'ENG_MECHANICAL',
+    code: 'DIV-II',
+    label: 'Pekerjaan Mekanikal & Piping',
+    shortLabel: 'Mechanical & Piping',
+    description: 'Erection mobile crane 50T, overhead crane 10T, & instalasi pipa proses.',
+  },
+  {
+    division: 'ELECTRICAL_INSTRUMENT',
+    assignedRole: 'ENG_ELECTRICAL',
+    code: 'DIV-III',
+    label: 'Pekerjaan Elektrikal & Instrumen',
+    shortLabel: 'Electrical & E&I',
+    description: 'Panel LVMDP, tarik kabel power/ladder tray, grounding & penerangan bay.',
+  },
+  {
+    division: 'HSE_PRELIMINARIES',
+    assignedRole: 'HR_ADMIN',
+    code: 'DIV-IV',
+    label: 'Preliminaries & HSE / K3',
+    shortLabel: 'HSE & Preliminaries',
+    description: 'Direksi keet, perlengkapan SMK3/APD, NDT inspection & dokumentasi as-built.',
+  },
+];
+
+export const BOQ_DIVISION_MAP: Record<BoqDivision, BoqDivisionMeta> = {
+  CIVIL_STRUCTURAL: BOQ_DIVISIONS[0],
+  MECHANICAL_PIPING: BOQ_DIVISIONS[1],
+  ELECTRICAL_INSTRUMENT: BOQ_DIVISIONS[2],
+  HSE_PRELIMINARIES: BOQ_DIVISIONS[3],
 };
 
 export const SSA_MODULES: SsaNavModule[] = [
   {
     id: 'overview',
     label: 'Overview',
-    shortDesc: 'Active project status, division summary & operational alerts',
+    shortDesc: 'Division command summary, active project metrics & operational alerts',
     href: '/dashboard',
     iconName: 'LayoutDashboard',
-    allowedRoles: ['HR_ADMIN', 'ESTIMATOR', 'PROCUREMENT', 'ENGINEER', 'WORKER'],
+    allowedRoles: [
+      'HR_ADMIN',
+      'DIRECTOR',
+      'ESTIMATOR',
+      'PROCUREMENT',
+      'ENG_CIVIL',
+      'ENG_MECHANICAL',
+      'ENG_ELECTRICAL',
+      'WORKER',
+    ],
   },
   {
     id: 'projects',
@@ -33,24 +143,48 @@ export const SSA_MODULES: SsaNavModule[] = [
     shortDesc: 'EPC project master, regional indices & site geofence coordinates',
     href: '/dashboard/projects',
     iconName: 'FolderKanban',
-    allowedRoles: ['HR_ADMIN', 'ESTIMATOR', 'PROCUREMENT', 'ENGINEER'],
+    allowedRoles: [
+      'HR_ADMIN',
+      'DIRECTOR',
+      'ESTIMATOR',
+      'PROCUREMENT',
+      'ENG_CIVIL',
+      'ENG_MECHANICAL',
+      'ENG_ELECTRICAL',
+    ],
   },
   {
     id: 'boq',
-    label: 'BoQ & Pricing',
-    shortDesc: 'Structural BoQ builder, regional price matrix & mobilization costing',
+    label: 'Multi-Division BoQ',
+    shortDesc: 'Division BoQ worksheets (Material | Upah), submission tracker & full PDF merge',
     href: '/dashboard/boq',
     iconName: 'Calculator',
-    allowedRoles: ['HR_ADMIN', 'ESTIMATOR', 'ENGINEER'],
-    badge: 'EPC',
+    allowedRoles: [
+      'HR_ADMIN',
+      'DIRECTOR',
+      'ESTIMATOR',
+      'PROCUREMENT',
+      'ENG_CIVIL',
+      'ENG_MECHANICAL',
+      'ENG_ELECTRICAL',
+    ],
+    badge: '4 DIV',
   },
   {
     id: 'procurement',
-    label: 'Procurement',
-    shortDesc: 'BoQ-to-PR handoff, RFQ bidding & vendor quote comparison',
+    label: 'Procurement & DOA',
+    shortDesc: 'BoQ-to-PR handoff, vendor comparison matrix & 2-stage DOA PO approval',
     href: '/dashboard/procurement',
     iconName: 'ClipboardList',
-    allowedRoles: ['HR_ADMIN', 'PROCUREMENT', 'ESTIMATOR'],
+    allowedRoles: [
+      'HR_ADMIN',
+      'DIRECTOR',
+      'PROCUREMENT',
+      'ESTIMATOR',
+      'ENG_CIVIL',
+      'ENG_MECHANICAL',
+      'ENG_ELECTRICAL',
+    ],
   },
   {
     id: 'suppliers',
@@ -58,7 +192,7 @@ export const SSA_MODULES: SsaNavModule[] = [
     shortDesc: 'Qualified steel mills, bolt fabricators & heavy crane vendors',
     href: '/dashboard/suppliers',
     iconName: 'Truck',
-    allowedRoles: ['HR_ADMIN', 'PROCUREMENT'],
+    allowedRoles: ['HR_ADMIN', 'DIRECTOR', 'PROCUREMENT'],
   },
   {
     id: 'attendance',
@@ -66,16 +200,31 @@ export const SSA_MODULES: SsaNavModule[] = [
     shortDesc: 'GPS geofence & face liveness check-in bridge',
     href: '/dashboard/attendance',
     iconName: 'MapPin',
-    allowedRoles: ['HR_ADMIN', 'ESTIMATOR', 'PROCUREMENT', 'ENGINEER', 'WORKER'],
+    allowedRoles: [
+      'HR_ADMIN',
+      'DIRECTOR',
+      'ESTIMATOR',
+      'PROCUREMENT',
+      'ENG_CIVIL',
+      'ENG_MECHANICAL',
+      'ENG_ELECTRICAL',
+      'WORKER',
+    ],
     badge: 'GPS',
   },
   {
     id: 'employees',
     label: 'Employees & HSE',
-    shortDesc: 'Workforce master, HSE certification expiry & leave approvals',
+    shortDesc: 'Workforce master, HSE certification expiry & Permit-to-Work approvals',
     href: '/dashboard/employees',
     iconName: 'Users',
-    allowedRoles: ['HR_ADMIN', 'ENGINEER'],
+    allowedRoles: [
+      'HR_ADMIN',
+      'DIRECTOR',
+      'ENG_CIVIL',
+      'ENG_MECHANICAL',
+      'ENG_ELECTRICAL',
+    ],
   },
   {
     id: 'payroll',
@@ -91,7 +240,15 @@ export const SSA_MODULES: SsaNavModule[] = [
     shortDesc: 'Transactional outbox, n8n AI HITL approvals & immutable audit log',
     href: '/dashboard/audit',
     iconName: 'ShieldCheck',
-    allowedRoles: ['HR_ADMIN', 'ESTIMATOR', 'PROCUREMENT', 'ENGINEER'],
+    allowedRoles: [
+      'HR_ADMIN',
+      'DIRECTOR',
+      'ESTIMATOR',
+      'PROCUREMENT',
+      'ENG_CIVIL',
+      'ENG_MECHANICAL',
+      'ENG_ELECTRICAL',
+    ],
     badge: 'HITL',
   },
 ];

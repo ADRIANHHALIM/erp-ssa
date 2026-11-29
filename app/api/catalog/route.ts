@@ -7,7 +7,7 @@ export async function GET() {
   if (auth.errorResponse) return auth.errorResponse;
 
   const catalog = await prisma.materialCatalog.findMany({
-    orderBy: { category: 'asc' },
+    orderBy: [{ division: 'asc' }, { code: 'asc' }],
   });
 
   return NextResponse.json({ catalog });

@@ -19,6 +19,12 @@ export async function GET(request: NextRequest) {
       boqHeader: {
         select: { id: true, title: true, version: true, grandTotal: true },
       },
+      requestedBy: {
+        select: { id: true, fullName: true, role: true },
+      },
+      approvedBy: {
+        select: { id: true, fullName: true, role: true },
+      },
       vendorQuotes: {
         include: {
           supplier: true,

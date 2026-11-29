@@ -30,6 +30,7 @@ export async function GET() {
             laborIndex: true,
             materialIndex: true,
             mobilizationCostPerTon: true,
+            priceSourceRef: true,
           },
         },
       },
@@ -43,7 +44,14 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await requireApiSession(['HR_ADMIN', 'ENGINEER', 'ESTIMATOR']);
+  const auth = await requireApiSession([
+    'HR_ADMIN',
+    'DIRECTOR',
+    'ESTIMATOR',
+    'ENG_CIVIL',
+    'ENG_MECHANICAL',
+    'ENG_ELECTRICAL',
+  ]);
   if (auth.errorResponse) return auth.errorResponse;
 
   const body = await request.json();
