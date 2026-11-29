@@ -1,270 +1,660 @@
-// app/dashboard/employees/page.tsx
 'use client';
 
-import { useState } from 'react';
-import { UserPlus, Mail, Phone, MoreHorizontal, Edit, Trash2, X } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  Users,
+  Plus,
+  ShieldAlert,
+  CheckCircle2,
+  XCircle,
+  Calendar,
+  Cpu,
+  X,
+  AlertCircle,
+} from 'lucide-react';
+import { useERP } from '@/lib/erpContext';
+import { formatIdr } from '@/lib/format';
 
-// Predefined gradients for dynamic avatars
-const gradients = [
-  'from-blue-500 to-cyan-500',
-  'from-emerald-500 to-teal-500',
-  'from-amber-500 to-orange-500',
-  'from-violet-500 to-fuchsia-500',
-  'from-pink-500 to-rose-500',
-];
+interface EmployeeRow {
+  id: string;
+  nik: string;
+  fullName: string;
+  division: string;
+  jobTitle: string;
+  assignedProjectId: string | null;
+  baseSalary: number;
+  hseCertName: string | null;
+  hseCertExpiry: string | null;
+  hseStatus: 'VALID' | 'EXPIRING_SOON' | 'EXPIRED' | 'NONE';
+  assignedProject: { id: string; code: string; name: string } | null;
+}
 
-const initialEmployees = [
-  { id: 1, name: 'Sarah Jenkins', role: 'Senior Developer', department: 'Engineering', email: 'sarah.j@acme.com', status: 'Active', initials: 'SJ', color: 'from-blue-500 to-cyan-500' },
-  { id: 2, name: 'Michael Chen', role: 'Product Manager', department: 'Product', email: 'm.chen@acme.com', status: 'Active', initials: 'MC', color: 'from-emerald-500 to-teal-500' },
-  { id: 3, name: 'Emma Watson', role: 'HR Specialist', department: 'Human Resources', email: 'emma.w@acme.com', status: 'On Leave', initials: 'EW', color: 'from-amber-500 to-orange-500' },
-];
+interface LeaveRow {
+  id: string;
+  leaveType: 'ANNUAL' | 'SICK' | 'PERMIT_TO_WORK';
+  startDate: string;
+  endDate: string;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  aiRecommendation: string | null;
+  employee: { id: string; nik: string; fullName: string; jobTitle: string };
+  project: { id: string; code: string; name: string };
+}
+
+const HSE_BADGE: Record<EmployeeRow['hseStatus'], string> = {
+  VALID: 'bg-emerald-50 text-emerald-900 border-emerald-300',
+  EXPIRING_SOON: 'bg-amber-50 text-amber-900 border-amber-300',
+  EXPIRED: 'bg-red-50 text-red-900 border-red-300',
+  NONE: 'bg-[#F7F6F2] text-[#525B66] border-[#D6D8DC]',
+};
+
+const LEAVE_BADGE: Record<LeaveRow['status'], string> = {
+  PENDING: 'bg-amber-50 text-amber-900 border-amber-300',
+  APPROVED: 'bg-emerald-50 text-emerald-900 border-emerald-300',
+  REJECTED: 'bg-red-50 text-red-900 border-red-300',
+};
 
 export default function EmployeesPage() {
-  const [employees, setEmployees] = useState(initialEmployees);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [activeDropdown, setActiveDropdown] = useState<number | null>(null);
+  const { user, projects, activeProjectId, activeProject, showToast } = useERP();
+  const [activeTab, setActiveTab] = useState<'manpower' | 'leaves'>('manpower');
+  const [filterByProject, setFilterByProject] = useState(false);
+  const [employees, setEmployees] = useState<EmployeeRow[]>([]);
+  const [leaves, setLeaves] = useState<LeaveRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  // Form State
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [formData, setFormData] = useState({
-    name: '', role: '', department: '', email: '', status: 'Active'
+  const [empModalOpen, setEmpModalOpen] = useState(false);
+  const [empForm, setEmpForm] = useState({
+    nik: '',
+    fullName: '',
+    division: 'Fabrication & Erection',
+    jobTitle: '',
+    assignedProjectId: '',
+    baseSalary: '9500000',
+    birthDate: '1994-05-15',
+    hseCertName: '',
+    hseCertExpiry: '',
   });
 
-  // Helper to generate initials from a name
-  const getInitials = (name: string) => {
-    return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
-  };
+  const [leaveModalOpen, setLeaveModalOpen] = useState(false);
+  const [leaveForm, setLeaveForm] = useState({
+    employeeId: '',
+    projectId: '',
+    leaveType: 'PERMIT_TO_WORK' as 'ANNUAL' | 'SICK' | 'PERMIT_TO_WORK',
+    startDate: new Date().toISOString().split('T')[0],
+    endDate: new Date().toISOString().split('T')[0],
+    reason: '',
+  });
 
-  // Open Modal for Adding
-  const handleAddClick = () => {
-    setEditingId(null);
-    setFormData({ name: '', role: '', department: '', email: '', status: 'Active' });
-    setIsModalOpen(true);
-  };
+  const isHrAdmin = user?.role === 'HR_ADMIN';
 
-  // Open Modal for Editing
-  const handleEditClick = (emp: any) => {
-    setEditingId(emp.id);
-    setFormData({
-      name: emp.name, role: emp.role, department: emp.department, email: emp.email, status: emp.status
-    });
-    setIsModalOpen(true);
-    setActiveDropdown(null);
-  };
-
-  // Delete Employee
-  const handleDeleteClick = (id: number) => {
-    setEmployees(employees.filter(emp => emp.id !== id));
-    setActiveDropdown(null);
-  };
-
-  // Submit Form
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editingId) {
-      // Update existing (preserve their original initials and color)
-      setEmployees(employees.map(emp => 
-        emp.id === editingId 
-          ? { ...emp, ...formData, initials: getInitials(formData.name) } 
-          : emp
-      ));
-    } else {
-      // Create new
-      const newId = Math.max(...employees.map(e => e.id), 0) + 1;
-      const randomColor = gradients[Math.floor(Math.random() * gradients.length)];
-      setEmployees([
-        { 
-          ...formData, 
-          id: newId, 
-          initials: getInitials(formData.name), 
-          color: randomColor 
-        }, 
-        ...employees
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const q = filterByProject && activeProjectId ? `?projectId=${encodeURIComponent(activeProjectId)}` : '';
+      const [empRes, leaveRes] = await Promise.all([
+        fetch(`/api/hr/employees${q}`, { credentials: 'include' }),
+        fetch(`/api/hr/leaves${q}`, { credentials: 'include' }),
       ]);
+
+      if (empRes.ok) {
+        const d = await empRes.json();
+        setEmployees(d.employees ?? []);
+      }
+      if (leaveRes.ok) {
+        const l = await leaveRes.json();
+        setLeaves(l.leaves ?? []);
+      }
+    } catch {
+      setErrorMsg('Failed to load HR & HSE records.');
+    } finally {
+      setLoading(false);
     }
-    setIsModalOpen(false);
+  }, [activeProjectId, filterByProject]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleCreateEmployee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusyId('emp-create');
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/hr/employees', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          ...empForm,
+          assignedProjectId: empForm.assignedProjectId || null,
+          baseSalary: Number(empForm.baseSalary),
+          hseCertExpiry: empForm.hseCertExpiry || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Failed to register employee');
+        return;
+      }
+      setEmpModalOpen(false);
+      showToast(`Registered ${data.employee.nik} — ${data.employee.fullName}`);
+      await loadData();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSubmitLeave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusyId('leave-create');
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/hr/leaves', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          ...leaveForm,
+          employeeId: leaveForm.employeeId || undefined,
+          projectId: leaveForm.projectId || activeProjectId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Failed to submit leave/PTW request');
+        return;
+      }
+      setLeaveModalOpen(false);
+      setLeaveForm((p) => ({ ...p, reason: '' }));
+      showToast('Leave/PTW submitted & queued for n8n Manpower AI review');
+      await loadData();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleReviewLeave = async (id: string, decision: 'APPROVED' | 'REJECTED') => {
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/hr/leaves/${id}/review`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ decision }),
+      });
+      if (res.ok) {
+        showToast(`Leave request ${decision.toLowerCase()}`);
+        await loadData();
+      }
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
-    <div className="space-y-6 relative">
-      {/* Header */}
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-white tracking-tight">Employees</h2>
-          <p className="text-zinc-400 text-sm mt-1">Manage your team members and roles.</p>
+          <p className="text-xs font-mono uppercase tracking-wider text-[#525B66]">
+            HR Command Center · Manpower, HSE & Leave
+          </p>
+          <h2 className="text-2xl font-bold text-[#1E242B] mt-0.5 flex items-center gap-2">
+            <Users size={22} className="text-[#C2410C]" />
+            <span>Employees, HSE Certs & Leave Approvals</span>
+          </h2>
         </div>
-        <button 
-          onClick={handleAddClick}
-          className="flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-sm font-medium rounded-xl shadow-[0_0_15px_rgba(139,92,246,0.3)] transition-all"
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setFilterByProject((p) => !p)}
+            className="min-h-[44px] px-3.5 py-2 rounded-lg border border-[#D6D8DC] bg-[#FFFFFF] hover:border-[#C2410C] text-xs font-semibold text-[#1E242B] cursor-pointer"
+          >
+            {filterByProject ? `Project: ${activeProject?.code ?? ''}` : 'All Projects'}
+          </button>
+
+          {activeTab === 'manpower' && isHrAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setEmpForm((p) => ({
+                  ...p,
+                  nik: `SSA-2026-0${employees.length + 10}`,
+                  assignedProjectId: activeProjectId,
+                }));
+                setEmpModalOpen(true);
+              }}
+              className="min-h-[44px] px-4 py-2 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg flex items-center gap-2 cursor-pointer"
+            >
+              <Plus size={16} />
+              <span>Add Employee</span>
+            </button>
+          )}
+
+          {activeTab === 'leaves' && (
+            <button
+              type="button"
+              onClick={() => {
+                setLeaveForm((p) => ({
+                  ...p,
+                  employeeId: employees[0]?.id ?? '',
+                  projectId: activeProjectId,
+                }));
+                setLeaveModalOpen(true);
+              }}
+              className="min-h-[44px] px-4 py-2 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg flex items-center gap-2 cursor-pointer"
+            >
+              <Calendar size={16} />
+              <span>Submit Leave / PTW</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-2 border-b border-[#D6D8DC] pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('manpower')}
+          className={`min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer ${
+            activeTab === 'manpower'
+              ? 'bg-[#1E242B] text-white'
+              : 'bg-[#FFFFFF] border border-[#D6D8DC] text-[#1E242B]'
+          }`}
         >
-          <UserPlus size={16} /> Add Employee
+          Manpower & HSE Registry ({employees.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('leaves')}
+          className={`min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer ${
+            activeTab === 'leaves'
+              ? 'bg-[#1E242B] text-white'
+              : 'bg-[#FFFFFF] border border-[#D6D8DC] text-[#1E242B]'
+          }`}
+        >
+          Leave & Permit-to-Work ({leaves.length})
         </button>
       </div>
 
-      {/* Employee Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {employees.map((emp) => (
-          <div key={emp.id} className="bg-[#0a0a0a] border border-white/[0.05] rounded-2xl p-6 hover:border-white/[0.1] transition-colors relative group">
-             {/* Decorative glow */}
-             <div className="absolute -right-6 -top-6 w-24 h-24 bg-white/[0.02] rounded-full blur-2xl group-hover:bg-white/[0.04] transition-colors pointer-events-none" />
-             
-             {/* Actions Dropdown Button */}
-             <div className="absolute top-4 right-4 z-10">
-               <button 
-                  onClick={() => setActiveDropdown(activeDropdown === emp.id ? null : emp.id)}
-                  className="p-1.5 text-zinc-500 hover:text-white hover:bg-white/[0.1] rounded-lg transition-colors focus:outline-none"
-               >
-                 <MoreHorizontal size={18} />
-               </button>
-               
-               {/* Dropdown Menu */}
-               {activeDropdown === emp.id && (
-                  <div className="absolute right-0 top-8 w-36 bg-[#121212] border border-white/[0.1] rounded-xl shadow-2xl z-20 py-1 overflow-hidden">
-                    <button 
-                      onClick={() => handleEditClick(emp)}
-                      className="w-full px-4 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.05] hover:text-white flex items-center gap-2 transition-colors"
-                    >
-                      <Edit size={14} /> Edit
-                    </button>
-                    <button 
-                      onClick={() => handleDeleteClick(emp.id)}
-                      className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 flex items-center gap-2 transition-colors"
-                    >
-                      <Trash2 size={14} /> Delete
-                    </button>
-                  </div>
-                )}
-             </div>
+      {errorMsg && (
+        <div
+          role="alert"
+          className="flex items-center gap-2.5 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
+          <AlertCircle size={18} className="shrink-0 text-red-700" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
-            {/* Card Content */}
-            <div className="flex items-start justify-between mb-4 pr-8">
-              <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${emp.color} flex items-center justify-center text-white font-bold shadow-lg shrink-0`}>
-                {emp.initials}
-              </div>
-              <span className={`px-2.5 py-1 rounded-full text-xs font-medium shrink-0 ${
-                emp.status === 'Active' ? 'bg-emerald-500/10 text-emerald-400' : 
-                emp.status === 'On Leave' ? 'bg-amber-500/10 text-amber-400' : 
-                'bg-red-500/10 text-red-400'
-              }`}>
-                {emp.status}
-              </span>
-            </div>
-            
-            <div>
-              <h3 className="text-lg font-semibold text-white truncate">{emp.name}</h3>
-              <p className="text-sm text-zinc-400 truncate">{emp.role} • {emp.department}</p>
-            </div>
-
-            <div className="mt-6 pt-6 border-t border-white/[0.05] space-y-3">
-              <div className="flex items-center gap-3 text-sm text-zinc-400">
-                <Mail size={14} className="shrink-0" />
-                <span className="truncate">{emp.email}</span>
-              </div>
-              <div className="flex items-center gap-3 text-sm text-zinc-400">
-                <Phone size={14} className="shrink-0" />
-                <span>+1 (555) 123-4567</span>
-              </div>
-            </div>
+      {loading ? (
+        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-8 text-center text-sm text-[#525B66]">
+          Loading HR & HSE records...
+        </div>
+      ) : activeTab === 'manpower' ? (
+        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-[#F7F6F2] border-b border-[#D6D8DC] text-xs font-mono uppercase text-[#525B66]">
+                <tr>
+                  <th className="px-4 py-3.5">NIK & Name</th>
+                  <th className="px-4 py-3.5">Division / Role</th>
+                  <th className="px-4 py-3.5">Assigned Site</th>
+                  <th className="px-4 py-3.5">HSE Certification</th>
+                  <th className="px-4 py-3.5 text-right">Base Salary</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#D6D8DC]">
+                {employees.map((emp) => (
+                  <tr key={emp.id} className="hover:bg-[#F7F6F2]/60">
+                    <td className="px-4 py-3.5">
+                      <span className="font-semibold text-[#1E242B] block">{emp.fullName}</span>
+                      <span className="font-mono text-xs text-[#525B66] tabular-nums">{emp.nik}</span>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <span className="text-[#1E242B] block">{emp.jobTitle}</span>
+                      <span className="text-xs text-[#525B66]">{emp.division}</span>
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-[#1E242B]">
+                      {emp.assignedProject?.code ?? 'UNASSIGNED'}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`text-[11px] font-mono font-semibold px-2 py-0.5 rounded border inline-flex items-center gap-1 ${HSE_BADGE[emp.hseStatus]}`}
+                        >
+                          {emp.hseStatus === 'EXPIRED' && <ShieldAlert size={12} />}
+                          {emp.hseStatus}
+                        </span>
+                        <span className="text-xs text-[#1E242B]">
+                          {emp.hseCertName ?? 'No cert'}
+                        </span>
+                      </div>
+                      {emp.hseCertExpiry && (
+                        <span className="block text-[11px] font-mono text-[#525B66] mt-0.5 tabular-nums">
+                          Exp: {emp.hseCertExpiry.slice(0, 10)}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-[#1E242B]">
+                      {formatIdr(emp.baseSalary)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        ))}
-      </div>
+        </div>
+      ) : (
+        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl overflow-hidden">
+          {leaves.length === 0 ? (
+            <div className="p-8 text-center text-sm text-[#525B66]">
+              No leave or Permit-to-Work requests submitted yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-[#F7F6F2] border-b border-[#D6D8DC] text-xs font-mono uppercase text-[#525B66]">
+                  <tr>
+                    <th className="px-4 py-3.5">Employee</th>
+                    <th className="px-4 py-3.5">Type & Dates</th>
+                    <th className="px-4 py-3.5">Reason & AI Advisory</th>
+                    <th className="px-4 py-3.5">Status</th>
+                    {isHrAdmin && <th className="px-4 py-3.5 text-right">Action</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#D6D8DC]">
+                  {leaves.map((lv) => (
+                    <tr key={lv.id} className="hover:bg-[#F7F6F2]/60">
+                      <td className="px-4 py-3.5">
+                        <span className="font-semibold text-[#1E242B] block">
+                          {lv.employee.fullName}
+                        </span>
+                        <span className="text-xs font-mono text-[#525B66]">
+                          {lv.employee.nik} · {lv.project.code}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span className="font-mono text-xs font-semibold text-[#1E242B] block">
+                          {lv.leaveType}
+                        </span>
+                        <span className="text-xs font-mono text-[#525B66] tabular-nums">
+                          {lv.startDate.slice(0, 10)} → {lv.endDate.slice(0, 10)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 max-w-md">
+                        <p className="text-xs text-[#1E242B]">{lv.reason}</p>
+                        {lv.aiRecommendation && (
+                          <p className="mt-1 text-xs font-mono text-[#C2410C] flex items-center gap-1">
+                            <Cpu size={12} />
+                            <span>n8n AI: {lv.aiRecommendation}</span>
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span
+                          className={`text-xs font-mono font-semibold px-2.5 py-0.5 rounded border ${LEAVE_BADGE[lv.status]}`}
+                        >
+                          {lv.status}
+                        </span>
+                      </td>
+                      {isHrAdmin && (
+                        <td className="px-4 py-3.5 text-right space-x-2">
+                          {lv.status === 'PENDING' && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={busyId !== null}
+                                onClick={() => handleReviewLeave(lv.id, 'APPROVED')}
+                                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <CheckCircle2 size={14} /> Approve
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyId !== null}
+                                onClick={() => handleReviewLeave(lv.id, 'REJECTED')}
+                                className="min-h-[44px] px-3 py-1.5 rounded-lg border border-red-300 text-red-800 hover:bg-red-50 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <XCircle size={14} /> Reject
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
-      {/* Add / Edit Modal Overlay */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0a0a0a] border border-white/[0.1] rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col">
-            
-            {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-white/[0.05] flex justify-between items-center bg-white/[0.01]">
-              <h3 className="text-lg font-semibold text-white">
-                {editingId ? 'Edit Employee' : 'Add New Employee'}
-              </h3>
-              <button 
-                onClick={() => setIsModalOpen(false)}
-                className="text-zinc-500 hover:text-white transition-colors"
+      {/* Add Employee Modal */}
+      {empModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-[#D6D8DC]">
+              <h3 className="text-base font-bold text-[#1E242B]">Register Employee</h3>
+              <button
+                type="button"
+                onClick={() => setEmpModalOpen(false)}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#525B66] cursor-pointer"
               >
-                <X size={20} />
+                <X size={18} />
               </button>
             </div>
-
-            {/* Modal Body / Form */}
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">Full Name</label>
-                <input 
-                  required
-                  type="text" 
-                  value={formData.name}
-                  onChange={(e) => setFormData({...formData, name: e.target.value})}
-                  className="w-full bg-white/[0.02] border border-white/[0.05] rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-violet-500/50 transition-all"
-                  placeholder="e.g. Jane Doe"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">Work Email</label>
-                <input 
-                  required
-                  type="email" 
-                  value={formData.email}
-                  onChange={(e) => setFormData({...formData, email: e.target.value})}
-                  className="w-full bg-white/[0.02] border border-white/[0.05] rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-violet-500/50 transition-all"
-                  placeholder="e.g. jane.doe@acme.com"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleCreateEmployee} className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">Role / Job Title</label>
-                  <input 
+                  <label className="block text-xs font-medium mb-1">NIK</label>
+                  <input
+                    type="text"
+                    value={empForm.nik}
+                    onChange={(e) => setEmpForm({ ...empForm, nik: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono"
                     required
-                    type="text" 
-                    value={formData.role}
-                    onChange={(e) => setFormData({...formData, role: e.target.value})}
-                    className="w-full bg-white/[0.02] border border-white/[0.05] rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-violet-500/50 transition-all"
-                    placeholder="e.g. Designer"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">Department</label>
-                  <input 
+                  <label className="block text-xs font-medium mb-1">Birth Date (PDF Pass)</label>
+                  <input
+                    type="date"
+                    value={empForm.birthDate}
+                    onChange={(e) => setEmpForm({ ...empForm, birthDate: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono"
                     required
-                    type="text" 
-                    value={formData.department}
-                    onChange={(e) => setFormData({...formData, department: e.target.value})}
-                    className="w-full bg-white/[0.02] border border-white/[0.05] rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-violet-500/50 transition-all"
-                    placeholder="e.g. Creative"
                   />
                 </div>
               </div>
-
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">Status</label>
-                <select 
-                  value={formData.status}
-                  onChange={(e) => setFormData({...formData, status: e.target.value})}
-                  className="w-full bg-white/[0.02] border border-white/[0.05] rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-violet-500/50 transition-all appearance-none"
-                >
-                  <option value="Active" className="bg-[#121212]">Active</option>
-                  <option value="On Leave" className="bg-[#121212]">On Leave</option>
-                  <option value="Terminated" className="bg-[#121212]">Terminated</option>
-                </select>
+                <label className="block text-xs font-medium mb-1">Full Name</label>
+                <input
+                  type="text"
+                  value={empForm.fullName}
+                  onChange={(e) => setEmpForm({ ...empForm, fullName: e.target.value })}
+                  className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
+                  required
+                />
               </div>
-
-              {/* Modal Actions */}
-              <div className="pt-4 flex justify-end gap-3 mt-4">
-                <button 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium mb-1">Job Title</label>
+                  <input
+                    type="text"
+                    value={empForm.jobTitle}
+                    onChange={(e) => setEmpForm({ ...empForm, jobTitle: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Base Salary (IDR)</label>
+                  <input
+                    type="number"
+                    min="1000000"
+                    value={empForm.baseSalary}
+                    onChange={(e) => setEmpForm({ ...empForm, baseSalary: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono tabular-nums"
+                    required
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium mb-1">HSE Certificate</label>
+                  <input
+                    type="text"
+                    value={empForm.hseCertName}
+                    onChange={(e) => setEmpForm({ ...empForm, hseCertName: e.target.value })}
+                    placeholder="e.g. Welder 6G BNSP"
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">HSE Expiry</label>
+                  <input
+                    type="date"
+                    value={empForm.hseCertExpiry}
+                    onChange={(e) => setEmpForm({ ...empForm, hseCertExpiry: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono"
+                  />
+                </div>
+              </div>
+              <div className="pt-2 flex justify-end gap-2">
+                <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-zinc-300 hover:text-white bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.05] rounded-xl transition-colors"
+                  onClick={() => setEmpModalOpen(false)}
+                  className="min-h-[44px] px-4 rounded-lg border border-[#D6D8DC] text-sm cursor-pointer"
                 >
                   Cancel
                 </button>
-                <button 
+                <button
                   type="submit"
-                  className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-sm font-medium rounded-xl shadow-[0_0_15px_rgba(139,92,246,0.3)] transition-all"
+                  disabled={busyId === 'emp-create'}
+                  className="min-h-[44px] px-5 bg-[#C2410C] text-white font-semibold text-sm rounded-lg cursor-pointer"
                 >
-                  {editingId ? 'Save Changes' : 'Add Employee'}
+                  {busyId === 'emp-create' ? 'Saving...' : 'Save Employee'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Leave / PTW Modal */}
+      {leaveModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl w-full max-w-md p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-[#D6D8DC]">
+              <h3 className="text-base font-bold text-[#1E242B]">Submit Leave / Permit-to-Work</h3>
+              <button
+                type="button"
+                onClick={() => setLeaveModalOpen(false)}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#525B66] cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleSubmitLeave} className="mt-4 space-y-3">
+              {isHrAdmin && (
+                <div>
+                  <label className="block text-xs font-medium mb-1">Employee</label>
+                  <select
+                    value={leaveForm.employeeId}
+                    onChange={(e) => setLeaveForm({ ...leaveForm, employeeId: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
+                  >
+                    {employees.map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.nik} — {emp.fullName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-medium mb-1">Project Site</label>
+                <select
+                  value={leaveForm.projectId}
+                  onChange={(e) => setLeaveForm({ ...leaveForm, projectId: e.target.value })}
+                  className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
+                >
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} — {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">Request Type</label>
+                <select
+                  value={leaveForm.leaveType}
+                  onChange={(e) =>
+                    setLeaveForm({
+                      ...leaveForm,
+                      leaveType: e.target.value as 'ANNUAL' | 'SICK' | 'PERMIT_TO_WORK',
+                    })
+                  }
+                  className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
+                >
+                  <option value="PERMIT_TO_WORK">PERMIT_TO_WORK</option>
+                  <option value="ANNUAL">ANNUAL</option>
+                  <option value="SICK">SICK</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium mb-1">Start Date</label>
+                  <input
+                    type="date"
+                    value={leaveForm.startDate}
+                    onChange={(e) => setLeaveForm({ ...leaveForm, startDate: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">End Date</label>
+                  <input
+                    type="date"
+                    value={leaveForm.endDate}
+                    onChange={(e) => setLeaveForm({ ...leaveForm, endDate: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono"
+                    required
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">Reason</label>
+                <textarea
+                  rows={3}
+                  value={leaveForm.reason}
+                  onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
+                  placeholder="Describe leave reason or hot-work permit scope"
+                  className="w-full bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg p-3 text-sm"
+                  required
+                />
+              </div>
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLeaveModalOpen(false)}
+                  className="min-h-[44px] px-4 rounded-lg border border-[#D6D8DC] text-sm cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={busyId === 'leave-create'}
+                  className="min-h-[44px] px-5 bg-[#C2410C] text-white font-semibold text-sm rounded-lg cursor-pointer"
+                >
+                  {busyId === 'leave-create' ? 'Submitting...' : 'Submit Request'}
                 </button>
               </div>
             </form>

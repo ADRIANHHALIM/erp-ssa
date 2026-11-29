@@ -1,0 +1,59 @@
+{
+  "name": "PT SSA - 03 BoQ Regional Price Audit Agent (HITL)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "boq-audit",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-boq-in",
+      "name": "Webhook: boq-audit",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.WEBHOOK_HMAC_SECRET || 'pt-ssa-local-dev-webhook-hmac-secret';\nconst body = $input.first().json.body || $input.first().json;\nconst direct = Number(body.subtotalDirect || 0);\nconst mob = Number(body.mobilizationTotal || 0);\nconst mobRatioPct = direct > 0 ? Number(((mob / direct) * 100).toFixed(2)) : 0;\nconst firstItemId = Array.isArray(body.items) && body.items[0] ? body.items[0].id : null;\nconst flagText = mobRatioPct > 12\n  ? `Mobilization ratio ${mobRatioPct}% exceeds 12% threshold for ${body.regionCode}. Verify sea/land freight quote.`\n  : `Mobilization ratio ${mobRatioPct}% is within EPC structural tolerance for ${body.regionCode}.`;\n\nconst ts = String(Math.floor(Date.now() / 1000));\nconst callbackPayload = {\n  idempotencyKey: `cb-boq-audit-${body.boqId}-${ts}`,\n  projectId: body.projectId || null,\n  agentName: 'SSA BoQ Price Audit Agent',\n  actionType: 'BOQ_RATE_AUDIT',\n  summary: `Audited ${body.title} (${body.regionCode}): ${flagText}`,\n  recommendation: {\n    boqId: body.boqId,\n    regionCode: body.regionCode,\n    mobilizationRatioPercent: mobRatioPct,\n    grandTotal: body.grandTotal,\n    finding: flagText\n  },\n  requiresHumanApproval: true,\n  ...(firstItemId ? {\n    domainUpdate: {\n      type: 'BOQ_FLAG',\n      entityId: firstItemId,\n      value: flagText\n    }\n  } : {})\n};\nconst rawBody = JSON.stringify(callbackPayload);\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(`${ts}.${rawBody}`).digest('hex');\nreturn [{ json: { ts, signature, callbackPayload } }];"
+      },
+      "id": "code-audit-boq",
+      "name": "Audit BoQ Ratios & Sign Callback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://portal:3000/api/callbacks/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-SSA-Timestamp", "value": "={{ $json.ts }}" },
+            { "name": "X-SSA-Signature", "value": "={{ $json.signature }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.callbackPayload) }}"
+      },
+      "id": "http-callback-boq",
+      "name": "Callback Portal (/api/callbacks/n8n)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [820, 300]
+    }
+  ],
+  "connections": {
+    "Webhook: boq-audit": {
+      "main": [[{ "node": "Audit BoQ Ratios & Sign Callback", "type": "main", "index": 0 }]]
+    },
+    "Audit BoQ Ratios & Sign Callback": {
+      "main": [[{ "node": "Callback Portal (/api/callbacks/n8n)", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

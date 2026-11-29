@@ -1,0 +1,59 @@
+{
+  "name": "PT SSA - 02 Leave & Site Manpower AI Agent (HITL)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "hr-leave-submitted",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-leave-in",
+      "name": "Webhook: hr-leave-submitted",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.WEBHOOK_HMAC_SECRET || 'pt-ssa-local-dev-webhook-hmac-secret';\nconst body = $input.first().json.body || $input.first().json;\nconst headcount = Number(body.activeSiteHeadcount || 1);\nconst criticalRole = /welder|rigg|crane|engineer/i.test(body.jobTitle || '');\nconst riskLevel = headcount <= 2 && criticalRole ? 'HIGH_COVERAGE_RISK' : 'LOW_RISK';\nconst advisory = riskLevel === 'HIGH_COVERAGE_RISK'\n  ? `Site ${body.projectCode} only has ${headcount} assigned personnel; assign backup ${body.jobTitle} before approving.`\n  : `Site ${body.projectCode} manpower (${headcount}) can absorb ${body.leaveType} request.`;\n\nconst ts = String(Math.floor(Date.now() / 1000));\nconst callbackPayload = {\n  idempotencyKey: `cb-leave-${body.leaveRequestId}-${ts}`,\n  projectId: body.projectId || null,\n  agentName: 'SSA Manpower Coverage Agent',\n  actionType: 'LEAVE_COVERAGE_CHECK',\n  summary: `${body.employeeName} (${body.jobTitle}) requested ${body.leaveType} on ${body.projectCode}.`,\n  recommendation: {\n    leaveRequestId: body.leaveRequestId,\n    riskLevel,\n    activeSiteHeadcount: headcount,\n    advisory\n  },\n  requiresHumanApproval: true,\n  domainUpdate: {\n    type: 'LEAVE_RECOMMENDATION',\n    entityId: body.leaveRequestId,\n    value: advisory\n  }\n};\nconst rawBody = JSON.stringify(callbackPayload);\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(`${ts}.${rawBody}`).digest('hex');\nreturn [{ json: { ts, signature, callbackPayload } }];"
+      },
+      "id": "code-evaluate-manpower",
+      "name": "Evaluate Manpower & Sign Callback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://portal:3000/api/callbacks/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-SSA-Timestamp", "value": "={{ $json.ts }}" },
+            { "name": "X-SSA-Signature", "value": "={{ $json.signature }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.callbackPayload) }}"
+      },
+      "id": "http-callback-leave",
+      "name": "Callback Portal (/api/callbacks/n8n)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [820, 300]
+    }
+  ],
+  "connections": {
+    "Webhook: hr-leave-submitted": {
+      "main": [[{ "node": "Evaluate Manpower & Sign Callback", "type": "main", "index": 0 }]]
+    },
+    "Evaluate Manpower & Sign Callback": {
+      "main": [[{ "node": "Callback Portal (/api/callbacks/n8n)", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

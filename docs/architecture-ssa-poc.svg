@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 720" width="1120" height="720" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#000000" />
+    </marker>
+  </defs>
+
+  <!-- Pure White Background -->
+  <rect width="1120" height="720" fill="#FFFFFF" />
+
+  <!-- Title Block -->
+  <rect x="24" y="20" width="1072" height="54" fill="#FFFFFF" stroke="#000000" stroke-width="1.5" />
+  <text x="40" y="44" font-size="15" font-weight="bold" fill="#000000">PT SEPULUH SUMBER ANUGERAH (PT SSA) — EPC OPERATIONS PORTAL ARCHITECTURE</text>
+  <text x="40" y="63" font-size="11" fill="#000000">MONOCHROME TECHNICAL SCHEMATIC: NGINX INGRESS | MULTI-SCHEMA POSTGRESQL | HMAC OUTBOX &amp; N8N HITL | PROXMOX EVOLUTION</text>
+
+  <!-- Browser / Client -->
+  <rect x="40" y="106" width="210" height="86" fill="#FFFFFF" stroke="#000000" stroke-width="1.5" />
+  <text x="54" y="130" font-size="12" font-weight="bold" fill="#000000">CLIENT BROWSER</text>
+  <text x="54" y="148" font-size="10" fill="#000000">Roles: HR_ADMIN, ESTIMATOR,</text>
+  <text x="54" y="163" font-size="10" fill="#000000">PROCUREMENT, ENGINEER, WORKER</text>
+  <text x="54" y="178" font-size="10" fill="#000000">HttpOnly JWT + postMessage</text>
+
+  <!-- NGINX Reverse Proxy -->
+  <rect x="310" y="106" width="220" height="86" fill="#FFFFFF" stroke="#000000" stroke-width="1.5" />
+  <text x="324" y="130" font-size="12" font-weight="bold" fill="#000000">NGINX REVERSE PROXY (:80)</text>
+  <text x="324" y="148" font-size="10" fill="#000000">/             -&gt; portal:3000</text>
+  <text x="324" y="163" font-size="10" fill="#000000">/attendance/  -&gt; attendance:3001</text>
+  <text x="324" y="178" font-size="10" fill="#000000">Same-Origin CSP frame-ancestors</text>
+
+  <!-- Arrow Browser -> NGINX -->
+  <line x1="250" y1="149" x2="308" y2="149" stroke="#000000" stroke-width="1.5" marker-end="url(#arrow)" />
+
+  <!-- Portal Next.js Container -->
+  <rect x="40" y="246" width="490" height="190" fill="#FFFFFF" stroke="#000000" stroke-width="1.5" />
+  <text x="56" y="270" font-size="12" font-weight="bold" fill="#000000">PORTAL CONTAINER — NEXT.JS 16 STANDALONE (:3000)</text>
+  <line x1="40" y1="280" x2="530" y2="280" stroke="#000000" stroke-width="1" />
+  <text x="56" y="300" font-size="10" fill="#000000">1. proxy.ts Guard + jose HS256 Session + RBAC</text>
+  <text x="56" y="318" font-size="10" fill="#000000">2. EPC Core: BoQ Regional Pricing Engine + PR/PO Award</text>
+  <text x="56" y="336" font-size="10" fill="#000000">3. HR Command Center: Employees, HSE, Leave/PTW, Payroll</text>
+  <text x="56" y="354" font-size="10" fill="#000000">4. Transactional Outbox (lib/webhook.ts) — HMAC-SHA256</text>
+  <text x="56" y="372" font-size="10" fill="#000000">5. Callback Receiver: POST /api/callbacks/n8n (timingSafeEqual)</text>
+  <text x="56" y="390" font-size="10" fill="#000000">6. Payslip Stream: GET /api/hr/payslips/[id]/pdf</text>
+  <text x="56" y="418" font-size="10" font-weight="bold" fill="#000000">[Embedded Iframe Host] &lt;-- window.postMessage --&gt; /attendance/</text>
+
+  <!-- Decoupled Attendance Micro-App -->
+  <rect x="590" y="106" width="240" height="110" fill="#FFFFFF" stroke="#000000" stroke-width="1.5" stroke-dasharray="5,3" />
+  <text x="604" y="130" font-size="12" font-weight="bold" fill="#000000">ATTENDANCE MICRO-APP (:3001)</text>
+  <text x="604" y="148" font-size="10" fill="#000000">(Phase 4 Decoupled Container)</text>
+  <text x="604" y="166" font-size="10" fill="#000000">- GPS Haversine Geofence Check</text>
+  <text x="604" y="182" font-size="10" fill="#000000">- Client Face Liveness Detection</text>
+  <text x="604" y="198" font-size="10" fill="#000000">- HSE Cert Expiry Gate</text>
+
+  <!-- Arrows NGINX -> Portal & Attendance -->
+  <line x1="420" y1="192" x2="420" y2="244" stroke="#000000" stroke-width="1.5" marker-end="url(#arrow)" />
+  <line x1="530" y1="149" x2="588" y2="149" stroke="#000000" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrow)" />
+
+  <!-- PostgreSQL Multi-Schema -->
+  <rect x="590" y="246" width="490" height="190" fill="#FFFFFF" stroke="#000000" stroke-width="1.5" />
+  <text x="606" y="270" font-size="12" font-weight="bold" fill="#000000">POSTGRESQL 16 (:5432) — ssa_erp + n8n_db</text>
+  <line x1="590" y1="280" x2="1080" y2="280" stroke="#000000" stroke-width="1" />
+
+  <rect x="606" y="294" width="108" height="126" fill="#FFFFFF" stroke="#000000" stroke-width="1" />
+  <text x="614" y="312" font-size="11" font-weight="bold" fill="#000000">public</text>
+  <text x="614" y="330" font-size="9" fill="#000000">Organization</text>
+  <text x="614" y="346" font-size="9" fill="#000000">User + Role</text>
+
+  <rect x="724" y="294" width="110" height="126" fill="#FFFFFF" stroke="#000000" stroke-width="1" />
+  <text x="732" y="312" font-size="11" font-weight="bold" fill="#000000">epc</text>
+  <text x="732" y="330" font-size="9" fill="#000000">Project, Region</text>
+  <text x="732" y="346" font-size="9" fill="#000000">MaterialCatalog</text>
+  <text x="732" y="362" font-size="9" fill="#000000">BoqHeader/Item</text>
+  <text x="732" y="378" font-size="9" fill="#000000">PR, VendorQuote</text>
+  <text x="732" y="394" font-size="9" fill="#000000">Supplier</text>
+
+  <rect x="844" y="294" width="108" height="126" fill="#FFFFFF" stroke="#000000" stroke-width="1" />
+  <text x="852" y="312" font-size="11" font-weight="bold" fill="#000000">hr</text>
+  <text x="852" y="330" font-size="9" fill="#000000">Employee</text>
+  <text x="852" y="346" font-size="9" fill="#000000">AttendanceLog</text>
+  <text x="852" y="362" font-size="9" fill="#000000">LeaveRequest</text>
+  <text x="852" y="378" font-size="9" fill="#000000">PayrollRun</text>
+  <text x="852" y="394" font-size="9" fill="#000000">Payslip</text>
+
+  <rect x="962" y="294" width="104" height="126" fill="#FFFFFF" stroke="#000000" stroke-width="1" />
+  <text x="970" y="312" font-size="11" font-weight="bold" fill="#000000">audit</text>
+  <text x="970" y="330" font-size="9" fill="#000000">WebhookOutbox</text>
+  <text x="970" y="346" font-size="9" fill="#000000">AiApprovalTask</text>
+  <text x="970" y="362" font-size="9" fill="#000000">AuditLog</text>
+
+  <!-- Arrow Portal <-> Postgres -->
+  <line x1="530" y1="340" x2="588" y2="340" stroke="#000000" stroke-width="1.5" marker-end="url(#arrow)" />
+
+  <!-- n8n Automation Engine -->
+  <rect x="40" y="486" width="490" height="106" fill="#FFFFFF" stroke="#000000" stroke-width="1.5" />
+  <text x="56" y="510" font-size="12" font-weight="bold" fill="#000000">N8N AUTOMATION &amp; AI AGENTS (:5678)</text>
+  <text x="56" y="530" font-size="10" fill="#000000">01-payslip-stirling-pdf.json     -&gt; Password-locked PDF dispatch</text>
+  <text x="56" y="546" font-size="10" fill="#000000">02-leave-manpower-agent.json     -&gt; Site headcount risk HITL</text>
+  <text x="56" y="562" font-size="10" fill="#000000">03-boq-price-audit-agent.json    -&gt; Mobilization ratio audit HITL</text>
+  <text x="56" y="578" font-size="10" fill="#000000">Headers: X-SSA-Signature, X-SSA-Timestamp, X-Idempotency-Key</text>
+
+  <!-- Arrows Portal <-> n8n -->
+  <line x1="180" y1="436" x2="180" y2="484" stroke="#000000" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="188" y="465" font-size="9" fill="#000000">Outbox Dispatch (HMAC)</text>
+  <line x1="380" y1="486" x2="380" y2="438" stroke="#000000" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="388" y="465" font-size="9" fill="#000000">Async Callback (HITL)</text>
+
+  <!-- Stirling-PDF Container -->
+  <rect x="590" y="486" width="230" height="106" fill="#FFFFFF" stroke="#000000" stroke-width="1.5" />
+  <text x="604" y="510" font-size="12" font-weight="bold" fill="#000000">STIRLING-PDF (:8080)</text>
+  <text x="604" y="530" font-size="10" fill="#000000">POST /api/v1/security/add-password</text>
+  <text x="604" y="548" font-size="10" fill="#000000">AES-256 PDF Encryption</text>
+  <text x="604" y="566" font-size="10" fill="#000000">Key: Employee BirthDate (DDMMYYYY)</text>
+
+  <line x1="530" y1="539" x2="588" y2="539" stroke="#000000" stroke-width="1.5" marker-end="url(#arrow)" />
+
+  <!-- Proxmox VE Evolution Path -->
+  <rect x="850" y="486" width="230" height="106" fill="#FFFFFF" stroke="#000000" stroke-width="1.5" stroke-dasharray="5,3" />
+  <text x="864" y="510" font-size="12" font-weight="bold" fill="#000000">PROXMOX VE EVOLUTION</text>
+  <text x="864" y="530" font-size="10" fill="#000000">VM-01: NGINX + Portal + Auth</text>
+  <text x="864" y="546" font-size="10" fill="#000000">VM-02: HR + Attendance Service</text>
+  <text x="864" y="562" font-size="10" fill="#000000">VM-03: Postgres Primary/Replica</text>
+  <text x="864" y="578" font-size="10" fill="#000000">VM-04: n8n + Stirling-PDF</text>
+
+  <!-- Footer Legend -->
+  <rect x="24" y="624" width="1072" height="72" fill="#FFFFFF" stroke="#000000" stroke-width="1" />
+  <text x="40" y="648" font-size="11" font-weight="bold" fill="#000000">ARCHITECTURAL INVARIANTS:</text>
+  <text x="40" y="666" font-size="10" fill="#000000">1. Solid borders = Active Phase 1-3 containers. Dashed borders = Phase 4 Attendance micro-app &amp; Proxmox multi-VM split.</text>
+  <text x="40" y="682" font-size="10" fill="#000000">2. All domain mutations write atomically to Postgres schemas + audit.webhook_outbox; n8n callbacks verify HMAC + 5m replay window.</text>
+</svg>

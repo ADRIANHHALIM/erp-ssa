@@ -30,6 +30,9 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-ssa_admin}:${POSTGRES_PASSWORD:-ssa_dev_password}@postgres:5432/${POSTGRES_DB:-ssa_erp}
       JWT_SECRET: ${JWT_SECRET}
+      WEBHOOK_HMAC_SECRET: ${WEBHOOK_HMAC_SECRET:-pt-ssa-local-dev-webhook-hmac-secret}
+      N8N_WEBHOOK_BASE_URL: ${N8N_WEBHOOK_BASE_URL:-http://n8n:5678/webhook}
+      STIRLING_PDF_URL: ${STIRLING_PDF_URL:-http://stirling-pdf:8080}
       NODE_ENV: production
     expose:
       - "3000"

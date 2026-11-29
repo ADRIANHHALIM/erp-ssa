@@ -255,6 +255,30 @@ export default function BoqPage() {
     }
   };
 
+  const handleRunAiAudit = async () => {
+    if (!activeBoq) return;
+    setBusyAction('ai-audit');
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/boq/${activeBoq.id}/ai-audit`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Failed to trigger AI Price Audit');
+        return;
+      }
+      showToast(
+        data.dispatchStatus === 'DISPATCHED'
+          ? 'AI Price Audit dispatched to n8n'
+          : 'AI Price Audit queued in WebhookOutbox (n8n offline/pending)'
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const handleConvertPr = async () => {
     if (!activeBoq) return;
     setBusyAction('convert-pr');
@@ -635,15 +659,19 @@ export default function BoqPage() {
           {/* Workflow Action Bar */}
           <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <button
-                type="button"
-                disabled
-                title="Wired in Phase 3 via WebhookOutbox + n8n AI Agent"
-                className="min-h-[44px] px-4 py-2 rounded-lg border border-[#D6D8DC] bg-[#F7F6F2] text-[#525B66] text-sm font-medium flex items-center gap-2 opacity-75 cursor-not-allowed"
-              >
-                <Cpu size={16} />
-                <span>Run AI Price Audit (n8n — Phase 3)</span>
-              </button>
+              {canEditBoq && (
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={handleRunAiAudit}
+                  className="min-h-[44px] px-4 py-2 rounded-lg border border-[#D6D8DC] bg-[#F7F6F2] hover:border-[#C2410C] text-[#1E242B] text-sm font-medium flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <Cpu size={16} className="text-[#C2410C]" />
+                  <span>
+                    {busyAction === 'ai-audit' ? 'Dispatching...' : 'Run AI Price Audit (n8n)'}
+                  </span>
+                </button>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">

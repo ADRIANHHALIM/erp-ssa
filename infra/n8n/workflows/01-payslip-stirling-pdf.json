@@ -1,0 +1,93 @@
+{
+  "name": "PT SSA - 01 Payslip Dispatch & Stirling-PDF Encryption",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "hr-payroll-dispatched",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-payroll-in",
+      "name": "Webhook: hr-payroll-dispatched",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.WEBHOOK_HMAC_SECRET || 'pt-ssa-local-dev-webhook-hmac-secret';\nconst headers = $input.first().json.headers || {};\nconst body = $input.first().json.body || $input.first().json;\nconst ts = headers['x-ssa-timestamp'] || String(Math.floor(Date.now() / 1000));\nconst sig = headers['x-ssa-signature'];\nif (sig) {\n  const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(`${ts}.${JSON.stringify(body)}`).digest('hex');\n  if (expected !== sig) throw new Error('Invalid HMAC signature');\n}\nreturn [{ json: { ...body, password: body.pdfPassword || '01011990' } }];"
+      },
+      "id": "code-verify-hmac",
+      "name": "Verify HMAC & Prepare Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://portal:3000/api/hr/payslips/{{ $json.payslipId }}/pdf",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "http-fetch-encrypt-pdf",
+      "name": "Fetch Stirling-PDF Encrypted Payslip",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.WEBHOOK_HMAC_SECRET || 'pt-ssa-local-dev-webhook-hmac-secret';\nconst src = $('Verify HMAC & Prepare Payload').first().json;\nconst ts = String(Math.floor(Date.now() / 1000));\nconst callbackPayload = {\n  idempotencyKey: `cb-payslip-${src.payslipId}-${ts}`,\n  projectId: src.projectId || null,\n  agentName: 'Stirling-PDF Payroll Dispatcher',\n  actionType: 'PAYSLIP_ENCRYPTED_DISPATCH',\n  summary: `Encrypted payslip (${src.period}) prepared for ${src.employeeName} (${src.employeeNik}).`,\n  recommendation: { payslipId: src.payslipId, period: src.period, passwordFormat: 'DDMMYYYY' },\n  requiresHumanApproval: false,\n  domainUpdate: {\n    type: 'PAYSLIP_DISPATCHED',\n    entityId: src.payslipId,\n    value: `/api/hr/payslips/${src.payslipId}/pdf`\n  }\n};\nconst rawBody = JSON.stringify(callbackPayload);\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(`${ts}.${rawBody}`).digest('hex');\nreturn [{ json: { ts, signature, callbackPayload } }];"
+      },
+      "id": "code-sign-callback",
+      "name": "Sign Callback HMAC",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [940, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://portal:3000/api/callbacks/n8n",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-SSA-Timestamp", "value": "={{ $json.ts }}" },
+            { "name": "X-SSA-Signature", "value": "={{ $json.signature }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.callbackPayload) }}"
+      },
+      "id": "http-callback-portal",
+      "name": "Callback Portal (/api/callbacks/n8n)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 300]
+    }
+  ],
+  "connections": {
+    "Webhook: hr-payroll-dispatched": {
+      "main": [[{ "node": "Verify HMAC & Prepare Payload", "type": "main", "index": 0 }]]
+    },
+    "Verify HMAC & Prepare Payload": {
+      "main": [[{ "node": "Fetch Stirling-PDF Encrypted Payslip", "type": "main", "index": 0 }]]
+    },
+    "Fetch Stirling-PDF Encrypted Payslip": {
+      "main": [[{ "node": "Sign Callback HMAC", "type": "main", "index": 0 }]]
+    },
+    "Sign Callback HMAC": {
+      "main": [[{ "node": "Callback Portal (/api/callbacks/n8n)", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}
