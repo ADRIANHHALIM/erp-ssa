@@ -68,12 +68,25 @@ services:
     expose:
       - "3000"
 
+  attendance-app:
+    build:
+      context: ./services/attendance-app
+      dockerfile: Dockerfile
+    container_name: ssa-attendance-app
+    restart: unless-stopped
+    environment:
+      PORT: "3001"
+      NODE_ENV: production
+    expose:
+      - "3001"
+
   nginx:
     image: nginx:1.27-alpine
     container_name: ssa-nginx
     restart: unless-stopped
     depends_on:
       - portal
+      - attendance-app
     ports:
       - "80:80"
     volumes:

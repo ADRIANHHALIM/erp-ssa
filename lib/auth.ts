@@ -105,3 +105,57 @@ export function buildSessionCookieOptions(maxAge = SESSION_TTL_SECONDS) {
     maxAge,
   };
 }
+
+export interface AttendanceEmbedPayload {
+  sub: string;
+  employeeId: string;
+  employeeNik: string;
+  fullName: string;
+  role: SsaRole;
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  geofence: {
+    lat: number;
+    lng: number;
+    radiusM: number;
+  };
+  hseCertName: string | null;
+  hseCertExpiry: string | null;
+  isDemoImpersonation: boolean;
+}
+
+export async function signAttendanceEmbedToken(
+  payload: AttendanceEmbedPayload
+): Promise<string> {
+  return new SignJWT({
+    purpose: 'attendance_embed',
+    ...payload,
+  })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(payload.sub)
+    .setIssuedAt()
+    .setExpirationTime('5m')
+    .sign(getJwtSecret());
+}
+
+export async function verifyAttendanceEmbedToken(
+  token: string
+): Promise<AttendanceEmbedPayload | null> {
+  try {
+    const { payload } = await jwtVerify(token, getJwtSecret(), {
+      algorithms: ['HS256'],
+    });
+    if (payload.purpose !== 'attendance_embed') return null;
+    if (
+      typeof payload.sub !== 'string' ||
+      typeof payload.employeeId !== 'string' ||
+      typeof payload.projectId !== 'string'
+    ) {
+      return null;
+    }
+    return payload as unknown as AttendanceEmbedPayload;
+  } catch {
+    return null;
+  }
+}

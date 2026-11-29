@@ -154,6 +154,32 @@ export function simulateN8nWorkflow(outbox: WebhookOutbox): N8nCallbackPayload |
       };
     }
 
+    case 'hr.attendance_hse_warning': {
+      const employeeName = String(payload.employeeName ?? 'Field Worker');
+      const employeeNik = String(payload.employeeNik ?? '');
+      const projectCode = String(payload.projectCode ?? 'SITE');
+      const certName = String(payload.hseCertName ?? 'HSE Certification');
+      const certExpiry = String(payload.hseCertExpiry ?? 'Expired');
+
+      return {
+        idempotencyKey,
+        outboxId: outbox.id,
+        projectId: outbox.projectId,
+        agentName: 'SSA HSE Compliance Agent',
+        actionType: 'HSE_CERT_EXPIRED_ALERT',
+        summary: `HSE Gate Alert: ${employeeName} (${employeeNik}) clocked in on ${projectCode} with expired ${certName} (${certExpiry}).`,
+        recommendation: {
+          attendanceLogId: payload.attendanceLogId ?? outbox.aggregateId,
+          employeeId: payload.employeeId,
+          employeeNik,
+          certName,
+          certExpiry,
+          actionRequired: 'Suspend hot-work/high-risk permit until HSE recertification is uploaded.',
+        },
+        requiresHumanApproval: true,
+      };
+    }
+
     default:
       return null;
   }
