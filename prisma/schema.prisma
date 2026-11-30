@@ -128,7 +128,7 @@ model Project {
   siteAddress     String   @db.Text
   siteLat         Decimal  @db.Decimal(10, 7)
   siteLng         Decimal  @db.Decimal(10, 7)
-  geofenceRadiusM Int      @default(500)
+  geofenceRadiusM Int      @default(100)
   status          String   @default("ACTIVE") @db.VarChar(40)
   createdAt       DateTime @default(now())
 

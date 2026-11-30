@@ -19,9 +19,9 @@ export default function ProjectsPage() {
     clientName: '',
     regionId: '',
     siteAddress: '',
-    siteLat: '-6.2055',
-    siteLng: '106.3512',
-    geofenceRadiusM: '500',
+    siteLat: '-6.1789054',
+    siteLng: '106.3284723',
+    geofenceRadiusM: '100',
   });
 
   const canEdit = user
@@ -39,9 +39,9 @@ export default function ProjectsPage() {
       clientName: '',
       regionId: regions[0]?.id ?? '',
       siteAddress: '',
-      siteLat: '-6.2055',
-      siteLng: '106.3512',
-      geofenceRadiusM: '500',
+      siteLat: '-6.1789054',
+      siteLng: '106.3284723',
+      geofenceRadiusM: '100',
     });
     setModalOpen(true);
   };
@@ -343,8 +343,8 @@ export default function ProjectsPage() {
                   </label>
                   <input
                     type="number"
-                    min="50"
-                    max="10000"
+                    min="10"
+                    max="100"
                     value={form.geofenceRadiusM}
                     onChange={(e) => setForm({ ...form, geofenceRadiusM: e.target.value })}
                     className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono tabular-nums"

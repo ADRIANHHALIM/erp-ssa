@@ -105,9 +105,9 @@ async function main() {
       clientName: 'PT Krakatau Industrial Estate',
       regionId: cikandeId,
       siteAddress: 'Kawasan Industri Modern Cikande Kav. 14, Serang, Banten',
-      siteLat: -6.2055,
-      siteLng: 106.3512,
-      geofenceRadiusM: 500,
+      siteLat: -6.1789054,
+      siteLng: 106.3284723,
+      geofenceRadiusM: 100,
       status: 'ACTIVE',
     },
     {
@@ -118,7 +118,7 @@ async function main() {
       siteAddress: 'Jl. Raya Ujungnegoro KM 5, Kab. Batang, Jawa Tengah',
       siteLat: -6.9175,
       siteLng: 109.7305,
-      geofenceRadiusM: 800,
+      geofenceRadiusM: 100,
       status: 'ACTIVE',
     },
   ];

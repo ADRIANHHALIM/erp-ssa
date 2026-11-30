@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, LogIn, HardHat, AlertCircle } from 'lucide-react';
 
-const DEMO_PORTAL_GROUPS = [
+const PORTAL_ACCOUNT_GROUPS = [
   {
     groupLabel: 'Central Command & Management',
     accounts: [
@@ -29,6 +29,8 @@ const DEMO_PORTAL_GROUPS = [
     ],
   },
 ] as const;
+
+const PORTAL_ACCOUNT_PASSWORD = 'SsaDemo2026!';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -70,11 +72,10 @@ export default function LoginPage() {
     performLogin(email, password);
   };
 
-  const handleDemoFill = (demoEmail: string) => {
-    const demoPass = 'SsaDemo2026!';
-    setEmail(demoEmail);
-    setPassword(demoPass);
-    performLogin(demoEmail, demoPass);
+  const handleAccountSelect = (accountEmail: string) => {
+    setEmail(accountEmail);
+    setPassword(PORTAL_ACCOUNT_PASSWORD);
+    performLogin(accountEmail, PORTAL_ACCOUNT_PASSWORD);
   };
 
   return (
@@ -171,28 +172,36 @@ export default function LoginPage() {
 
           <div className="mt-6 pt-5 border-t border-[#D6D8DC] space-y-4">
             <p className="text-xs font-mono uppercase tracking-wider text-[#525B66]">
-              8 Division Portal Quick-Login (Real JWT Auth · Pass: SsaDemo2026!)
+              8 Division Portal Accounts (Click to Sign In or Enter Credentials)
             </p>
 
-            {DEMO_PORTAL_GROUPS.map((group) => (
+            {PORTAL_ACCOUNT_GROUPS.map((group) => (
               <div key={group.groupLabel}>
                 <p className="text-[11px] font-semibold text-[#525B66] mb-1.5">
                   {group.groupLabel}
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {group.accounts.map((acct) => (
                     <button
                       key={acct.code}
                       type="button"
                       disabled={loading}
-                      onClick={() => handleDemoFill(acct.email)}
+                      onClick={() => handleAccountSelect(acct.email)}
                       className="min-h-[44px] px-3 py-2 text-left rounded-lg border border-[#D6D8DC] bg-[#F7F6F2] hover:border-[#C2410C] hover:bg-[#FFFFFF] transition-colors cursor-pointer disabled:opacity-50"
                     >
-                      <span className="block text-xs font-semibold text-[#1E242B] truncate">
-                        {acct.label}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#1E242B] truncate">
+                          {acct.label}
+                        </span>
+                        <span className="text-[10px] font-mono text-[#525B66] shrink-0">
+                          {acct.code}
+                        </span>
+                      </div>
+                      <span className="block text-[11px] font-mono text-[#1E242B] truncate mt-1">
+                        User: {acct.email}
                       </span>
-                      <span className="block text-[11px] font-mono text-[#525B66] tabular-nums truncate">
-                        {acct.code}
+                      <span className="block text-[11px] font-mono text-[#525B66] truncate">
+                        Pass: {PORTAL_ACCOUNT_PASSWORD}
                       </span>
                     </button>
                   ))}

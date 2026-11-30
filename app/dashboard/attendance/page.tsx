@@ -72,7 +72,10 @@ export default function AttendancePage() {
   }, [activeProjectId]);
 
   useEffect(() => {
-    loadLogs();
+    const timer = setTimeout(() => {
+      void loadLogs();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadLogs]);
 
   useEffect(() => {
@@ -158,12 +161,12 @@ export default function AttendancePage() {
             <select
               value={demoEmployeeId}
               onChange={(e) => setDemoEmployeeId(e.target.value)}
-              aria-label="Demo Field Employee"
+              aria-label="Select Field Employee"
               className="min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-3 text-sm text-[#1E242B]"
             >
               {employees.map((emp) => (
                 <option key={emp.id} value={emp.id}>
-                  Demo as: {emp.fullName} ({emp.hseStatus})
+                  Employee: {emp.fullName} ({emp.hseStatus})
                 </option>
               ))}
             </select>

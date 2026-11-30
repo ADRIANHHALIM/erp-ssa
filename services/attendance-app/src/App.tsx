@@ -45,8 +45,6 @@ interface QueuedAttendance {
   };
 }
 
-type GpsMode = 'LIVE' | 'SIM_INSIDE' | 'SIM_OUTSIDE';
-
 const OFFLINE_QUEUE_KEY = 'ssa_attendance_offline_queue';
 
 function haversineM(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -63,10 +61,11 @@ function haversineM(lat1: number, lng1: number, lat2: number, lng2: number): num
 export default function App() {
   const [token, setToken] = useState<string>('');
   const [context, setContext] = useState<EmbedContext | null>(null);
-  const [gpsMode, setGpsMode] = useState<GpsMode>('SIM_INSIDE');
   const [liveCoords, setLiveCoords] = useState<{ lat: number; lng: number; acc?: number } | null>(
     null
   );
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [gpsRefreshing, setGpsRefreshing] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -135,9 +134,13 @@ export default function App() {
     localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
   }, [queue]);
 
-  // Device Geolocation
-  useEffect(() => {
-    if (!navigator.geolocation) return;
+  const fetchDeviceGps = useCallback(() => {
+    if (!navigator.geolocation) {
+      setGpsError('Device Geolocation API is unavailable in this browser.');
+      return;
+    }
+    setGpsRefreshing(true);
+    setGpsError(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setLiveCoords({
@@ -145,11 +148,20 @@ export default function App() {
           lng: pos.coords.longitude,
           acc: Math.round(pos.coords.accuracy),
         });
+        setGpsRefreshing(false);
       },
-      () => {},
-      { enableHighAccuracy: true, timeout: 6000 }
+      (err) => {
+        setGpsError(err.message || 'Location permission denied or unavailable.');
+        setGpsRefreshing(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
     );
   }, []);
+
+  // Device Geolocation
+  useEffect(() => {
+    fetchDeviceGps();
+  }, [fetchDeviceGps]);
 
   // Initialize Camera & @vladmandic/human face/liveness detector
   useEffect(() => {
@@ -245,28 +257,7 @@ export default function App() {
     };
   }, []);
 
-  const getActiveCoords = useCallback((): { lat: number; lng: number; acc?: number } | null => {
-    if (!context) return liveCoords;
-    if (gpsMode === 'SIM_INSIDE') {
-      // ~45m offset north from site center
-      return {
-        lat: Number((context.geofence.lat + 0.0004).toFixed(6)),
-        lng: context.geofence.lng,
-        acc: 12,
-      };
-    }
-    if (gpsMode === 'SIM_OUTSIDE') {
-      // ~2.4 km offset from site center
-      return {
-        lat: Number((context.geofence.lat + 0.0216).toFixed(6)),
-        lng: context.geofence.lng,
-        acc: 18,
-      };
-    }
-    return liveCoords;
-  }, [context, gpsMode, liveCoords]);
-
-  const activeCoords = getActiveCoords();
+  const activeCoords = liveCoords;
   const distanceM =
     context && activeCoords
       ? haversineM(activeCoords.lat, activeCoords.lng, context.geofence.lat, context.geofence.lng)
@@ -363,7 +354,7 @@ export default function App() {
       return;
     }
     if (!activeCoords) {
-      setStatusBanner({ kind: 'err', text: 'GPS coordinates unavailable. Enable GPS or Demo Override.' });
+      setStatusBanner({ kind: 'err', text: 'GPS coordinates unavailable. Enable device location access and refresh GPS.' });
       return;
     }
 
@@ -534,11 +525,11 @@ export default function App() {
         </div>
       </div>
 
-      {/* GPS Geofence & Demo Override */}
+      {/* GPS Geofence (Live Device GPS) */}
       <div style={{ background: '#FFFFFF', border: '1px solid #D6D8DC', borderRadius: 10, padding: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <MapPin size={14} color="#C2410C" /> GPS Geofence (DEMO GPS OVERRIDE)
+            <MapPin size={14} color="#C2410C" /> Live Device GPS
           </span>
           {distanceM !== null && context && (
             <span
@@ -555,34 +546,48 @@ export default function App() {
           )}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 6 }}>
-          {(
-            [
-              { id: 'SIM_INSIDE', label: 'Simulate Inside Site (45m)' },
-              { id: 'SIM_OUTSIDE', label: 'Simulate Outside Site (+2.4 km)' },
-              { id: 'LIVE', label: 'Live Device GPS' },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setGpsMode(opt.id)}
-              style={{
-                minHeight: 44,
-                padding: '8px 12px',
-                borderRadius: 8,
-                border: gpsMode === opt.id ? '2px solid #C2410C' : '1px solid #D6D8DC',
-                background: gpsMode === opt.id ? '#1E242B' : '#F7F6F2',
-                color: gpsMode === opt.id ? '#FFFFFF' : '#1E242B',
-                fontSize: 12,
-                fontWeight: 600,
-                textAlign: 'left',
-                cursor: 'pointer',
-              }}
-            >
-              {opt.label}
-            </button>
-          ))}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontSize: 11, fontFamily: 'monospace', color: '#525B66', background: '#F7F6F2', border: '1px solid #D6D8DC', borderRadius: 8, padding: '8px 10px' }}>
+            {activeCoords ? (
+              <>
+                <div>
+                  Device: {activeCoords.lat.toFixed(6)}, {activeCoords.lng.toFixed(6)}
+                  {activeCoords.acc ? ` (±${activeCoords.acc}m)` : ''}
+                </div>
+                {context && (
+                  <div style={{ marginTop: 2 }}>
+                    Site: {context.geofence.lat.toFixed(6)}, {context.geofence.lng.toFixed(6)} (Max {context.geofence.radiusM}m)
+                  </div>
+                )}
+              </>
+            ) : (
+              <div>{gpsError || 'Acquiring device GPS coordinates...'}</div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            disabled={gpsRefreshing}
+            onClick={fetchDeviceGps}
+            style={{
+              minHeight: 44,
+              padding: '8px 12px',
+              borderRadius: 8,
+              border: '1px solid #D6D8DC',
+              background: '#1E242B',
+              color: '#FFFFFF',
+              fontSize: 12,
+              fontWeight: 600,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              cursor: 'pointer',
+            }}
+          >
+            <RefreshCw size={13} />
+            <span>{gpsRefreshing ? 'Refreshing GPS...' : 'Refresh Live GPS'}</span>
+          </button>
         </div>
       </div>
 

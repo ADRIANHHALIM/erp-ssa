@@ -12,7 +12,7 @@ const createProjectSchema = z.object({
   siteAddress: z.string().min(5),
   siteLat: z.number().min(-90).max(90),
   siteLng: z.number().min(-180).max(180),
-  geofenceRadiusM: z.number().int().min(50).max(10000).default(500),
+  geofenceRadiusM: z.number().int().min(10).max(100).default(100),
 });
 
 export async function GET() {
