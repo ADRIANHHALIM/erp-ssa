@@ -198,8 +198,17 @@ export const SSA_MODULES: SsaNavModule[] = [
   {
     id: 'attendance',
     label: 'Attendance',
-    shortDesc: 'GPS geofence & face liveness check-in bridge',
+    shortDesc: 'Cross-division presence monitor & HSE roster',
     href: '/dashboard/attendance',
+    iconName: 'EpcAttendanceRosterIcon',
+    allowedRoles: ['HR_ADMIN'],
+    badge: 'MONITOR',
+  },
+  {
+    id: 'absence',
+    label: 'Absence',
+    shortDesc: 'GPS geofence & face liveness check-in',
+    href: '/dashboard/absence',
     iconName: 'EpcSiteGateIcon',
     allowedRoles: [
       'HR_ADMIN',

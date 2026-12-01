@@ -40,9 +40,28 @@ const server = http.createServer((req, res) => {
     filePath = path.join(DIST_DIR, 'index.html');
   }
 
+  if (!fs.existsSync(filePath)) {
+    res.statusCode = 503;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(
+      JSON.stringify({
+        error: 'Attendance micro-app bundle not built yet. Run npm run build in services/attendance-app.',
+      })
+    );
+    return;
+  }
+
   const ext = path.extname(filePath).toLowerCase();
   res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
-  fs.createReadStream(filePath).pipe(res);
+  const stream = fs.createReadStream(filePath);
+  stream.on('error', () => {
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    }
+    res.end(JSON.stringify({ error: 'Failed to serve attendance asset' }));
+  });
+  stream.pipe(res);
 });
 
 server.listen(PORT, '0.0.0.0', () => {

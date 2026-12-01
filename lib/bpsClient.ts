@@ -38,6 +38,7 @@ export const BPS_IKK_REFERENCE_SNAPSHOT: ReadonlyArray<{
   { keyword: 'banten', provinceLabel: 'Provinsi Banten', ikkValue: 99.12 },
   { keyword: 'jawa tengah', provinceLabel: 'Provinsi Jawa Tengah', ikkValue: 95.48 },
   { keyword: 'kalimantan timur', provinceLabel: 'Provinsi Kalimantan Timur', ikkValue: 114.28 },
+  { keyword: 'sulawesi tengah', provinceLabel: 'Provinsi Sulawesi Tengah', ikkValue: 104.6 },
   { keyword: 'dki jakarta', provinceLabel: 'Provinsi DKI Jakarta', ikkValue: 109.65 },
   { keyword: 'jawa barat', provinceLabel: 'Provinsi Jawa Barat', ikkValue: 98.84 },
   { keyword: 'jawa timur', provinceLabel: 'Provinsi Jawa Timur', ikkValue: 98.42 },

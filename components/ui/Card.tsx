@@ -64,16 +64,18 @@ export function StatCard({
   className = '',
 }: StatCardProps) {
   return (
-    <Card highlighted={highlighted} className={`p-5 ${className}`}>
-      <div className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--ssa-ink-muted)]">
-        <span>{title}</span>
+    <Card highlighted={highlighted} className={`p-4 sm:p-5 min-w-0 ${className}`}>
+      <div className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--ssa-ink-muted)] min-w-0">
+        <span className="truncate">{title}</span>
         {icon && <span className="text-[var(--ssa-olive-deep)] shrink-0">{icon}</span>}
       </div>
-      <div className="text-xl font-bold text-[var(--ssa-ink)] font-mono tabular-nums mt-2">
+      <div className="text-lg sm:text-xl font-bold text-[var(--ssa-ink)] font-mono tabular-nums break-words mt-2">
         {value}
       </div>
       {caption && (
-        <div className="text-xs text-[var(--ssa-ink-muted)] mt-1 tabular-nums">{caption}</div>
+        <div className="text-xs text-[var(--ssa-ink-muted)] mt-1 tabular-nums break-words">
+          {caption}
+        </div>
       )}
     </Card>
   );

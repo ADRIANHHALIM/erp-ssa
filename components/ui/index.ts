@@ -34,6 +34,7 @@ export {
   EpcBoqDraftingIcon,
   EpcCraneHookIcon,
   EpcFabricationPlantIcon,
+  EpcAttendanceRosterIcon,
   EpcSiteGateIcon,
   EpcHardHatIcon,
   EpcPayslipVaultIcon,

@@ -335,12 +335,39 @@ export function EpcChevronRightIcon({
   );
 }
 
+export function EpcAttendanceRosterIcon({
+  size = DEFAULT_SIZE,
+  className = '',
+  ...props
+}: EpcIconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.85}
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      aria-hidden="true"
+      className={className}
+      {...props}
+    >
+      <rect x="4" y="4" width="16" height="17" fill="currentColor" fillOpacity="0.16" />
+      <path d="M9 2v4M15 2v4" />
+      <path d="M8 10l1.5 1.5L12 9M14 10.5h3M8 15l1.5 1.5L12 14M14 15.5h3" />
+    </svg>
+  );
+}
+
 export type EpcNavIconKey =
   | 'EpcCommandIcon'
   | 'EpcSteelFrameIcon'
   | 'EpcBoqDraftingIcon'
   | 'EpcCraneHookIcon'
   | 'EpcFabricationPlantIcon'
+  | 'EpcAttendanceRosterIcon'
   | 'EpcSiteGateIcon'
   | 'EpcHardHatIcon'
   | 'EpcPayslipVaultIcon'
@@ -352,6 +379,7 @@ export const EPC_NAV_ICON_MAP: Record<EpcNavIconKey, React.ComponentType<EpcIcon
   EpcBoqDraftingIcon,
   EpcCraneHookIcon,
   EpcFabricationPlantIcon,
+  EpcAttendanceRosterIcon,
   EpcSiteGateIcon,
   EpcHardHatIcon,
   EpcPayslipVaultIcon,

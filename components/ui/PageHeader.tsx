@@ -12,12 +12,12 @@ export interface PageHeaderProps {
 
 export function PageHeader({ kicker, title, subtitle, icon, actions }: PageHeaderProps) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
       <div className="min-w-0">
-        <p className="text-xs font-mono uppercase tracking-wider text-[var(--ssa-ink-muted)]">
+        <p className="text-[11px] sm:text-xs font-mono uppercase tracking-wider text-[var(--ssa-ink-muted)] break-words">
           {kicker}
         </p>
-        <h2 className="text-2xl font-bold text-[var(--ssa-ink)] mt-0.5 flex items-center gap-2.5">
+        <h2 className="text-xl sm:text-2xl font-bold text-[var(--ssa-ink)] mt-0.5 flex items-center gap-2.5 min-w-0">
           {icon && (
             <span
               aria-hidden="true"
@@ -26,12 +26,16 @@ export function PageHeader({ kicker, title, subtitle, icon, actions }: PageHeade
               {icon}
             </span>
           )}
-          <span className="truncate">{title}</span>
+          <span className="break-words">{title}</span>
         </h2>
         {subtitle && <p className="text-sm text-[var(--ssa-ink-muted)] mt-1">{subtitle}</p>}
       </div>
 
-      {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto shrink-0">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

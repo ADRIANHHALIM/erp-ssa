@@ -2,8 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  skipTrailingSlashRedirect: true,
   async rewrites() {
-    const attendanceUrl = process.env.ATTENDANCE_APP_URL || "http://127.0.0.1:3001";
+    const attendanceUrl =
+      process.env.ATTENDANCE_APP_INTERNAL_URL ||
+      process.env.ATTENDANCE_APP_URL ||
+      "http://localhost:3001";
     return [
       {
         source: "/attendance",

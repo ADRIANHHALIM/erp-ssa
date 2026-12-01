@@ -49,10 +49,10 @@ async function main() {
       name: 'Banten — Cikande Industrial Zone',
       laborIndex: 1.0,
       materialIndex: 1.0,
-      mobilizationCostPerTon: 350000,
-      priceSourceRef: 'HSPK Provinsi Banten 2026 + IKK BPS 100.0 + UMP Banten',
+      mobilizationCostPerTon: 250000,
+      priceSourceRef: 'HSPK Provinsi Banten 2026 + IKK BPS 99.12 + UMP Banten',
       bpsProvinceKeyword: 'banten',
-      ikkValue: 100.0,
+      ikkValue: 99.12,
       syncSource: 'SEED_BASELINE',
       lastSyncedAt: null,
       baseNotes: 'Baseline Jabodetabek-Banten fabrication & local haulage',
@@ -61,11 +61,11 @@ async function main() {
       code: 'JATENG-BATANG',
       name: 'Jawa Tengah — Batang Power & Industrial',
       laborIndex: 0.92,
-      materialIndex: 1.06,
-      mobilizationCostPerTon: 1450000,
-      priceSourceRef: 'HSPK Kab. Batang 2026 + IKK BPS 106.0 + UMK Kab. Batang',
+      materialIndex: 0.9548,
+      mobilizationCostPerTon: 1250000,
+      priceSourceRef: 'HSPK Kab. Batang 2026 + IKK BPS 95.48 + UMK Kab. Batang',
       bpsProvinceKeyword: 'jawa tengah',
-      ikkValue: 106.0,
+      ikkValue: 95.48,
       syncSource: 'SEED_BASELINE',
       lastSyncedAt: null,
       baseNotes: 'Inter-province heavy trailer mobilization from Cikande workshop',
@@ -74,14 +74,27 @@ async function main() {
       code: 'KALTIM-BALIKPAPAN',
       name: 'Kalimantan Timur — Balikpapan / IKN Corridor',
       laborIndex: 1.28,
-      materialIndex: 1.22,
-      mobilizationCostPerTon: 3850000,
-      priceSourceRef: 'HSPK Kota Balikpapan / IKN 2026 + IKK BPS 122.0 + UMK Balikpapan',
+      materialIndex: 1.1428,
+      mobilizationCostPerTon: 2850000,
+      priceSourceRef: 'HSPK Kota Balikpapan / IKN 2026 + IKK BPS 114.28 + UMK Balikpapan',
       bpsProvinceKeyword: 'kalimantan timur',
-      ikkValue: 122.0,
+      ikkValue: 114.28,
       syncSource: 'SEED_BASELINE',
       lastSyncedAt: null,
       baseNotes: 'Sea freight + LCT barge mobilization & remote site allowance',
+    },
+    {
+      code: 'SULTENG-MOROWALI',
+      name: 'Sulawesi Tengah — Morowali Industrial Park',
+      laborIndex: 1.18,
+      materialIndex: 1.046,
+      mobilizationCostPerTon: 3400000,
+      priceSourceRef: 'HSPK Prov. Sulteng 2026 + IKK BPS + UMP Sulteng',
+      bpsProvinceKeyword: 'sulawesi tengah',
+      ikkValue: 104.6,
+      syncSource: 'SEED_BASELINE',
+      lastSyncedAt: null,
+      baseNotes: 'Inter-island barge freight to Morowali smelter complex & remote allowance',
     },
   ];
 
@@ -97,28 +110,52 @@ async function main() {
 
   const cikandeId = regionsByCode.get('BANTEN-CIKANDE')!;
   const batangId = regionsByCode.get('JATENG-BATANG')!;
+  const balikpapanId = regionsByCode.get('KALTIM-BALIKPAPAN')!;
+  const morowaliId = regionsByCode.get('SULTENG-MOROWALI')!;
 
   const projectSeeds = [
     {
       code: 'PRJ-SSA-2026-001',
-      name: 'Workshop Fabrikasi Baja Cikande',
+      name: 'Workshop Fabrikasi Cikande',
       clientName: 'PT Krakatau Industrial Estate',
       regionId: cikandeId,
       siteAddress: 'Kawasan Industri Modern Cikande Kav. 14, Serang, Banten',
-      siteLat: -6.1789054,
-      siteLng: 106.3284723,
-      geofenceRadiusM: 100,
+      siteLat: -6.2146,
+      siteLng: 106.3827,
+      geofenceRadiusM: 350,
       status: 'ACTIVE',
     },
     {
       code: 'PRJ-SSA-2026-002',
-      name: 'Erection Steel Structure PLTU Batang Unit 2',
+      name: 'PLTU Batang Unit 2 — Struktur & Piping',
       clientName: 'PT Bhimasena Power Indonesia',
       regionId: batangId,
       siteAddress: 'Jl. Raya Ujungnegoro KM 5, Kab. Batang, Jawa Tengah',
-      siteLat: -6.9175,
-      siteLng: 109.7305,
-      geofenceRadiusM: 100,
+      siteLat: -6.9125,
+      siteLng: 109.7614,
+      geofenceRadiusM: 800,
+      status: 'ACTIVE',
+    },
+    {
+      code: 'PRJ-SSA-2026-003',
+      name: 'Kilang Balikpapan RDMP — Tank Farm & Pipe Rack',
+      clientName: 'PT Kilang Pertamina Balikpapan',
+      regionId: balikpapanId,
+      siteAddress: 'Jl. Yos Sudarso, Balikpapan Barat, Kalimantan Timur',
+      siteLat: -1.2589,
+      siteLng: 116.8294,
+      geofenceRadiusM: 600,
+      status: 'ACTIVE',
+    },
+    {
+      code: 'PRJ-SSA-2026-004',
+      name: 'Smelter Nikel Morowali — Overhead Crane & Substation',
+      clientName: 'PT Indonesia Morowali Industrial Park',
+      regionId: morowaliId,
+      siteAddress: 'Kawasan Industri IMIP Bahodopi, Morowali, Sulawesi Tengah',
+      siteLat: -2.8261,
+      siteLng: 122.1592,
+      geofenceRadiusM: 1200,
       status: 'ACTIVE',
     },
   ];
@@ -310,29 +347,66 @@ async function main() {
     catalogByCode.set(c.code, { ...c, id: record.id });
   }
 
+  const cikandeProjectId = projectsByCode.get('PRJ-SSA-2026-001')!;
   const batangProjectId = projectsByCode.get('PRJ-SSA-2026-002')!;
+  const balikpapanProjectId = projectsByCode.get('PRJ-SSA-2026-003')!;
+  const morowaliProjectId = projectsByCode.get('PRJ-SSA-2026-004')!;
+
   const estimatorId = usersByEmail.get('estimator@ptssa.co.id')!;
   const hrAdminId = usersByEmail.get('hr.admin@ptssa.co.id')!;
   const civilId = usersByEmail.get('civil@ptssa.co.id')!;
   const mechId = usersByEmail.get('mechanical@ptssa.co.id')!;
+  const elecId = usersByEmail.get('electrical@ptssa.co.id')!;
 
-  let boqHeader = await prisma.boqHeader.findFirst({
-    where: { projectId: batangProjectId, version: 1 },
-  });
+  type SectionSpec = {
+    division: BoqDivision;
+    assignedRole: UserRole;
+    status: DivisionSubmissionStatus;
+    submittedById?: string;
+    submittedAt?: Date;
+    approvedById?: string;
+    approvedAt?: Date;
+    reviewNotes?: string;
+    items: Array<{
+      code: string;
+      qty: number;
+      overrideMatRate?: number;
+      overrideLabRate?: number;
+      overrideReason?: string;
+      notes?: string;
+    }>;
+  };
 
-  const existingSectionCount = boqHeader
-    ? await prisma.boqDivisionSection.count({ where: { boqHeaderId: boqHeader.id } })
-    : 0;
+  async function seedBoqPackage(params: {
+    projectId: string;
+    regionId: string;
+    title: string;
+    boqStatus: 'DRAFT' | 'APPROVED';
+    laborIdx: number;
+    matIdx: number;
+    mobPerTon: number;
+    sectionSpecs: SectionSpec[];
+  }) {
+    let boqHeader = await prisma.boqHeader.findFirst({
+      where: { projectId: params.projectId, version: 1 },
+    });
 
-  if (!boqHeader || existingSectionCount === 0) {
+    const existingSectionCount = boqHeader
+      ? await prisma.boqDivisionSection.count({ where: { boqHeaderId: boqHeader.id } })
+      : 0;
+
+    if (boqHeader && existingSectionCount >= 4) {
+      return;
+    }
+
     if (!boqHeader) {
       boqHeader = await prisma.boqHeader.create({
         data: {
-          projectId: batangProjectId,
+          projectId: params.projectId,
           version: 1,
-          title: 'BoQ Pekerjaan Struktur Baja & MEP — Conveyor & Turbine Bay Unit 2',
-          status: 'DRAFT',
-          regionId: batangId,
+          title: params.title,
+          status: params.boqStatus,
+          regionId: params.regionId,
           subtotalDirect: 0,
           mobilizationTotal: 0,
           grandTotal: 0,
@@ -343,108 +417,18 @@ async function main() {
       await prisma.boqItem.deleteMany({ where: { boqHeaderId: boqHeader.id } });
     }
 
-    const laborIdx = 0.92;
-    const matIdx = 1.06;
-    const mobPerTon = 1450000;
-
-    const sectionSpecs: Array<{
-      division: BoqDivision;
-      assignedRole: UserRole;
-      status: DivisionSubmissionStatus;
-      submittedById?: string;
-      submittedAt?: Date;
-      approvedById?: string;
-      approvedAt?: Date;
-      reviewNotes?: string;
-      items: Array<{
-        code: string;
-        qty: number;
-        overrideMatRate?: number;
-        overrideLabRate?: number;
-        overrideReason?: string;
-        notes?: string;
-      }>;
-    }> = [
-      {
-        division: 'CIVIL_STRUCTURAL',
-        assignedRole: 'ENG_CIVIL',
-        status: 'APPROVED',
-        submittedById: civilId,
-        submittedAt: new Date(Date.now() - 48 * 3600 * 1000),
-        approvedById: hrAdminId,
-        approvedAt: new Date(Date.now() - 24 * 3600 * 1000),
-        reviewNotes: 'Volume pondasi & WF sesuai drawing REV-02. Override material disetujui.',
-        items: [
-          {
-            code: 'MAT-STR-WF300',
-            qty: 42000,
-            overrideMatRate: 19200,
-            overrideReason: 'Penyesuaian harga mill certificate SS400 Grade A pengiriman Batang',
-            notes: 'Main column & roof truss grid A-F',
-          },
-          {
-            code: 'MAT-STR-HTBA325',
-            qty: 3800,
-            notes: 'Gusset plate & end-plate splice',
-          },
-          {
-            code: 'CIV-FND-K350',
-            qty: 165,
-            notes: 'Pedestal beton bay turbin & anchor grouting',
-          },
-        ],
-      },
-      {
-        division: 'MECHANICAL_PIPING',
-        assignedRole: 'ENG_MECHANICAL',
-        status: 'SUBMITTED',
-        submittedById: mechId,
-        submittedAt: new Date(Date.now() - 8 * 3600 * 1000),
-        items: [
-          {
-            code: 'EQP-EREC-CR50T',
-            qty: 45.8,
-            notes: 'Lifting truss bay & gantry girder',
-          },
-          {
-            code: 'MEC-PIP-CS6',
-            qty: 320,
-            notes: 'Cooling water header & fire hydrant line',
-          },
-        ],
-      },
-      {
-        division: 'ELECTRICAL_INSTRUMENT',
-        assignedRole: 'ENG_ELECTRICAL',
-        status: 'DRAFT',
-        items: [
-          {
-            code: 'ELC-PNL-LVMDP',
-            qty: 2,
-            notes: 'Panel distribusi utama bay 2 (masih finalisasi kabel feeder)',
-          },
-        ],
-      },
-      {
-        division: 'HSE_PRELIMINARIES',
-        assignedRole: 'HR_ADMIN',
-        status: 'NOT_STARTED',
-        items: [],
-      },
-    ];
-
     let totalDirect = 0;
     let totalWeightKg = 0;
 
-    for (const sec of sectionSpecs) {
+    for (const sec of params.sectionSpecs) {
       let secMat = 0;
       let secLab = 0;
       let secTotal = 0;
 
       const itemsToCreate = sec.items.map((spec, idx) => {
         const cat = catalogByCode.get(spec.code)!;
-        const defaultMat = Math.round(cat.baseMaterialRate * matIdx);
-        const defaultLab = Math.round(cat.baseLaborRate * laborIdx);
+        const defaultMat = Math.round(cat.baseMaterialRate * params.matIdx);
+        const defaultLab = Math.round(cat.baseLaborRate * params.laborIdx);
         const matRate = spec.overrideMatRate ?? defaultMat;
         const labRate = spec.overrideLabRate ?? defaultLab;
         const unitRate = matRate + labRate;
@@ -504,7 +488,7 @@ async function main() {
       }
     }
 
-    const mobilizationTotal = Math.round((totalWeightKg / 1000) * mobPerTon);
+    const mobilizationTotal = Math.round((totalWeightKg / 1000) * params.mobPerTon);
     const grandTotal = totalDirect + mobilizationTotal;
 
     await prisma.boqHeader.update({
@@ -516,6 +500,241 @@ async function main() {
       },
     });
   }
+
+  // PRJ-001: All 4 sections APPROVED (ready for immediate Full Master BoQ PDF merge test)
+  await seedBoqPackage({
+    projectId: cikandeProjectId,
+    regionId: cikandeId,
+    title: 'Master BoQ — Ekspansi Bay Fabrikasi Workshop Cikande',
+    boqStatus: 'APPROVED',
+    laborIdx: 1.0,
+    matIdx: 1.0,
+    mobPerTon: 250000,
+    sectionSpecs: [
+      {
+        division: 'CIVIL_STRUCTURAL',
+        assignedRole: 'ENG_CIVIL',
+        status: 'APPROVED',
+        submittedById: civilId,
+        submittedAt: new Date(Date.now() - 72 * 3600 * 1000),
+        approvedById: hrAdminId,
+        approvedAt: new Date(Date.now() - 48 * 3600 * 1000),
+        reviewNotes: 'Approved for workshop fabrication release.',
+        items: [
+          { code: 'MAT-STR-WF300', qty: 24000, notes: 'Portal frame bay 1-4' },
+          { code: 'MAT-STR-HTBA325', qty: 2100, notes: 'Splice & haunch bolts' },
+        ],
+      },
+      {
+        division: 'MECHANICAL_PIPING',
+        assignedRole: 'ENG_MECHANICAL',
+        status: 'APPROVED',
+        submittedById: mechId,
+        submittedAt: new Date(Date.now() - 70 * 3600 * 1000),
+        approvedById: hrAdminId,
+        approvedAt: new Date(Date.now() - 46 * 3600 * 1000),
+        reviewNotes: 'Crane erection & compressed air line approved.',
+        items: [
+          { code: 'EQP-EREC-CR50T', qty: 18, notes: 'Crane erection gantry bay' },
+          { code: 'MEC-PIP-CS6', qty: 140, notes: 'Workshop compressed air header' },
+        ],
+      },
+      {
+        division: 'ELECTRICAL_INSTRUMENT',
+        assignedRole: 'ENG_ELECTRICAL',
+        status: 'APPROVED',
+        submittedById: elecId,
+        submittedAt: new Date(Date.now() - 68 * 3600 * 1000),
+        approvedById: hrAdminId,
+        approvedAt: new Date(Date.now() - 44 * 3600 * 1000),
+        reviewNotes: 'LVMDP & high-bay lighting approved.',
+        items: [
+          { code: 'ELC-PNL-LVMDP', qty: 1, notes: 'Main workshop panel' },
+          { code: 'ELC-GRD-LIGHT', qty: 1, notes: 'High-bay LED & grounding' },
+        ],
+      },
+      {
+        division: 'HSE_PRELIMINARIES',
+        assignedRole: 'HR_ADMIN',
+        status: 'APPROVED',
+        submittedById: hrAdminId,
+        submittedAt: new Date(Date.now() - 64 * 3600 * 1000),
+        approvedById: hrAdminId,
+        approvedAt: new Date(Date.now() - 42 * 3600 * 1000),
+        reviewNotes: 'HSE & QA/QC package verified.',
+        items: [{ code: 'HSE-K3-SMK3', qty: 1, notes: 'APD & scaffolding inspection' }],
+      },
+    ],
+  });
+
+  // PRJ-002: Mixed statuses (APPROVED w/ HITL edit, SUBMITTED, DRAFT, NOT_STARTED)
+  await seedBoqPackage({
+    projectId: batangProjectId,
+    regionId: batangId,
+    title: 'BoQ Pekerjaan Struktur Baja & MEP — PLTU Batang Unit 2',
+    boqStatus: 'DRAFT',
+    laborIdx: 0.92,
+    matIdx: 0.9548,
+    mobPerTon: 1250000,
+    sectionSpecs: [
+      {
+        division: 'CIVIL_STRUCTURAL',
+        assignedRole: 'ENG_CIVIL',
+        status: 'APPROVED',
+        submittedById: civilId,
+        submittedAt: new Date(Date.now() - 48 * 3600 * 1000),
+        approvedById: hrAdminId,
+        approvedAt: new Date(Date.now() - 24 * 3600 * 1000),
+        reviewNotes: 'Volume pondasi & WF sesuai drawing REV-02. Override material disetujui.',
+        items: [
+          {
+            code: 'MAT-STR-WF300',
+            qty: 42000,
+            overrideMatRate: 19200,
+            overrideReason: 'Penyesuaian harga mill certificate SS400 Grade A pengiriman Batang',
+            notes: 'Main column & roof truss grid A-F',
+          },
+          { code: 'MAT-STR-HTBA325', qty: 3800, notes: 'Gusset plate & end-plate splice' },
+          { code: 'CIV-FND-K350', qty: 165, notes: 'Pedestal beton bay turbin & anchor grouting' },
+        ],
+      },
+      {
+        division: 'MECHANICAL_PIPING',
+        assignedRole: 'ENG_MECHANICAL',
+        status: 'SUBMITTED',
+        submittedById: mechId,
+        submittedAt: new Date(Date.now() - 8 * 3600 * 1000),
+        items: [
+          { code: 'EQP-EREC-CR50T', qty: 45.8, notes: 'Lifting truss bay & gantry girder' },
+          { code: 'MEC-PIP-CS6', qty: 320, notes: 'Cooling water header & fire hydrant line' },
+        ],
+      },
+      {
+        division: 'ELECTRICAL_INSTRUMENT',
+        assignedRole: 'ENG_ELECTRICAL',
+        status: 'DRAFT',
+        items: [
+          {
+            code: 'ELC-PNL-LVMDP',
+            qty: 2,
+            notes: 'Panel distribusi utama bay 2 (masih finalisasi kabel feeder)',
+          },
+        ],
+      },
+      {
+        division: 'HSE_PRELIMINARIES',
+        assignedRole: 'HR_ADMIN',
+        status: 'NOT_STARTED',
+        items: [],
+      },
+    ],
+  });
+
+  // PRJ-003: Heavy steel tonnage & Balikpapan mobilization to trigger HIGH mobilization anomaly in AI Audit
+  await seedBoqPackage({
+    projectId: balikpapanProjectId,
+    regionId: balikpapanId,
+    title: 'BoQ Tank Farm & Pipe Rack — Kilang Balikpapan RDMP',
+    boqStatus: 'DRAFT',
+    laborIdx: 1.28,
+    matIdx: 1.1428,
+    mobPerTon: 2850000,
+    sectionSpecs: [
+      {
+        division: 'CIVIL_STRUCTURAL',
+        assignedRole: 'ENG_CIVIL',
+        status: 'SUBMITTED',
+        submittedById: civilId,
+        submittedAt: new Date(Date.now() - 12 * 3600 * 1000),
+        items: [
+          { code: 'MAT-STR-WF300', qty: 185000, notes: 'Heavy pipe rack & tank farm platform' },
+          { code: 'MAT-STR-HTBA325', qty: 12000, notes: 'High-strength flange connections' },
+          { code: 'CIV-FND-K350', qty: 240, notes: 'Ringwall tank foundation K-350' },
+        ],
+      },
+      {
+        division: 'MECHANICAL_PIPING',
+        assignedRole: 'ENG_MECHANICAL',
+        status: 'SUBMITTED',
+        submittedById: mechId,
+        submittedAt: new Date(Date.now() - 10 * 3600 * 1000),
+        items: [
+          { code: 'MEC-PIP-CS6', qty: 820, notes: 'Process piping manifold SCH 40' },
+          { code: 'EQP-EREC-CR50T', qty: 65, notes: 'Heavy lifting pipe rack modules' },
+        ],
+      },
+      {
+        division: 'ELECTRICAL_INSTRUMENT',
+        assignedRole: 'ENG_ELECTRICAL',
+        status: 'DRAFT',
+        items: [{ code: 'ELC-PNL-LVMDP', qty: 4, notes: 'Substation & MCC panel Balikpapan' }],
+      },
+      {
+        division: 'HSE_PRELIMINARIES',
+        assignedRole: 'HR_ADMIN',
+        status: 'SUBMITTED',
+        submittedById: hrAdminId,
+        submittedAt: new Date(Date.now() - 6 * 3600 * 1000),
+        items: [{ code: 'HSE-DIR-SITE', qty: 1, notes: 'Direksi keet & laydown yard Balikpapan' }],
+      },
+    ],
+  });
+
+  // PRJ-004: Includes REVISION_REQUESTED section for edit -> resubmit -> approve loop
+  await seedBoqPackage({
+    projectId: morowaliProjectId,
+    regionId: morowaliId,
+    title: 'BoQ Overhead Crane & Substation — Smelter Nikel Morowali',
+    boqStatus: 'DRAFT',
+    laborIdx: 1.18,
+    matIdx: 1.046,
+    mobPerTon: 3400000,
+    sectionSpecs: [
+      {
+        division: 'CIVIL_STRUCTURAL',
+        assignedRole: 'ENG_CIVIL',
+        status: 'APPROVED',
+        submittedById: civilId,
+        submittedAt: new Date(Date.now() - 36 * 3600 * 1000),
+        approvedById: hrAdminId,
+        approvedAt: new Date(Date.now() - 18 * 3600 * 1000),
+        reviewNotes: 'Runway girder & column anchor Morowali approved.',
+        items: [
+          { code: 'MAT-STR-WF300', qty: 58000, notes: 'Crane runway beam & column' },
+          { code: 'MAT-ANC-M24', qty: 420, notes: 'Baseplate anchor bolts M24' },
+        ],
+      },
+      {
+        division: 'MECHANICAL_PIPING',
+        assignedRole: 'ENG_MECHANICAL',
+        status: 'REVISION_REQUESTED',
+        submittedById: mechId,
+        submittedAt: new Date(Date.now() - 28 * 3600 * 1000),
+        reviewNotes: 'Mohon sesuaikan jam sewa crane 50T dan pastikan spesifikasi pipa pendingin smelter.',
+        items: [
+          { code: 'EQP-EREC-CR50T', qty: 52, notes: 'Overhead crane girder installation' },
+          { code: 'MEC-PIP-CS6', qty: 260, notes: 'Furnace cooling pipe loop' },
+        ],
+      },
+      {
+        division: 'ELECTRICAL_INSTRUMENT',
+        assignedRole: 'ENG_ELECTRICAL',
+        status: 'SUBMITTED',
+        submittedById: elecId,
+        submittedAt: new Date(Date.now() - 14 * 3600 * 1000),
+        items: [
+          { code: 'ELC-PNL-LVMDP', qty: 3, notes: 'Smelter substation main switchboard' },
+          { code: 'ELC-GRD-LIGHT', qty: 2, notes: 'Substation earthing & lightning protection' },
+        ],
+      },
+      {
+        division: 'HSE_PRELIMINARIES',
+        assignedRole: 'HR_ADMIN',
+        status: 'DRAFT',
+        items: [{ code: 'HSE-NDT-DOC', qty: 1, notes: 'NDT ultrasonic & QA package Morowali' }],
+      },
+    ],
+  });
 
   const supplierSeeds = [
     {
@@ -548,6 +767,26 @@ async function main() {
       paymentTerms: 'DP 30% / Progress',
       rating: 4.5,
     },
+    {
+      code: 'SUP-SSA-004',
+      name: 'PT Schneider Electric Indonesia EPC',
+      category: 'Electrical & Substation',
+      npwp: '04.225.819.3-071.000',
+      email: 'epc.id@schneider-electric.com',
+      phone: '+62 21 29970800',
+      paymentTerms: 'NET 45',
+      rating: 4.9,
+    },
+    {
+      code: 'SUP-SSA-005',
+      name: 'PT Karya Safety Nusantara',
+      category: 'Safety & HSE Equipment',
+      npwp: '05.614.209.7-402.000',
+      email: 'order@karyasafety.co.id',
+      phone: '+62 21 55791022',
+      paymentTerms: 'NET 30',
+      rating: 4.7,
+    },
   ];
 
   const suppliersByCode = new Map<string, string>();
@@ -560,8 +799,7 @@ async function main() {
     suppliersByCode.set(s.code, record.id);
   }
 
-  const cikandeProjectId = projectsByCode.get('PRJ-SSA-2026-001')!;
-
+  // 4 PRs spread across all 4 projects covering PO_ISSUED, EXECUTIVE_OVER_500M, STANDARD_UNDER_500M, and PENDING_APPROVAL
   const existingPr100 = await prisma.purchaseRequest.findUnique({
     where: { prNumber: 'PR-SSA-2026-100' },
   });
@@ -570,9 +808,12 @@ async function main() {
       data: {
         prNumber: 'PR-SSA-2026-100',
         projectId: cikandeProjectId,
-        title: 'Pengadaan Baja Profil WF 300 & Baut HTB A325 — Fabrikasi Cikande',
-        status: 'OPEN_BIDDING',
+        title: 'Pengadaan Baja Profil WF 300 & Baut HTB A325 — Workshop Cikande',
+        status: 'PO_ISSUED',
         totalEstimate: 540000000,
+        approvalTier: 'EXECUTIVE_OVER_500M',
+        approvedById: usersByEmail.get('director@ptssa.co.id')!,
+        approvedAt: new Date(Date.now() - 48 * 3600 * 1000),
         vendorQuotes: {
           create: [
             {
@@ -580,7 +821,7 @@ async function main() {
               quotedAmount: 518500000,
               leadTimeDays: 14,
               notes: 'FOB Cikande, mill certificate SNI/JIS included.',
-              isSelected: false,
+              isSelected: true,
             },
             {
               supplierId: suppliersByCode.get('SUP-SSA-002')!,
@@ -602,8 +843,41 @@ async function main() {
     await prisma.purchaseRequest.create({
       data: {
         prNumber: 'PR-SSA-2026-101',
-        projectId: cikandeProjectId,
-        title: 'Pengadaan Panel Distribusi & Grounding Material — Workshop Cikande',
+        projectId: batangProjectId,
+        title: 'Sewa Crawler Crane 50T & Struktur Baja Bay 2 — PLTU Batang',
+        status: 'OPEN_BIDDING',
+        totalEstimate: 585000000,
+        vendorQuotes: {
+          create: [
+            {
+              supplierId: suppliersByCode.get('SUP-SSA-003')!,
+              quotedAmount: 565000000,
+              leadTimeDays: 14,
+              notes: 'Executive DOA >= Rp 500 Jt (Director approval required)',
+              isSelected: false,
+            },
+            {
+              supplierId: suppliersByCode.get('SUP-SSA-001')!,
+              quotedAmount: 592000000,
+              leadTimeDays: 18,
+              notes: 'Full rigging + operator SILO',
+              isSelected: false,
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  const existingPr102 = await prisma.purchaseRequest.findUnique({
+    where: { prNumber: 'PR-SSA-2026-102' },
+  });
+  if (!existingPr102) {
+    await prisma.purchaseRequest.create({
+      data: {
+        prNumber: 'PR-SSA-2026-102',
+        projectId: balikpapanProjectId,
+        title: 'Pengadaan Pipa CS SCH40 & APD HSE Kilang Balikpapan',
         status: 'OPEN_BIDDING',
         totalEstimate: 315000000,
         vendorQuotes: {
@@ -612,14 +886,48 @@ async function main() {
               supplierId: suppliersByCode.get('SUP-SSA-002')!,
               quotedAmount: 294000000,
               leadTimeDays: 12,
-              notes: 'Under Rp 500M DOA threshold (Standard Tier test)',
+              notes: 'Standard DOA < Rp 500 Jt (HR Admin or Director)',
               isSelected: false,
             },
             {
-              supplierId: suppliersByCode.get('SUP-SSA-003')!,
-              quotedAmount: 312000000,
-              leadTimeDays: 7,
-              notes: 'Ready stock workshop panel & earthing kit',
+              supplierId: suppliersByCode.get('SUP-SSA-005')!,
+              quotedAmount: 318000000,
+              leadTimeDays: 9,
+              notes: 'Includes full flame-retardant PPE bundle',
+              isSelected: false,
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  const existingPr103 = await prisma.purchaseRequest.findUnique({
+    where: { prNumber: 'PR-SSA-2026-103' },
+  });
+  if (!existingPr103) {
+    await prisma.purchaseRequest.create({
+      data: {
+        prNumber: 'PR-SSA-2026-103',
+        projectId: morowaliProjectId,
+        title: 'Pengadaan Panel LVMDP & Grounding Substation — Smelter Morowali',
+        status: 'PENDING_APPROVAL',
+        totalEstimate: 445000000,
+        approvalTier: 'STANDARD_UNDER_500M',
+        vendorQuotes: {
+          create: [
+            {
+              supplierId: suppliersByCode.get('SUP-SSA-004')!,
+              quotedAmount: 428000000,
+              leadTimeDays: 21,
+              notes: 'Type-tested Schneider Blokset panel, awaiting DOA review',
+              isSelected: true,
+            },
+            {
+              supplierId: suppliersByCode.get('SUP-SSA-002')!,
+              quotedAmount: 462000000,
+              leadTimeDays: 25,
+              notes: 'Alternative switchgear assembly',
               isSelected: false,
             },
           ],
@@ -633,7 +941,7 @@ async function main() {
       nik: 'SSA-2020-002',
       userId: usersByEmail.get('director@ptssa.co.id') ?? null,
       fullName: 'Ir. Wahyu Wibowo',
-      division: 'Executive Management',
+      division: 'Management & Director',
       jobTitle: 'Project Director',
       assignedProjectId: cikandeProjectId,
       baseSalary: 38000000,
@@ -648,7 +956,7 @@ async function main() {
       nik: 'SSA-2021-001',
       userId: usersByEmail.get('hr.admin@ptssa.co.id') ?? null,
       fullName: 'Rina Kusuma',
-      division: 'Human Capital & GA',
+      division: 'HR & Central Admin',
       jobTitle: 'HR & Central Admin Manager',
       assignedProjectId: cikandeProjectId,
       baseSalary: 18500000,
@@ -678,9 +986,9 @@ async function main() {
       nik: 'SSA-2022-019',
       userId: usersByEmail.get('procurement@ptssa.co.id') ?? null,
       fullName: 'Dewi Lestari',
-      division: 'Supply Chain & Procurement',
+      division: 'Procurement',
       jobTitle: 'Procurement Specialist',
-      assignedProjectId: cikandeProjectId,
+      assignedProjectId: balikpapanProjectId,
       baseSalary: 15000000,
       birthDate: new Date('1992-09-10'),
       hseCertName: 'Certified Procurement Specialist',
@@ -693,7 +1001,7 @@ async function main() {
       nik: 'SSA-2023-028',
       userId: usersByEmail.get('civil@ptssa.co.id') ?? null,
       fullName: 'Hendra Wijaya',
-      division: 'Civil & Structural Engineering',
+      division: 'Civil & Structural',
       jobTitle: 'Lead Structural Engineer',
       assignedProjectId: batangProjectId,
       baseSalary: 16500000,
@@ -708,9 +1016,9 @@ async function main() {
       nik: 'SSA-2023-041',
       userId: usersByEmail.get('mechanical@ptssa.co.id') ?? null,
       fullName: 'Dimas Pratama',
-      division: 'Mechanical & Piping Engineering',
+      division: 'Mechanical & Piping',
       jobTitle: 'Mechanical & Piping Engineer',
-      assignedProjectId: batangProjectId,
+      assignedProjectId: balikpapanProjectId,
       baseSalary: 16000000,
       birthDate: new Date('1992-10-14'),
       hseCertName: 'Welding Inspector CSWIP 3.1',
@@ -725,7 +1033,7 @@ async function main() {
       fullName: 'Sari Wulandari',
       division: 'Electrical & Instrumentation',
       jobTitle: 'Electrical & E&I Engineer',
-      assignedProjectId: batangProjectId,
+      assignedProjectId: morowaliProjectId,
       baseSalary: 15800000,
       birthDate: new Date('1994-03-21'),
       hseCertName: 'Ahli K3 Listrik Kemnaker',
@@ -738,9 +1046,9 @@ async function main() {
       nik: 'SSA-2024-089',
       userId: usersByEmail.get('worker.welder@ptssa.co.id') ?? null,
       fullName: 'Agus Pratama',
-      division: 'Fabrication & Erection',
+      division: 'Field Operations',
       jobTitle: 'Senior Welder 6G',
-      assignedProjectId: cikandeProjectId,
+      assignedProjectId: batangProjectId,
       baseSalary: 8200000,
       birthDate: new Date('1995-11-03'),
       hseCertName: 'Sertifikat Welder 6G Migas/BNSP',
@@ -749,6 +1057,67 @@ async function main() {
       email: 'worker.welder@ptssa.co.id',
       phone: '+62 852-6604-4404',
       bankAccount: 'BRI 038801044920501',
+    },
+    {
+      nik: 'SSA-2024-091',
+      userId: null,
+      fullName: 'Rudi Hartono',
+      division: 'Field Operations',
+      jobTitle: 'Steel Fitter Lead',
+      assignedProjectId: cikandeProjectId,
+      baseSalary: 9400000,
+      birthDate: new Date('1991-05-14'),
+      hseCertName: 'K3 Fabrikasi & Overhead Crane BNSP',
+      hseCertExpiry: new Date('2027-10-12'),
+      email: 'rudi.hartono@ptssa.co.id',
+      phone: '+62 812-7710-9101',
+      bankAccount: 'BCA 5220911001',
+    },
+    {
+      nik: 'SSA-2024-092',
+      userId: null,
+      fullName: 'Teguh Santoso',
+      division: 'Mechanical & Piping',
+      jobTitle: 'Rigger & Crane Signalman',
+      assignedProjectId: batangProjectId,
+      baseSalary: 9100000,
+      birthDate: new Date('1993-08-27'),
+      hseCertName: 'SIO Rigger Kemnaker',
+      hseCertExpiry: new Date('2027-07-19'),
+      email: 'teguh.santoso@ptssa.co.id',
+      phone: '+62 813-7710-9202',
+      bankAccount: 'Mandiri 1330091202',
+    },
+    {
+      nik: 'SSA-2024-093',
+      userId: null,
+      fullName: 'Fajar Nugroho',
+      division: 'Mechanical & Piping',
+      jobTitle: 'Piping Supervisor',
+      assignedProjectId: balikpapanProjectId,
+      baseSalary: 12800000,
+      birthDate: new Date('1990-12-04'),
+      hseCertName: 'PTW & Confined Space Supervisor',
+      hseCertExpiry: new Date('2027-09-01'),
+      email: 'fajar.nugroho@ptssa.co.id',
+      phone: '+62 815-7710-9303',
+      bankAccount: 'BNI 0844912303',
+    },
+    {
+      nik: 'SSA-2024-094',
+      userId: null,
+      fullName: 'Bayu Kurniawan',
+      division: 'Electrical & Instrumentation',
+      jobTitle: 'High Voltage Technician',
+      assignedProjectId: morowaliProjectId,
+      baseSalary: 11200000,
+      birthDate: new Date('1994-01-17'),
+      hseCertName: 'AK3 Listrik Tegangan Tinggi',
+      // EXPIRING_SOON (12 days from now)
+      hseCertExpiry: new Date(Date.now() + 12 * 24 * 60 * 60 * 1000),
+      email: 'bayu.kurniawan@ptssa.co.id',
+      phone: '+62 818-7710-9404',
+      bankAccount: 'BRI 038801094040501',
     },
   ];
 
@@ -760,8 +1129,93 @@ async function main() {
     });
   }
 
+  const nowJakarta = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const jakartaDateStr = nowJakarta.toISOString().slice(0, 10);
+  const todayStartUtc = new Date(`${jakartaDateStr}T00:00:00+07:00`);
+  const todayEndUtc = new Date(`${jakartaDateStr}T23:59:59.999+07:00`);
+
+  const todayAttendanceCount = await prisma.attendanceLog.count({
+    where: {
+      serverTimestamp: {
+        gte: todayStartUtc,
+        lte: todayEndUtc,
+      },
+    },
+  });
+
+  if (todayAttendanceCount === 0) {
+    const seededEmployees = await prisma.employee.findMany({
+      where: { nik: { in: ['SSA-2024-091', 'SSA-2023-028', 'SSA-2022-019', 'SSA-2023-055'] } },
+      select: { id: true, nik: true, assignedProjectId: true },
+    });
+    const seededProjects = await prisma.project.findMany({
+      where: {
+        id: {
+          in: [cikandeProjectId, batangProjectId, balikpapanProjectId, morowaliProjectId],
+        },
+      },
+      select: { id: true, siteLat: true, siteLng: true },
+    });
+    const projectMap = new Map(seededProjects.map((p) => [p.id, p]));
+    const siteTelemetry: Record<string, { minuteOffset: number; distanceM: number }> = {
+      'SSA-2024-091': { minuteOffset: 462, distanceM: 18.4 }, // Cikande 07:42 WIB
+      'SSA-2023-028': { minuteOffset: 475, distanceM: 42.1 }, // Batang 07:55 WIB
+      'SSA-2022-019': { minuteOffset: 484, distanceM: 67.5 }, // Balikpapan 08:04 WIB
+      'SSA-2023-055': { minuteOffset: 491, distanceM: 112.0 }, // Morowali 08:11 WIB
+    };
+
+    for (const emp of seededEmployees) {
+      const targetProjectId = emp.assignedProjectId ?? cikandeProjectId;
+      const proj = projectMap.get(targetProjectId);
+      const telemetry = siteTelemetry[emp.nik] ?? { minuteOffset: 480, distanceM: 25.0 };
+      const checkInTime = new Date(todayStartUtc.getTime() + telemetry.minuteOffset * 60 * 1000);
+      await prisma.attendanceLog.create({
+        data: {
+          employeeId: emp.id,
+          projectId: targetProjectId,
+          type: 'CLOCK_IN',
+          lat: proj?.siteLat ?? -6.2146,
+          lng: proj?.siteLng ?? 106.3827,
+          distanceM: telemetry.distanceM,
+          withinGeofence: true,
+          livenessScore: 0.96,
+          hseWarning: false,
+          serverTimestamp: checkInTime,
+        },
+      });
+    }
+  }
+
+  const fajarEmployee = await prisma.employee.findUnique({
+    where: { nik: 'SSA-2024-093' },
+    select: { id: true },
+  });
+  if (fajarEmployee) {
+    const existingPtw = await prisma.leaveRequest.findFirst({
+      where: {
+        employeeId: fajarEmployee.id,
+        projectId: balikpapanProjectId,
+        leaveType: 'PERMIT_TO_WORK',
+        status: 'PENDING',
+      },
+    });
+    if (!existingPtw) {
+      await prisma.leaveRequest.create({
+        data: {
+          employeeId: fajarEmployee.id,
+          projectId: balikpapanProjectId,
+          leaveType: 'PERMIT_TO_WORK',
+          startDate: new Date(todayStartUtc.getTime() + 24 * 3600 * 1000),
+          endDate: new Date(todayStartUtc.getTime() + 72 * 3600 * 1000),
+          reason: 'Hot-work & confined space tie-in header pipa tank farm Balikpapan',
+          status: 'PENDING',
+        },
+      });
+    }
+  }
+
   console.log(
-    'Seeded PT SSA 8 division portals, 3 regions (with HSPK/IKK/UMP refs), 14 multi-division catalog items, 4-section Batang BoQ, 2 PRs, and 8 employees.'
+    'Seeded PT SSA 8 division portals, 4 regions, 4 projects (4-site GPS), 16 BoQ sections, 5 suppliers, 4 PRs, 12 employees, 4-site logs, and 1 pending PTW.'
   );
 }
 

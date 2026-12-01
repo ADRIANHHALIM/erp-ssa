@@ -1037,7 +1037,7 @@ export default function BoqPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
               <StatCard
                 title="Subtotal Pekerjaan (4 Divisi)"
                 value={formatIdr(activeBoq.subtotalDirect)}
@@ -1130,7 +1130,7 @@ export default function BoqPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-3">
               {activeBoq.sections.map((sec) => {
                 const meta = BOQ_DIVISION_MAP[sec.division];
                 const isSelected = sec.id === activeSection?.id;
@@ -1470,7 +1470,7 @@ export default function BoqPage() {
                                     onClick={() => handleResetRate(item.id)}
                                     title="Reset ke Estimasi Regional"
                                     aria-label={`Reset rate for ${item.itemName} to regional estimate`}
-                                    className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-[var(--ssa-ink-muted)] hover:text-[var(--ssa-olive-deep)] hover:bg-[var(--ssa-sage-soft)] cursor-pointer"
+                                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[var(--ssa-ink-muted)] hover:text-[var(--ssa-olive-deep)] hover:bg-[var(--ssa-sage-soft)] cursor-pointer"
                                   >
                                     <RotateCcw size={15} aria-hidden="true" />
                                   </button>
@@ -1480,7 +1480,7 @@ export default function BoqPage() {
                                   disabled={busyAction !== null}
                                   onClick={() => handleDeleteItem(item.id)}
                                   aria-label={`Remove ${item.itemName}`}
-                                  className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-[var(--ssa-ink-muted)] hover:text-[var(--ssa-danger)] hover:bg-[#FEF2F2] cursor-pointer"
+                                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[var(--ssa-ink-muted)] hover:text-[var(--ssa-danger)] hover:bg-[#FEF2F2] cursor-pointer"
                                 >
                                   <Trash2 size={15} aria-hidden="true" />
                                 </button>

@@ -291,7 +291,7 @@ export default function AuditPage() {
                   </div>
                 </div>
 
-                <pre className="bg-[var(--ssa-sage-soft)] border border-[var(--ssa-border)] rounded-lg p-3 text-xs font-mono text-[var(--ssa-ink)] overflow-x-auto">
+                <pre className="max-w-full bg-[var(--ssa-sage-soft)] border border-[var(--ssa-border)] rounded-lg p-3 text-xs font-mono text-[var(--ssa-ink)] overflow-x-auto whitespace-pre-wrap break-all">
                   {JSON.stringify(task.recommendation, null, 2)}
                 </pre>
               </Card>
@@ -363,7 +363,7 @@ export default function AuditPage() {
                   {expandedOutboxId === ev.id && (
                     <tr>
                       <td colSpan={5} className="bg-[var(--ssa-sage-soft)] px-4 py-3">
-                        <pre className="text-xs font-mono text-[var(--ssa-ink)] overflow-x-auto">
+                        <pre className="max-w-full text-xs font-mono text-[var(--ssa-ink)] overflow-x-auto whitespace-pre-wrap break-all">
                           {JSON.stringify(ev.payload, null, 2)}
                         </pre>
                       </td>

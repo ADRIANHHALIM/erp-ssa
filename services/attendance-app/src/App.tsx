@@ -67,6 +67,13 @@ interface QueuedAttendance {
 
 const OFFLINE_QUEUE_KEY = 'ssa_attendance_offline_queue';
 
+const SITE_GPS_PRESETS = [
+  { code: 'PRJ-SSA-2026-001', label: 'Cikande', lat: -6.2146, lng: 106.3827 },
+  { code: 'PRJ-SSA-2026-002', label: 'Batang', lat: -6.9125, lng: 109.7614 },
+  { code: 'PRJ-SSA-2026-003', label: 'Balikpapan', lat: -1.2589, lng: 116.8294 },
+  { code: 'PRJ-SSA-2026-004', label: 'Morowali', lat: -2.8261, lng: 122.1592 },
+] as const;
+
 function haversineM(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371000;
   const toRad = (d: number) => (d * Math.PI) / 180;
@@ -82,6 +89,9 @@ export default function App() {
   const [token, setToken] = useState<string>('');
   const [context, setContext] = useState<EmbedContext | null>(null);
   const [liveCoords, setLiveCoords] = useState<{ lat: number; lng: number; acc?: number } | null>(
+    null
+  );
+  const [gpsOverride, setGpsOverride] = useState<{ label: string; lat: number; lng: number } | null>(
     null
   );
   const [gpsError, setGpsError] = useState<string | null>(null);
@@ -135,6 +145,32 @@ export default function App() {
     }
 
     return () => window.removeEventListener('message', handleMessage);
+  }, []);
+
+  // Report dynamic height to parent ERP shell to prevent nested double-scrollbars
+  useEffect(() => {
+    if (window.parent === window) return;
+    const postHeight = () => {
+      const height = Math.max(
+        document.documentElement.scrollHeight,
+        document.body ? document.body.scrollHeight : 0
+      );
+      if (height > 0) {
+        window.parent.postMessage(
+          { type: 'SSA_IFRAME_HEIGHT', height },
+          window.location.origin
+        );
+      }
+    };
+
+    postHeight();
+    const observer = new ResizeObserver(postHeight);
+    observer.observe(document.documentElement);
+    window.addEventListener('resize', postHeight);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', postHeight);
+    };
   }, []);
 
   // Online / offline listeners
@@ -277,7 +313,7 @@ export default function App() {
     };
   }, []);
 
-  const activeCoords = liveCoords;
+  const activeCoords = gpsOverride ? { lat: gpsOverride.lat, lng: gpsOverride.lng, acc: 12 } : liveCoords;
   const distanceM =
     context && activeCoords
       ? haversineM(activeCoords.lat, activeCoords.lng, context.geofence.lat, context.geofence.lng)
@@ -445,7 +481,7 @@ export default function App() {
   };
 
   return (
-    <div style={{ maxWidth: 460, margin: '0 auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div style={{ width: '100%', maxWidth: 520, boxSizing: 'border-box', margin: '0 auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
       {/* Context Header */}
       <div style={{ background: '#FFFDF5', border: '1px solid #C3D0B4', borderRadius: 10, padding: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingBottom: 10, marginBottom: 10, borderBottom: '1px solid #C3D0B4' }}>
@@ -602,13 +638,16 @@ export default function App() {
           <button
             type="button"
             disabled={gpsRefreshing}
-            onClick={fetchDeviceGps}
+            onClick={() => {
+              setGpsOverride(null);
+              fetchDeviceGps();
+            }}
             style={{
               minHeight: 44,
               padding: '8px 12px',
               borderRadius: 8,
               border: '1px solid #7B9268',
-              background: '#9CB687',
+              background: gpsOverride === null ? '#F2F098' : '#9CB687',
               color: '#161F12',
               fontSize: 12,
               fontWeight: 600,
@@ -620,8 +659,102 @@ export default function App() {
             }}
           >
             <RefreshCw size={13} />
-            <span>{gpsRefreshing ? 'Refreshing GPS...' : 'Refresh Live GPS'}</span>
+            <span>{gpsRefreshing ? 'Refreshing GPS...' : 'Live Device GPS'}</span>
           </button>
+
+          {/* Demo GPS Override & 4-Site Cross-Location Tester */}
+          <div style={{ marginTop: 4, paddingTop: 8, borderTop: '1px dashed #C3D0B4' }}>
+            <div style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700, color: '#3F4D36', marginBottom: 6 }}>
+              Demo GPS Override {gpsOverride ? `(${gpsOverride.label})` : ''}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 6 }}>
+              <button
+                type="button"
+                disabled={!context}
+                onClick={() =>
+                  context &&
+                  setGpsOverride({
+                    label: 'Inside Active Site (45m)',
+                    lat: context.geofence.lat + 0.0004,
+                    lng: context.geofence.lng,
+                  })
+                }
+                style={{
+                  minHeight: 44,
+                  padding: '6px 8px',
+                  borderRadius: 8,
+                  border: '1px solid #7B9268',
+                  background: gpsOverride?.label === 'Inside Active Site (45m)' ? '#F2F098' : '#FFFDF5',
+                  color: '#161F12',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: context ? 'pointer' : 'not-allowed',
+                }}
+              >
+                Inside Active Site (45m)
+              </button>
+              <button
+                type="button"
+                disabled={!context}
+                onClick={() =>
+                  context &&
+                  setGpsOverride({
+                    label: 'Outside Active Site (+2.4 km)',
+                    lat: context.geofence.lat + 0.0216,
+                    lng: context.geofence.lng,
+                  })
+                }
+                style={{
+                  minHeight: 44,
+                  padding: '6px 8px',
+                  borderRadius: 8,
+                  border: '1px solid #FCA5A5',
+                  background: gpsOverride?.label === 'Outside Active Site (+2.4 km)' ? '#FEF2F2' : '#FFFDF5',
+                  color: '#991B1B',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: context ? 'pointer' : 'not-allowed',
+                }}
+              >
+                Outside Active Site (+2.4 km)
+              </button>
+            </div>
+
+            <div style={{ fontSize: 10, fontFamily: 'monospace', fontWeight: 700, color: '#3F4D36', marginTop: 8, marginBottom: 4 }}>
+              Test GPS Site Lain (4-Site Cross-Location)
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
+              {SITE_GPS_PRESETS.map((site) => {
+                const isSelected = gpsOverride?.label === `Site ${site.label}`;
+                return (
+                  <button
+                    key={site.code}
+                    type="button"
+                    onClick={() =>
+                      setGpsOverride({
+                        label: `Site ${site.label}`,
+                        lat: site.lat,
+                        lng: site.lng,
+                      })
+                    }
+                    style={{
+                      minHeight: 44,
+                      padding: '6px 8px',
+                      borderRadius: 8,
+                      border: '1px solid #9CB687',
+                      background: isSelected ? '#F2F098' : '#FFFDF5',
+                      color: '#161F12',
+                      fontSize: 11,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {site.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
 

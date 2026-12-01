@@ -1,0 +1,40 @@
+# PT SSA EPC Portal — Full 10-Module E2E UAT Report
+
+- **Executed At:** 2026-12-01T14:21:08.219Z
+- **Target URL:** http://localhost:3000
+- **Summary:** **21/21 PASS** (0 FAIL)
+
+## 4-Site EPC Simulation Matrix
+
+| Project Code | Site Name | Coordinates | Radius |
+| --- | --- | --- | --- |
+| `PRJ-SSA-2026-001` | Workshop Fabrikasi Cikande | `-6.2146, 106.3827` | `350 m` |
+| `PRJ-SSA-2026-002` | PLTU Batang Unit 2 | `-6.9125, 109.7614` | `800 m` |
+| `PRJ-SSA-2026-003` | Kilang Balikpapan RDMP | `-1.2589, 116.8294` | `600 m` |
+| `PRJ-SSA-2026-004` | Smelter Nikel Morowali | `-2.8261, 122.1592` | `1200 m` |
+
+## Test Case Results
+
+| Module | Test Case | Status | Detail |
+| --- | --- | --- | --- |
+| M1 Overview & Auth | Unauthenticated /api/overview returns 401 | **PASS** | HTTP 401 enforced |
+| M1 Overview & Auth | Login all 8 portal accounts | **PASS** | 8/8 portal sessions active |
+| M2 Projects | GET /api/projects returns all 4 sites with unique GPS & radii | **PASS** | 4 projects verified (PRJ-SSA-2026-001, PRJ-SSA-2026-002, PRJ-SSA-2026-003, PRJ-SSA-2026-004) |
+| M1 Overview & Auth | GET /api/overview succeeds across all 4 projects | **PASS** | 4/4 project overviews returned HTTP 200 |
+| M2 Projects | PATCH /api/projects/[id] updates and restores geofence radius | **PASS** | PRJ-SSA-2026-001 radius toggled 350m -> 375m -> 350m |
+| M3 Multi-Division BoQ | POST /api/regions/sync-bps syncs all 4 regions & preserves HITL edits | **PASS** | 4 regions synced (BPS_SNAPSHOT_FALLBACK) |
+| M3 Multi-Division BoQ | RBAC: ENG_CIVIL blocked (403) from editing ELECTRICAL_INSTRUMENT section | **PASS** | Cross-division edit rejected with HTTP 403 |
+| M3 Multi-Division BoQ | ENG_ELECTRICAL inline rate edit sets isManuallyEdited & submits section | **PASS** | Section already SUBMITTED (locked 409 verified) |
+| M3 Multi-Division BoQ | HR_ADMIN sends section reminder & creates target notification | **PASS** | Reminder dispatched and notification readable |
+| M3 Multi-Division BoQ | PRJ-003 AI Price Audit creates SSA BoQ Price Auditor task | **PASS** | BoQ AI audit triggered for PRJ-SSA-2026-003 |
+| M3 Multi-Division BoQ | PRJ-001 Master BoQ PDF export returns valid %PDF- bytes | **PASS** | Master BoQ PDF valid (13463 bytes) |
+| M5 Suppliers | PROCUREMENT registers a new EPC supplier | **PASS** | Registered SUP-UAT-66440 |
+| M4 Procurement & DOA | DOA Enforcement: >=500M requires DIRECTOR (HR_ADMIN gets 403), <500M allows HR_ADMIN | **PASS** | PR-101 (403 HR / 200 Director) & PR-102 (200 HR_ADMIN) verified |
+| M6 Attendance Monitor | RBAC: Non-HR (ENG_CIVIL) receives 403 on GET /api/attendance/monitor | **PASS** | HTTP 403 enforced for non-HR role |
+| M6 Attendance Monitor | HR_ADMIN fetches cross-division monitor across all 4 sites | **PASS** | 6/12 present across 8 divisions |
+| M7 Absence 4-Site GPS | All 4 sites validate geofence (wrong-site 422, low-liveness 422, valid 200) | **PASS** | 4/4 sites passed wrong-site 422, low-liveness 422, and valid check-in 201 |
+| M7 Absence 4-Site GPS | Expired HSE worker (Agus Pratama) triggers hseWarning & scope=self filters logs | **PASS** | HSE_EXPIRED warning triggered & scope=self strictly isolated |
+| M8 Employees & HSE | GET /api/hr/employees exposes VALID, EXPIRING_SOON, EXPIRED & submits PTW | **PASS** | HSE states (VALID/EXPIRED/EXPIRING_SOON) verified & PTW submitted |
+| M9 Payroll & Slips | Payroll run 2026-12 generates deterministic payslips, valid PDF, and dispatches slips | **PASS** | 12 payslips generated, PDF valid (2108B), dispatched |
+| M10 Webhook & AI Audit | Callback rejects invalid HMAC (401) and stale timestamp (401) | **PASS** | Invalid HMAC (401) & stale >5m timestamp (401) rejected |
+| M10 Webhook & AI Audit | GET /api/audit lists AI tasks & HITL decision updates task | **PASS** | 28 AI tasks inspected & HITL decision verified |

@@ -12,70 +12,85 @@ export async function POST(request: NextRequest) {
   const auth = await requireApiSession();
   if (auth.errorResponse) return auth.errorResponse;
 
-  const body = await request.json();
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 });
+  }
   const parsed = embedTokenSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Valid projectId is required' }, { status: 400 });
   }
 
-  const project = await prisma.project.findUnique({
-    where: { id: parsed.data.projectId },
-  });
-  if (!project) {
-    return NextResponse.json({ error: 'Project not found' }, { status: 404 });
-  }
-
-  let employee = null;
-  let isDemoImpersonation = false;
-
-  if (parsed.data.employeeId && auth.session.role === 'HR_ADMIN') {
-    employee = await prisma.employee.findUnique({
-      where: { id: parsed.data.employeeId },
+  try {
+    const project = await prisma.project.findUnique({
+      where: { id: parsed.data.projectId },
     });
-    isDemoImpersonation = true;
-  }
+    if (!project) {
+      return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+    }
 
-  if (!employee) {
-    employee = await prisma.employee.findUnique({
-      where: { userId: auth.session.sub },
+    if (parsed.data.employeeId && auth.session.role !== 'HR_ADMIN') {
+      return NextResponse.json(
+        { error: 'Forbidden: hanya HR Admin yang dapat mengganti profil karyawan.' },
+        { status: 403 }
+      );
+    }
+
+    let employee = null;
+    let isDemoImpersonation = false;
+
+    if (parsed.data.employeeId && auth.session.role === 'HR_ADMIN') {
+      employee = await prisma.employee.findUnique({
+        where: { id: parsed.data.employeeId },
+      });
+      isDemoImpersonation = employee !== null && employee.userId !== auth.session.sub;
+    }
+
+    if (!employee) {
+      employee = await prisma.employee.findUnique({
+        where: { userId: auth.session.sub },
+      });
+    }
+
+    if (!employee) {
+      return NextResponse.json(
+        { error: 'Profil karyawan belum tertaut pada akun ini.' },
+        { status: 404 }
+      );
+    }
+
+    const contextPayload = {
+      sub: auth.session.sub,
+      employeeId: employee.id,
+      employeeNik: employee.nik,
+      fullName: employee.fullName,
+      role: auth.session.role,
+      projectId: project.id,
+      projectCode: project.code,
+      projectName: project.name,
+      geofence: {
+        lat: Number(project.siteLat),
+        lng: Number(project.siteLng),
+        radiusM: project.geofenceRadiusM,
+      },
+      hseCertName: employee.hseCertName,
+      hseCertExpiry: employee.hseCertExpiry ? employee.hseCertExpiry.toISOString() : null,
+      isDemoImpersonation,
+    };
+
+    const token = await signAttendanceEmbedToken(contextPayload);
+
+    return NextResponse.json({
+      token,
+      context: contextPayload,
     });
+  } catch (err) {
+    console.error('[embed-token] Failed to generate attendance embed token:', err);
+    return NextResponse.json(
+      { error: 'Gagal menyiapkan sesi absensi. Silakan coba lagi.' },
+      { status: 500 }
+    );
   }
-
-  // Allow non-worker/HR evaluators without a linked employee to demo as Agus Pratama
-  if (!employee) {
-    employee =
-      (await prisma.employee.findUnique({ where: { nik: 'SSA-2024-089' } })) ??
-      (await prisma.employee.findFirst({ orderBy: { nik: 'asc' } }));
-    isDemoImpersonation = true;
-  }
-
-  if (!employee) {
-    return NextResponse.json({ error: 'No employee profile available' }, { status: 404 });
-  }
-
-  const contextPayload = {
-    sub: auth.session.sub,
-    employeeId: employee.id,
-    employeeNik: employee.nik,
-    fullName: employee.fullName,
-    role: auth.session.role,
-    projectId: project.id,
-    projectCode: project.code,
-    projectName: project.name,
-    geofence: {
-      lat: Number(project.siteLat),
-      lng: Number(project.siteLng),
-      radiusM: project.geofenceRadiusM,
-    },
-    hseCertName: employee.hseCertName,
-    hseCertExpiry: employee.hseCertExpiry ? employee.hseCertExpiry.toISOString() : null,
-    isDemoImpersonation,
-  };
-
-  const token = await signAttendanceEmbedToken(contextPayload);
-
-  return NextResponse.json({
-    token,
-    context: contextPayload,
-  });
 }

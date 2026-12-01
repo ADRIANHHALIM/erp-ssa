@@ -27,7 +27,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`flex flex-wrap gap-2 border-b border-[var(--ssa-border)] pb-3 ${className}`}
+      className={`flex flex-nowrap overflow-x-auto max-w-full overscroll-x-contain gap-2 border-b border-[var(--ssa-border)] pb-3 ${className}`}
     >
       {items.map((item) => {
         const selected = item.id === activeId;
@@ -38,7 +38,7 @@ export function Tabs<T extends string>({
             role="tab"
             aria-selected={selected}
             onClick={() => onChange(item.id)}
-            className={`min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer border ${
+            className={`min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-2 shrink-0 whitespace-nowrap transition-colors cursor-pointer border ${
               selected
                 ? 'bg-[var(--ssa-olive-deep)] text-[var(--ssa-cream)] border-[var(--ssa-olive-deep)] shadow-[inset_0_-3px_0_0_var(--ssa-lemon)]'
                 : 'bg-[var(--ssa-surface)] text-[var(--ssa-ink)] border-[var(--ssa-border)] hover:bg-[var(--ssa-sage-soft)] hover:border-[var(--ssa-olive)]'

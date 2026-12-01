@@ -421,7 +421,7 @@ export default function EmployeesPage() {
         title="Register Employee"
       >
         <form onSubmit={handleCreateEmployee} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field id="emp-nik" label="NIK">
               <Input
                 id="emp-nik"
@@ -452,7 +452,7 @@ export default function EmployeesPage() {
               required
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field id="emp-title" label="Job Title">
               <Input
                 id="emp-title"
@@ -474,7 +474,7 @@ export default function EmployeesPage() {
               />
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field id="emp-hse" label="HSE Certificate">
               <Input
                 id="emp-hse"
@@ -556,7 +556,7 @@ export default function EmployeesPage() {
               <option value="SICK">SICK</option>
             </Select>
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field id="leave-start" label="Start Date">
               <Input
                 id="leave-start"

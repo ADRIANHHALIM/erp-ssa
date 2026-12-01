@@ -214,7 +214,7 @@ export default function SuppliersPage() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field id="sup-code" label="Code">
               <Input
                 id="sup-code"
@@ -246,7 +246,7 @@ export default function SuppliersPage() {
             />
           </Field>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field id="sup-npwp" label="NPWP">
               <Input
                 id="sup-npwp"
@@ -266,7 +266,7 @@ export default function SuppliersPage() {
             </Field>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field id="sup-email" label="Email">
               <Input
                 id="sup-email"

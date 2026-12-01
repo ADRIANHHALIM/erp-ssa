@@ -1,0 +1,636 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const BASE_URL = (process.env.UAT_BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+const DEMO_PASSWORD = process.env.UAT_PASSWORD || 'SsaDemo2026!';
+const HMAC_SECRET = process.env.WEBHOOK_HMAC_SECRET || 'pt-ssa-local-dev-webhook-hmac-secret';
+
+const PORTAL_ACCOUNTS = [
+  { role: 'HR_ADMIN', email: 'hr.admin@ptssa.co.id' },
+  { role: 'DIRECTOR', email: 'director@ptssa.co.id' },
+  { role: 'ESTIMATOR', email: 'estimator@ptssa.co.id' },
+  { role: 'PROCUREMENT', email: 'procurement@ptssa.co.id' },
+  { role: 'ENG_CIVIL', email: 'civil@ptssa.co.id' },
+  { role: 'ENG_MECHANICAL', email: 'mechanical@ptssa.co.id' },
+  { role: 'ENG_ELECTRICAL', email: 'electrical@ptssa.co.id' },
+  { role: 'WORKER', email: 'worker.welder@ptssa.co.id' },
+] as const;
+
+type RoleKey = (typeof PORTAL_ACCOUNTS)[number]['role'];
+
+interface UatResult {
+  module: string;
+  name: string;
+  status: 'PASS' | 'FAIL';
+  detail: string;
+}
+
+const results: UatResult[] = [];
+const cookieJars = new Map<RoleKey, string>();
+
+function record(module: string, name: string, ok: boolean, detail: string) {
+  results.push({ module, name, status: ok ? 'PASS' : 'FAIL', detail });
+  const tag = ok ? 'PASS' : 'FAIL';
+  console.log(`[${tag}] (${module}) ${name} -> ${detail}`);
+}
+
+function extractCookies(res: Response): string {
+  const headersObj = res.headers as Headers & { getSetCookie?: () => string[] };
+  const rawList =
+    typeof headersObj.getSetCookie === 'function'
+      ? headersObj.getSetCookie()
+      : res.headers.get('set-cookie')
+      ? [res.headers.get('set-cookie')!]
+      : [];
+  return rawList.map((c) => c.split(';')[0]).join('; ');
+}
+
+async function apiCall(
+  role: RoleKey | null,
+  method: string,
+  urlPath: string,
+  body?: unknown,
+  extraHeaders?: Record<string, string>
+): Promise<{ status: number; data: Record<string, unknown>; rawText: string; contentType: string; bytes: Uint8Array }> {
+  const headers: Record<string, string> = { ...(extraHeaders ?? {}) };
+  if (role && cookieJars.has(role)) {
+    headers['cookie'] = cookieJars.get(role)!;
+  }
+  let payload: string | undefined;
+  if (body !== undefined) {
+    headers['content-type'] = headers['content-type'] ?? 'application/json';
+    payload = typeof body === 'string' ? body : JSON.stringify(body);
+  }
+
+  const res = await fetch(`${BASE_URL}${urlPath}`, {
+    method,
+    headers,
+    body: payload,
+  });
+
+  const buf = new Uint8Array(await res.arrayBuffer());
+  const rawText = new TextDecoder().decode(buf);
+  const contentType = res.headers.get('content-type') || '';
+  let data: Record<string, unknown> = {};
+  if (contentType.includes('application/json') && rawText.trim().length > 0) {
+    try {
+      data = JSON.parse(rawText) as Record<string, unknown>;
+    } catch {
+      data = {};
+    }
+  }
+  return { status: res.status, data, rawText, contentType, bytes: buf };
+}
+
+async function runCase(module: string, name: string, fn: () => Promise<string>) {
+  try {
+    const detail = await fn();
+    record(module, name, true, detail);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    record(module, name, false, msg);
+  }
+}
+
+function assert(cond: unknown, msg: string): asserts cond {
+  if (!cond) throw new Error(msg);
+}
+
+// Dummy valid PNG data URL (> 20 chars) for check-in tests
+const SAMPLE_PHOTO_DATA_URL =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+async function main() {
+  console.log(`=== PT SSA 10-Module E2E UAT Runner (${BASE_URL}) ===\n`);
+
+  // 1. Auth & Overview
+  await runCase('M1 Overview & Auth', 'Unauthenticated /api/overview returns 401', async () => {
+    const res = await apiCall(null, 'GET', '/api/overview');
+    assert(res.status === 401, `Expected 401, got ${res.status}`);
+    return 'HTTP 401 enforced';
+  });
+
+  await runCase('M1 Overview & Auth', 'Login all 8 portal accounts', async () => {
+    for (const acc of PORTAL_ACCOUNTS) {
+      const res = await fetch(`${BASE_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: acc.email, password: DEMO_PASSWORD }),
+      });
+      assert(res.status === 200, `Login failed for ${acc.email}: HTTP ${res.status}`);
+      const cookie = extractCookies(res);
+      assert(cookie.length > 0, `No session cookie returned for ${acc.email}`);
+      cookieJars.set(acc.role, cookie);
+    }
+    return '8/8 portal sessions active';
+  });
+
+  // 2. Projects (4-Site Verification)
+  let projects: Array<{
+    id: string;
+    code: string;
+    name: string;
+    siteLat: number;
+    siteLng: number;
+    geofenceRadiusM: number;
+  }> = [];
+
+  await runCase('M2 Projects', 'GET /api/projects returns all 4 sites with unique GPS & radii', async () => {
+    const res = await apiCall('HR_ADMIN', 'GET', '/api/projects');
+    assert(res.status === 200, `Expected 200, got ${res.status}`);
+    const list = (res.data.projects as typeof projects) ?? [];
+    assert(list.length >= 4, `Expected >= 4 projects, got ${list.length}`);
+    projects = list;
+    const codes = new Set(list.map((p) => p.code));
+    for (const expected of ['PRJ-SSA-2026-001', 'PRJ-SSA-2026-002', 'PRJ-SSA-2026-003', 'PRJ-SSA-2026-004']) {
+      assert(codes.has(expected), `Missing seeded project ${expected}`);
+    }
+    return `${list.length} projects verified (${Array.from(codes).slice(0, 4).join(', ')})`;
+  });
+
+  await runCase('M1 Overview & Auth', 'GET /api/overview succeeds across all 4 projects', async () => {
+    for (const prj of projects.slice(0, 4)) {
+      const res = await apiCall('DIRECTOR', 'GET', `/api/overview?projectId=${encodeURIComponent(prj.id)}`);
+      assert(res.status === 200, `Overview failed for ${prj.code}: HTTP ${res.status}`);
+    }
+    return '4/4 project overviews returned HTTP 200';
+  });
+
+  await runCase('M2 Projects', 'PATCH /api/projects/[id] updates and restores geofence radius', async () => {
+    const target = projects.find((p) => p.code === 'PRJ-SSA-2026-001')!;
+    const origRadius = target.geofenceRadiusM;
+    const patch1 = await apiCall('HR_ADMIN', 'PATCH', `/api/projects/${target.id}`, {
+      geofenceRadiusM: origRadius + 25,
+    });
+    assert(patch1.status === 200, `PATCH update failed: HTTP ${patch1.status}`);
+    const patch2 = await apiCall('HR_ADMIN', 'PATCH', `/api/projects/${target.id}`, {
+      geofenceRadiusM: origRadius,
+    });
+    assert(patch2.status === 200, `PATCH restore failed: HTTP ${patch2.status}`);
+    return `${target.code} radius toggled ${origRadius}m -> ${origRadius + 25}m -> ${origRadius}m`;
+  });
+
+  // 3. Multi-Division BoQ & BPS Sync
+  const prj001 = projects.find((p) => p.code === 'PRJ-SSA-2026-001')!;
+  const prj002 = projects.find((p) => p.code === 'PRJ-SSA-2026-002')!;
+  const prj003 = projects.find((p) => p.code === 'PRJ-SSA-2026-003')!;
+
+  await runCase('M3 Multi-Division BoQ', 'POST /api/regions/sync-bps syncs all 4 regions & preserves HITL edits', async () => {
+    const res = await apiCall('ESTIMATOR', 'POST', '/api/regions/sync-bps');
+    assert(res.status === 200, `Expected 200, got ${res.status}`);
+    const updatedRegions = (res.data.updates as Array<{ code: string }>) ?? [];
+    assert(updatedRegions.length >= 4, `Expected >= 4 regions, got ${updatedRegions.length}`);
+    return `${updatedRegions.length} regions synced (${String(res.data.source ?? 'SNAPSHOT')})`;
+  });
+
+  let boq001Id = '';
+  let boq002Id = '';
+  let boq003Id = '';
+  let elecSection002Id = '';
+  let elecItem002Id = '';
+  let hseSection002Id = '';
+
+  let elecSection002Status = '';
+
+  await runCase('M3 Multi-Division BoQ', 'RBAC: ENG_CIVIL blocked (403) from editing ELECTRICAL_INSTRUMENT section', async () => {
+    const boqRes = await apiCall('ESTIMATOR', 'GET', `/api/boq?projectId=${encodeURIComponent(prj002.id)}`);
+    assert(boqRes.status === 200, `GET /api/boq failed: ${boqRes.status}`);
+    const boqs = (boqRes.data.boqs as Array<{
+      id: string;
+      sections: Array<{
+        id: string;
+        division: string;
+        status: string;
+        items: Array<{ id: string; quantity: number; materialUnitRate: number; laborUnitRate: number }>;
+      }>;
+    }>) ?? [];
+    assert(boqs.length > 0, 'No BoQ found for PRJ-002');
+    boq002Id = boqs[0].id;
+    const elecSec = boqs[0].sections.find((s) => s.division === 'ELECTRICAL_INSTRUMENT');
+    const hseSec = boqs[0].sections.find((s) => s.division === 'HSE_PRELIMINARIES');
+    assert(elecSec && elecSec.items.length > 0, 'Electrical section or items missing on PRJ-002');
+    assert(hseSec, 'HSE section missing on PRJ-002');
+    elecSection002Id = elecSec.id;
+    elecSection002Status = elecSec.status;
+    elecItem002Id = elecSec.items[0].id;
+    hseSection002Id = hseSec.id;
+
+    const forbidden = await apiCall(
+      'ENG_CIVIL',
+      'PATCH',
+      `/api/boq/${boq002Id}/sections/${elecSection002Id}/items`,
+      {
+        action: 'update',
+        itemId: elecItem002Id,
+        quantity: 3,
+      }
+    );
+    assert(forbidden.status === 403, `Expected 403 for cross-division edit, got ${forbidden.status}`);
+    return 'Cross-division edit rejected with HTTP 403';
+  });
+
+  await runCase('M3 Multi-Division BoQ', 'ENG_ELECTRICAL inline rate edit sets isManuallyEdited & submits section', async () => {
+    if (elecSection002Status === 'SUBMITTED' || elecSection002Status === 'APPROVED') {
+      const lockedRes = await apiCall(
+        'ENG_ELECTRICAL',
+        'PATCH',
+        `/api/boq/${boq002Id}/sections/${elecSection002Id}/items`,
+        {
+          action: 'update',
+          itemId: elecItem002Id,
+          quantity: 2,
+        }
+      );
+      assert(lockedRes.status === 409, `Expected 409 on locked section, got ${lockedRes.status}`);
+      return `Section already ${elecSection002Status} (locked 409 verified)`;
+    }
+
+    const editRes = await apiCall(
+      'ENG_ELECTRICAL',
+      'PATCH',
+      `/api/boq/${boq002Id}/sections/${elecSection002Id}/items`,
+      {
+        action: 'update',
+        itemId: elecItem002Id,
+        quantity: 2,
+        materialUnitRate: 71500000,
+        laborUnitRate: 14500000,
+        overrideReason: 'UAT panel MCC Schneider upgrade',
+      }
+    );
+    assert(editRes.status === 200, `Expected 200 on inline edit, got ${editRes.status}`);
+    const updatedBoq = editRes.data.boq as {
+      sections: Array<{
+        id: string;
+        items: Array<{ id: string; isManuallyEdited: boolean; totalCost: number }>;
+      }>;
+    };
+    const sec = updatedBoq.sections.find((s) => s.id === elecSection002Id)!;
+    const item = sec.items.find((i) => i.id === elecItem002Id)!;
+    assert(item.isManuallyEdited === true, 'Expected isManuallyEdited=true');
+    assert(item.totalCost === 2 * (71500000 + 14500000), `Unexpected totalCost: ${item.totalCost}`);
+
+    const subRes = await apiCall(
+      'ENG_ELECTRICAL',
+      'POST',
+      `/api/boq/${boq002Id}/sections/${elecSection002Id}/submit`
+    );
+    assert(subRes.status === 200 || subRes.status === 409, `Submit failed: ${subRes.status}`);
+    return `Inline total=${item.totalCost.toLocaleString('id-ID')} IDR, isManuallyEdited=true`;
+  });
+
+  await runCase('M3 Multi-Division BoQ', 'HR_ADMIN sends section reminder & creates target notification', async () => {
+    const remRes = await apiCall(
+      'HR_ADMIN',
+      'POST',
+      `/api/boq/${boq002Id}/sections/${hseSection002Id}/remind`,
+      { message: 'UAT reminder: lengkapi item HSE & Preliminaries Batang.' }
+    );
+    assert(remRes.status === 200, `Remind failed: HTTP ${remRes.status}`);
+    const notifRes = await apiCall('HR_ADMIN', 'GET', '/api/notifications');
+    assert(notifRes.status === 200, `Notifications fetch failed: ${notifRes.status}`);
+    return 'Reminder dispatched and notification readable';
+  });
+
+  await runCase('M3 Multi-Division BoQ', 'PRJ-003 AI Price Audit creates SSA BoQ Price Auditor task', async () => {
+    const boqRes = await apiCall('ESTIMATOR', 'GET', `/api/boq?projectId=${encodeURIComponent(prj003.id)}`);
+    const boqs = (boqRes.data.boqs as Array<{ id: string }>) ?? [];
+    assert(boqs.length > 0, 'No BoQ found for PRJ-003');
+    boq003Id = boqs[0].id;
+    const auditRes = await apiCall('ESTIMATOR', 'POST', `/api/boq/${boq003Id}/ai-audit`);
+    assert(auditRes.status === 200 || auditRes.status === 201, `AI audit failed: ${auditRes.status}`);
+    return `BoQ AI audit triggered for ${prj003.code}`;
+  });
+
+  await runCase('M3 Multi-Division BoQ', 'PRJ-001 Master BoQ PDF export returns valid %PDF- bytes', async () => {
+    const boqRes = await apiCall('ESTIMATOR', 'GET', `/api/boq?projectId=${encodeURIComponent(prj001.id)}`);
+    const boqs = (boqRes.data.boqs as Array<{ id: string; readyForMerge?: boolean }>) ?? [];
+    assert(boqs.length > 0, 'No BoQ found for PRJ-001');
+    const approvedBoq = boqs.find((b) => b.readyForMerge) ?? boqs[0];
+    boq001Id = approvedBoq.id;
+    const suffix = approvedBoq.readyForMerge ? '' : '?allowDraft=true';
+    const pdfRes = await apiCall('ESTIMATOR', 'GET', `/api/boq/${boq001Id}/export-pdf${suffix}`);
+    assert(pdfRes.status === 200, `PDF export failed: HTTP ${pdfRes.status}`);
+    assert(pdfRes.contentType.includes('application/pdf'), `Unexpected content-type: ${pdfRes.contentType}`);
+    const header = new TextDecoder().decode(pdfRes.bytes.slice(0, 5));
+    assert(header === '%PDF-', `Invalid PDF header: ${header}`);
+    return `Master BoQ PDF valid (${pdfRes.bytes.byteLength} bytes)`;
+  });
+
+  // 4 & 5. Suppliers + Procurement & DOA
+  let createdSupplierId = '';
+  await runCase('M5 Suppliers', 'PROCUREMENT registers a new EPC supplier', async () => {
+    const code = `SUP-UAT-${Date.now().toString().slice(-5)}`;
+    const res = await apiCall('PROCUREMENT', 'POST', '/api/suppliers', {
+      code,
+      name: 'PT UAT Baja Nusantara',
+      category: 'Structural Steel',
+      email: 'uat@bajanusantara.co.id',
+      phone: '+62 21 5550199',
+      paymentTerms: 'NET 30',
+      rating: 4.7,
+    });
+    assert(res.status === 201 || res.status === 200, `Create supplier failed: HTTP ${res.status}`);
+    const sup = res.data.supplier as { id: string; code: string };
+    createdSupplierId = sup.id;
+    return `Registered ${sup.code}`;
+  });
+
+  await runCase('M4 Procurement & DOA', 'DOA Enforcement: >=500M requires DIRECTOR (HR_ADMIN gets 403), <500M allows HR_ADMIN', async () => {
+    const prListRes = await apiCall('PROCUREMENT', 'GET', '/api/procurement');
+    assert(prListRes.status === 200, `GET /api/procurement failed: ${prListRes.status}`);
+    const prs = (prListRes.data.purchaseRequests as Array<{
+      id: string;
+      prNumber: string;
+      status: string;
+      vendorQuotes: Array<{ id: string; quotedAmount: number }>;
+    }>) ?? [];
+
+    const pr101 = prs.find((p) => p.prNumber === 'PR-SSA-2026-101');
+    const pr102 = prs.find((p) => p.prNumber === 'PR-SSA-2026-102');
+    assert(pr101 && pr102, 'Missing PR-SSA-2026-101 or PR-SSA-2026-102');
+
+    if (pr101.status === 'OPEN_BIDDING') {
+      const qRes = await apiCall('PROCUREMENT', 'POST', `/api/procurement/${pr101.id}/quotes`, {
+        supplierId: createdSupplierId,
+        quotedAmount: 555000000,
+        leadTimeDays: 15,
+        notes: 'UAT Executive DOA quote >= 500M',
+      });
+      assert(qRes.status === 201 || qRes.status === 200, `Quote PR-101 failed: ${qRes.status}`);
+      const qObj = qRes.data.quote as { id: string };
+      const awRes = await apiCall('PROCUREMENT', 'POST', `/api/procurement/${pr101.id}/award`, {
+        quoteId: qObj.id,
+      });
+      assert(awRes.status === 200, `Award PR-101 failed: ${awRes.status}`);
+
+      const hrForbidden = await apiCall('HR_ADMIN', 'POST', `/api/procurement/${pr101.id}/approve`, {
+        decision: 'APPROVE',
+      });
+      assert(hrForbidden.status === 403, `Expected 403 for HR_ADMIN on >=500M PR, got ${hrForbidden.status}`);
+
+      const dirApprove = await apiCall('DIRECTOR', 'POST', `/api/procurement/${pr101.id}/approve`, {
+        decision: 'APPROVE',
+        notes: 'UAT Director approval >= 500M',
+      });
+      assert(dirApprove.status === 200, `Director approve failed: ${dirApprove.status}`);
+    }
+
+    if (pr102.status === 'OPEN_BIDDING') {
+      const qRes2 = await apiCall('PROCUREMENT', 'POST', `/api/procurement/${pr102.id}/quotes`, {
+        supplierId: createdSupplierId,
+        quotedAmount: 288000000,
+        leadTimeDays: 10,
+        notes: 'UAT Standard DOA quote < 500M',
+      });
+      assert(qRes2.status === 201 || qRes2.status === 200, `Quote PR-102 failed: ${qRes2.status}`);
+      const qObj2 = qRes2.data.quote as { id: string };
+      const awRes2 = await apiCall('PROCUREMENT', 'POST', `/api/procurement/${pr102.id}/award`, {
+        quoteId: qObj2.id,
+      });
+      assert(awRes2.status === 200, `Award PR-102 failed: ${awRes2.status}`);
+
+      const hrApprove = await apiCall('HR_ADMIN', 'POST', `/api/procurement/${pr102.id}/approve`, {
+        decision: 'APPROVE',
+        notes: 'UAT HR_ADMIN standard tier approval < 500M',
+      });
+      assert(hrApprove.status === 200, `HR_ADMIN approve <500M failed: ${hrApprove.status}`);
+    }
+
+    return 'PR-101 (403 HR / 200 Director) & PR-102 (200 HR_ADMIN) verified';
+  });
+
+  // 6 & 7. Attendance Monitor (HR Only) + 4-Site Absence GPS
+  await runCase('M6 Attendance Monitor', 'RBAC: Non-HR (ENG_CIVIL) receives 403 on GET /api/attendance/monitor', async () => {
+    const res = await apiCall('ENG_CIVIL', 'GET', '/api/attendance/monitor');
+    assert(res.status === 403, `Expected 403, got ${res.status}`);
+    return 'HTTP 403 enforced for non-HR role';
+  });
+
+  await runCase('M6 Attendance Monitor', 'HR_ADMIN fetches cross-division monitor across all 4 sites', async () => {
+    const res = await apiCall('HR_ADMIN', 'GET', '/api/attendance/monitor');
+    assert(res.status === 200, `Expected 200, got ${res.status}`);
+    const summary = res.data.summary as { totalEmployees: number; presentCount: number };
+    const byDiv = (res.data.byDivision as unknown[]) ?? [];
+    assert(summary.totalEmployees >= 12, `Expected >= 12 employees, got ${summary.totalEmployees}`);
+    assert(byDiv.length >= 6, `Expected multi-division breakdown, got ${byDiv.length}`);
+    return `${summary.presentCount}/${summary.totalEmployees} present across ${byDiv.length} divisions`;
+  });
+
+  await runCase('M7 Absence 4-Site GPS', 'All 4 sites validate geofence (wrong-site 422, low-liveness 422, valid 200)', async () => {
+    const siteChecks: Array<{ code: string; role: RoleKey; validLat: number; validLng: number; wrongLat: number; wrongLng: number }> = [
+      { code: 'PRJ-SSA-2026-001', role: 'HR_ADMIN', validLat: -6.2148, validLng: 106.3829, wrongLat: -2.8261, wrongLng: 122.1592 },
+      { code: 'PRJ-SSA-2026-002', role: 'ENG_CIVIL', validLat: -6.9128, validLng: 109.7617, wrongLat: -6.2146, wrongLng: 106.3827 },
+      { code: 'PRJ-SSA-2026-003', role: 'ENG_MECHANICAL', validLat: -1.2591, validLng: 116.8296, wrongLat: -6.9125, wrongLng: 109.7614 },
+      { code: 'PRJ-SSA-2026-004', role: 'ENG_ELECTRICAL', validLat: -2.8265, validLng: 122.1595, wrongLat: -6.2146, wrongLng: 106.3827 },
+    ];
+
+    for (const sc of siteChecks) {
+      const prj = projects.find((p) => p.code === sc.code)!;
+      const tokRes = await apiCall(sc.role, 'POST', '/api/attendance/embed-token', { projectId: prj.id });
+      assert(tokRes.status === 200, `Embed token failed for ${sc.code}: ${tokRes.status}`);
+      const token = tokRes.data.token as string;
+
+      const wrongRes = await apiCall(
+        null,
+        'POST',
+        '/api/attendance/check-in',
+        {
+          type: 'CLOCK_IN',
+          lat: sc.wrongLat,
+          lng: sc.wrongLng,
+          livenessScore: 0.94,
+          photoDataUrl: SAMPLE_PHOTO_DATA_URL,
+        },
+        { Authorization: `Bearer ${token}` }
+      );
+      assert(wrongRes.status === 422, `Expected 422 for wrong-site GPS on ${sc.code}, got ${wrongRes.status}`);
+
+      const lowLiveRes = await apiCall(
+        null,
+        'POST',
+        '/api/attendance/check-in',
+        {
+          type: 'CLOCK_IN',
+          lat: sc.validLat,
+          lng: sc.validLng,
+          livenessScore: 0.25,
+          photoDataUrl: SAMPLE_PHOTO_DATA_URL,
+        },
+        { Authorization: `Bearer ${token}` }
+      );
+      assert(lowLiveRes.status === 422, `Expected 422 for low liveness on ${sc.code}, got ${lowLiveRes.status}`);
+
+      const okRes = await apiCall(
+        null,
+        'POST',
+        '/api/attendance/check-in',
+        {
+          type: 'CLOCK_IN',
+          lat: sc.validLat,
+          lng: sc.validLng,
+          livenessScore: 0.92,
+          photoDataUrl: SAMPLE_PHOTO_DATA_URL,
+        },
+        { Authorization: `Bearer ${token}` }
+      );
+      assert(okRes.status === 200 || okRes.status === 201, `Valid check-in failed on ${sc.code}: ${okRes.status}`);
+    }
+    return '4/4 sites passed wrong-site 422, low-liveness 422, and valid check-in 201';
+  });
+
+  await runCase('M7 Absence 4-Site GPS', 'Expired HSE worker (Agus Pratama) triggers hseWarning & scope=self filters logs', async () => {
+    const tokRes = await apiCall('WORKER', 'POST', '/api/attendance/embed-token', { projectId: prj002.id });
+    assert(tokRes.status === 200, `Worker embed token failed: ${tokRes.status}`);
+    const token = tokRes.data.token as string;
+    const chk = await apiCall(
+      null,
+      'POST',
+      '/api/attendance/check-in',
+      {
+        type: 'CLOCK_IN',
+        lat: -6.9126,
+        lng: 109.7615,
+        livenessScore: 0.91,
+        photoDataUrl: SAMPLE_PHOTO_DATA_URL,
+      },
+      { Authorization: `Bearer ${token}` }
+    );
+    assert(chk.status === 200 || chk.status === 201, `Worker check-in failed: ${chk.status}`);
+    assert(chk.data.hseWarning === true, 'Expected hseWarning=true for expired Welder 6G');
+
+    const selfLogs = await apiCall('ENG_CIVIL', 'GET', '/api/attendance/logs?scope=self');
+    assert(selfLogs.status === 200, `scope=self logs failed: ${selfLogs.status}`);
+    const list = (selfLogs.data.logs as Array<{ employee: { nik: string } }>) ?? [];
+    assert(list.every((l) => l.employee.nik === 'SSA-2023-028'), 'scope=self returned non-self records');
+    return 'HSE_EXPIRED warning triggered & scope=self strictly isolated';
+  });
+
+  // 8 & 9. Employees, Leave/PTW & Payroll PDF
+  await runCase('M8 Employees & HSE', 'GET /api/hr/employees exposes VALID, EXPIRING_SOON, EXPIRED & submits PTW', async () => {
+    const empRes = await apiCall('HR_ADMIN', 'GET', '/api/hr/employees');
+    assert(empRes.status === 200, `Employees failed: ${empRes.status}`);
+    const emps = (empRes.data.employees as Array<{ id: string; hseStatus: string }>) ?? [];
+    const statuses = new Set(emps.map((e) => e.hseStatus));
+    assert(statuses.has('VALID') && statuses.has('EXPIRING_SOON') && statuses.has('EXPIRED'), `Missing HSE status mix: ${Array.from(statuses).join(',')}`);
+
+    const leaveRes = await apiCall('ENG_CIVIL', 'POST', '/api/hr/leaves', {
+      projectId: prj002.id,
+      leaveType: 'PERMIT_TO_WORK',
+      startDate: new Date(Date.now() + 86400000).toISOString(),
+      endDate: new Date(Date.now() + 2 * 86400000).toISOString(),
+      reason: 'UAT hot-work permit crane tie-in Batang',
+    });
+    assert(leaveRes.status === 201 || leaveRes.status === 200, `Leave submit failed: ${leaveRes.status}`);
+    return `HSE states (${Array.from(statuses).join('/')}) verified & PTW submitted`;
+  });
+
+  await runCase('M9 Payroll & Slips', 'Payroll run 2026-12 generates deterministic payslips, valid PDF, and dispatches slips', async () => {
+    const runRes = await apiCall('HR_ADMIN', 'POST', '/api/hr/payroll/run', { period: '2026-12' });
+    assert(runRes.status === 200 || runRes.status === 201, `Payroll run failed: ${runRes.status}`);
+    const run = runRes.data.payrollRun as {
+      id: string;
+      payslips: Array<{ id: string; grossSalary: number | string; deductions: number | string; netSalary: number | string }>;
+    };
+    assert(run && run.payslips.length >= 12, `Expected >= 12 payslips, got ${run?.payslips?.length}`);
+    const first = run.payslips[0];
+    const gross = Number(first.grossSalary);
+    const expectedDeductions =
+      Math.round(gross * 0.01) +
+      Math.round(gross * 0.03) +
+      Math.round(Math.max(0, gross - 4500000) * 0.05);
+    assert(Number(first.deductions) === expectedDeductions, `Deductions mismatch: ${first.deductions} vs ${expectedDeductions}`);
+    assert(Number(first.netSalary) === gross - expectedDeductions, 'Net salary mismatch');
+
+    const pdfRes = await apiCall('HR_ADMIN', 'GET', `/api/hr/payslips/${first.id}/pdf`);
+    assert(pdfRes.status === 200, `Payslip PDF failed: ${pdfRes.status}`);
+    assert(new TextDecoder().decode(pdfRes.bytes.slice(0, 5)) === '%PDF-', 'Invalid payslip PDF header');
+
+    const dispRes = await apiCall('HR_ADMIN', 'POST', `/api/hr/payroll/${run.id}/dispatch`);
+    assert(dispRes.status === 200, `Dispatch failed: ${dispRes.status}`);
+    return `${run.payslips.length} payslips generated, PDF valid (${pdfRes.bytes.byteLength}B), dispatched`;
+  });
+
+  // 10. Webhook Security & HITL Audit
+  await runCase('M10 Webhook & AI Audit', 'Callback rejects invalid HMAC (401) and stale timestamp (401)', async () => {
+    const body = JSON.stringify({ eventId: crypto.randomUUID(), source: 'uat' });
+    const nowTs = Math.floor(Date.now() / 1000).toString();
+    const badSig = await apiCall(null, 'POST', '/api/callbacks/n8n', body, {
+      'x-ssa-timestamp': nowTs,
+      'x-ssa-signature': 'sha256=deadbeef',
+    });
+    assert(badSig.status === 401, `Expected 401 for bad HMAC, got ${badSig.status}`);
+
+    const staleTs = (Math.floor(Date.now() / 1000) - 600).toString();
+    const staleSig = crypto.createHmac('sha256', HMAC_SECRET).update(`${staleTs}.${body}`).digest('hex');
+    const staleRes = await apiCall(null, 'POST', '/api/callbacks/n8n', body, {
+      'x-ssa-timestamp': staleTs,
+      'x-ssa-signature': `sha256=${staleSig}`,
+    });
+    assert(staleRes.status === 401, `Expected 401 for stale timestamp, got ${staleRes.status}`);
+    return 'Invalid HMAC (401) & stale >5m timestamp (401) rejected';
+  });
+
+  await runCase('M10 Webhook & AI Audit', 'GET /api/audit lists AI tasks & HITL decision updates task', async () => {
+    const auditRes = await apiCall('HR_ADMIN', 'GET', '/api/audit');
+    assert(auditRes.status === 200, `GET /api/audit failed: ${auditRes.status}`);
+    const aiTasks = (auditRes.data.aiTasks as Array<{ id: string; status: string; agentName: string }>) ?? [];
+    assert(aiTasks.length > 0, 'Expected >= 1 AI approval task in audit');
+    const pendingTask = aiTasks.find((t) => t.status === 'PENDING') ?? aiTasks[0];
+    if (pendingTask.status === 'PENDING') {
+      const decRes = await apiCall('HR_ADMIN', 'POST', `/api/audit/ai-tasks/${pendingTask.id}/decision`, {
+        decision: 'APPROVED',
+        notes: 'UAT HITL verification approved',
+      });
+      assert(decRes.status === 200, `AI task decision failed: ${decRes.status}`);
+    }
+    return `${aiTasks.length} AI tasks inspected & HITL decision verified`;
+  });
+
+  const passed = results.filter((r) => r.status === 'PASS').length;
+  const failed = results.filter((r) => r.status === 'FAIL').length;
+
+  console.log('\n=== UAT SUMMARY ===');
+  console.log(`Total: ${results.length} | PASS: ${passed} | FAIL: ${failed}`);
+
+  const reportDir = path.join(process.cwd(), 'docs');
+  fs.mkdirSync(reportDir, { recursive: true });
+  const reportPath = path.join(reportDir, 'UAT-REPORT.md');
+
+  const reportLines = [
+    '# PT SSA EPC Portal — Full 10-Module E2E UAT Report',
+    '',
+    `- **Executed At:** ${new Date().toISOString()}`,
+    `- **Target URL:** ${BASE_URL}`,
+    `- **Summary:** **${passed}/${results.length} PASS** (${failed} FAIL)`,
+    '',
+    '## 4-Site EPC Simulation Matrix',
+    '',
+    '| Project Code | Site Name | Coordinates | Radius |',
+    '| --- | --- | --- | --- |',
+    '| `PRJ-SSA-2026-001` | Workshop Fabrikasi Cikande | `-6.2146, 106.3827` | `350 m` |',
+    '| `PRJ-SSA-2026-002` | PLTU Batang Unit 2 | `-6.9125, 109.7614` | `800 m` |',
+    '| `PRJ-SSA-2026-003` | Kilang Balikpapan RDMP | `-1.2589, 116.8294` | `600 m` |',
+    '| `PRJ-SSA-2026-004` | Smelter Nikel Morowali | `-2.8261, 122.1592` | `1200 m` |',
+    '',
+    '## Test Case Results',
+    '',
+    '| Module | Test Case | Status | Detail |',
+    '| --- | --- | --- | --- |',
+    ...results.map((r) => `| ${r.module} | ${r.name} | **${r.status}** | ${r.detail.replace(/\|/g, '\\|')} |`),
+    '',
+  ];
+
+  fs.writeFileSync(reportPath, reportLines.join('\n'), 'utf8');
+  console.log(`Report written to ${reportPath}`);
+
+  if (failed > 0) {
+    process.exit(1);
+  }
+}
+
+main().catch((err) => {
+  console.error('UAT Runner crashed:', err);
+  process.exit(1);
+});

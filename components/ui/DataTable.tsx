@@ -14,7 +14,7 @@ export function TableContainer({ label, children, className = '' }: TableContain
       tabIndex={0}
       role="region"
       aria-label={label}
-      className={`overflow-x-auto bg-[var(--ssa-surface)] border border-[var(--ssa-border)] rounded-xl ${className}`}
+      className={`w-full max-w-full overflow-x-auto overscroll-x-contain bg-[var(--ssa-surface)] border border-[var(--ssa-border)] rounded-xl ${className}`}
     >
       {children}
     </div>
@@ -55,7 +55,7 @@ export function Th({ numeric = false, className = '', children, ...props }: ThPr
   return (
     <th
       scope="col"
-      className={`px-4 py-3.5 font-semibold ${numeric ? 'text-right' : 'text-left'} ${className}`}
+      className={`px-3 py-2.5 sm:px-4 sm:py-3.5 font-semibold ${numeric ? 'text-right' : 'text-left'} ${className}`}
       {...props}
     >
       {children}
@@ -70,7 +70,7 @@ export interface TdProps extends React.TdHTMLAttributes<HTMLTableCellElement> {
 export function Td({ numeric = false, className = '', children, ...props }: TdProps) {
   return (
     <td
-      className={`px-4 py-3.5 ${
+      className={`px-3 py-2.5 sm:px-4 sm:py-3.5 ${
         numeric ? 'text-right font-mono tabular-nums' : ''
       } ${className}`}
       {...props}
