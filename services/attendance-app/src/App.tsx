@@ -1,15 +1,35 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import Human from '@vladmandic/human';
-import {
-  Camera,
-  MapPin,
-  Wifi,
-  WifiOff,
-  ShieldAlert,
-  CheckCircle2,
-  RefreshCw,
-  AlertCircle,
-} from 'lucide-react';
+import { RefreshCw, AlertCircle } from 'lucide-react';
+
+function EpcSiteReticleIcon({ size = 14, color = 'currentColor' }: { size?: number; color?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.85} strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true">
+      <circle cx="12" cy="12" r="8" fill={color} fillOpacity="0.16" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+      <circle cx="12" cy="12" r="2" />
+    </svg>
+  );
+}
+
+function EpcOpticCamIcon({ size = 14, color = 'currentColor' }: { size?: number; color?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.85} strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true">
+      <rect x="3" y="6" width="18" height="13" fill={color} fillOpacity="0.16" />
+      <path d="M8 6l1.5-3h5L16 6" />
+      <circle cx="12" cy="12.5" r="3.5" />
+    </svg>
+  );
+}
+
+function EpcHardHatBadgeIcon({ size = 12, color = 'currentColor' }: { size?: number; color?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.9} strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true">
+      <path d="M4 15a8 8 0 0 1 16 0H4z" fill={color} fillOpacity="0.16" />
+      <path d="M2 15h20v2H2zM10 7V5h4v2" />
+    </svg>
+  );
+}
 
 interface EmbedContext {
   sub: string;
@@ -444,11 +464,19 @@ export default function App() {
               fontWeight: 600,
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 4,
+              gap: 5,
               color: isOnline ? '#166534' : '#991B1B',
             }}
           >
-            {isOnline ? <Wifi size={13} /> : <WifiOff size={13} />}
+            <span
+              aria-hidden="true"
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: 999,
+                background: isOnline ? '#166534' : '#991B1B',
+              }}
+            />
             {isOnline ? 'ONLINE' : 'OFFLINE'}
           </span>
         </div>
@@ -488,7 +516,7 @@ export default function App() {
                 gap: 4,
               }}
             >
-              {isHseExpired ? <ShieldAlert size={12} /> : <CheckCircle2 size={12} />}
+              <EpcHardHatBadgeIcon size={12} color={isHseExpired ? '#991B1B' : '#166534'} />
               {isHseExpired ? `HSE EXPIRED: ${context.hseCertName}` : 'HSE VALID'}
             </span>
           </div>
@@ -499,7 +527,7 @@ export default function App() {
       <div style={{ background: '#FFFDF5', border: '1px solid #C3D0B4', borderRadius: 10, padding: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: '#161F12', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <Camera size={14} color="#4A5D3B" /> Face Detection & Liveness
+            <EpcOpticCamIcon size={14} color="#4A5D3B" /> Face Detection &amp; Liveness
           </span>
           <span style={{ fontSize: 11, fontFamily: 'monospace', color: '#3F4D36', fontVariantNumeric: 'tabular-nums' }}>
             {faceDetected ? `Liveness ${(livenessScore * 100).toFixed(0)}%` : 'Searching face...'}
@@ -535,7 +563,7 @@ export default function App() {
       <div style={{ background: '#FFFDF5', border: '1px solid #C3D0B4', borderRadius: 10, padding: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: '#161F12', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <MapPin size={14} color="#4A5D3B" /> Live Device GPS
+            <EpcSiteReticleIcon size={14} color="#4A5D3B" /> Live Device GPS
           </span>
           {distanceM !== null && context && (
             <span

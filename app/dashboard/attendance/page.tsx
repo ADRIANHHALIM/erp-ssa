@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import {
-  MapPin,
   ShieldAlert,
   CheckCircle2,
   RefreshCw,
@@ -11,7 +10,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useERP } from '@/lib/erpContext';
-import { Badge, Button, Card, PageHeader, Select } from '@/components/ui';
+import { Badge, Button, Card, EpcSiteGateIcon, PageHeader, Select } from '@/components/ui';
 
 interface EmployeeOption {
   id: string;
@@ -150,7 +149,7 @@ export default function AttendancePage() {
       <PageHeader
         kicker={`Decoupled Micro-App (Iframe + postMessage) · ${activeProject?.code ?? 'Select Project'}`}
         title="Field Attendance, Geofence & HSE Gate"
-        icon={<MapPin size={18} />}
+        icon={<EpcSiteGateIcon size={18} />}
         actions={
           <>
             {isHrAdmin && employees.length > 0 && (

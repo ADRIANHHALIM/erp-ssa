@@ -27,3 +27,22 @@ export type { TableContainerProps, ThProps, TdProps } from './DataTable';
 
 export { PageHeader } from './PageHeader';
 export type { PageHeaderProps } from './PageHeader';
+
+export {
+  EpcCommandIcon,
+  EpcSteelFrameIcon,
+  EpcBoqDraftingIcon,
+  EpcCraneHookIcon,
+  EpcFabricationPlantIcon,
+  EpcSiteGateIcon,
+  EpcHardHatIcon,
+  EpcPayslipVaultIcon,
+  EpcRelayAuditIcon,
+  EpcSitePinIcon,
+  EpcBeaconBellIcon,
+  EpcSignOutIcon,
+  EpcChevronLeftIcon,
+  EpcChevronRightIcon,
+  EPC_NAV_ICON_MAP,
+} from './EpcIcons';
+export type { EpcIconProps, EpcNavIconKey } from './EpcIcons';

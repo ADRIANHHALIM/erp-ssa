@@ -1,12 +1,13 @@
 import type { BoqDivision } from '@prisma/client';
 import type { SsaRole } from './auth';
+import type { EpcNavIconKey } from '@/components/ui/EpcIcons';
 
 export interface SsaNavModule {
   id: string;
   label: string;
   shortDesc: string;
   href: string;
-  iconName: string;
+  iconName: EpcNavIconKey;
   allowedRoles: SsaRole[];
   badge?: string;
 }
@@ -125,7 +126,7 @@ export const SSA_MODULES: SsaNavModule[] = [
     label: 'Overview',
     shortDesc: 'Division command summary, active project metrics & operational alerts',
     href: '/dashboard',
-    iconName: 'LayoutDashboard',
+    iconName: 'EpcCommandIcon',
     allowedRoles: [
       'HR_ADMIN',
       'DIRECTOR',
@@ -142,7 +143,7 @@ export const SSA_MODULES: SsaNavModule[] = [
     label: 'Projects',
     shortDesc: 'EPC project master, regional indices & site geofence coordinates',
     href: '/dashboard/projects',
-    iconName: 'FolderKanban',
+    iconName: 'EpcSteelFrameIcon',
     allowedRoles: [
       'HR_ADMIN',
       'DIRECTOR',
@@ -158,7 +159,7 @@ export const SSA_MODULES: SsaNavModule[] = [
     label: 'Multi-Division BoQ',
     shortDesc: 'Division BoQ worksheets (Material | Upah), submission tracker & full PDF merge',
     href: '/dashboard/boq',
-    iconName: 'Calculator',
+    iconName: 'EpcBoqDraftingIcon',
     allowedRoles: [
       'HR_ADMIN',
       'DIRECTOR',
@@ -175,7 +176,7 @@ export const SSA_MODULES: SsaNavModule[] = [
     label: 'Procurement & DOA',
     shortDesc: 'BoQ-to-PR handoff, vendor comparison matrix & 2-stage DOA PO approval',
     href: '/dashboard/procurement',
-    iconName: 'ClipboardList',
+    iconName: 'EpcCraneHookIcon',
     allowedRoles: [
       'HR_ADMIN',
       'DIRECTOR',
@@ -191,7 +192,7 @@ export const SSA_MODULES: SsaNavModule[] = [
     label: 'Suppliers',
     shortDesc: 'Qualified steel mills, bolt fabricators & heavy crane vendors',
     href: '/dashboard/suppliers',
-    iconName: 'Truck',
+    iconName: 'EpcFabricationPlantIcon',
     allowedRoles: ['HR_ADMIN', 'DIRECTOR', 'PROCUREMENT'],
   },
   {
@@ -199,7 +200,7 @@ export const SSA_MODULES: SsaNavModule[] = [
     label: 'Attendance',
     shortDesc: 'GPS geofence & face liveness check-in bridge',
     href: '/dashboard/attendance',
-    iconName: 'MapPin',
+    iconName: 'EpcSiteGateIcon',
     allowedRoles: [
       'HR_ADMIN',
       'DIRECTOR',
@@ -217,7 +218,7 @@ export const SSA_MODULES: SsaNavModule[] = [
     label: 'Employees & HSE',
     shortDesc: 'Workforce master, HSE certification expiry & Permit-to-Work approvals',
     href: '/dashboard/employees',
-    iconName: 'Users',
+    iconName: 'EpcHardHatIcon',
     allowedRoles: [
       'HR_ADMIN',
       'DIRECTOR',
@@ -231,7 +232,7 @@ export const SSA_MODULES: SsaNavModule[] = [
     label: 'Payroll & Slips',
     shortDesc: 'Monthly payroll run & password-protected Stirling-PDF payslips',
     href: '/dashboard/payroll',
-    iconName: 'Wallet',
+    iconName: 'EpcPayslipVaultIcon',
     allowedRoles: ['HR_ADMIN', 'WORKER'],
   },
   {
@@ -239,7 +240,7 @@ export const SSA_MODULES: SsaNavModule[] = [
     label: 'Webhook & AI Audit',
     shortDesc: 'Transactional outbox, n8n AI HITL approvals & immutable audit log',
     href: '/dashboard/audit',
-    iconName: 'ShieldCheck',
+    iconName: 'EpcRelayAuditIcon',
     allowedRoles: [
       'HR_ADMIN',
       'DIRECTOR',

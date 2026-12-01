@@ -4,21 +4,26 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
-  MapPin,
-  Calculator,
-  ClipboardList,
-  Users,
   AlertTriangle,
-  Webhook,
-  BellRing,
   CheckCircle2,
-  ShieldCheck,
 } from 'lucide-react';
 import { useERP } from '@/lib/erpContext';
 import { BOQ_DIVISION_MAP, SSA_PORTAL_META, SSA_ROLE_LABELS } from '@/lib/businessModules';
 import { formatIdr } from '@/lib/format';
 import type { BoqDivision, DivisionSubmissionStatus } from '@prisma/client';
-import { Badge, Card, StatCard } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  EPC_NAV_ICON_MAP,
+  EpcBeaconBellIcon,
+  EpcBoqDraftingIcon,
+  EpcCommandIcon,
+  EpcCraneHookIcon,
+  EpcHardHatIcon,
+  EpcRelayAuditIcon,
+  EpcSitePinIcon,
+  StatCard,
+} from '@/components/ui';
 
 interface OverviewBoqSection {
   id: string;
@@ -112,7 +117,7 @@ export default function DashboardPage() {
           {activeProject && (
             <div className="bg-[var(--ssa-sage-soft)] border border-[var(--ssa-sage)] rounded-lg px-4 py-3 text-sm shrink-0">
               <div className="flex items-center gap-2 font-mono text-xs text-[var(--ssa-olive-deep)] font-bold tabular-nums">
-                <MapPin size={14} aria-hidden="true" />
+                <EpcSitePinIcon size={15} />
                 <span>{activeProject.code}</span>
               </div>
               <p className="font-semibold text-[var(--ssa-ink)] mt-0.5">{activeProject.name}</p>
@@ -132,10 +137,9 @@ export default function DashboardPage() {
           className="bg-[var(--ssa-lemon)]/65 border border-[var(--ssa-olive)] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <div className="flex items-start gap-3">
-            <BellRing
+            <EpcBeaconBellIcon
               size={20}
               className="text-[var(--ssa-olive-deep)] shrink-0 mt-0.5"
-              aria-hidden="true"
             />
             <div>
               <p className="text-sm font-bold text-[var(--ssa-ink)]">
@@ -182,7 +186,7 @@ export default function DashboardPage() {
             href="/dashboard/boq"
             className="min-h-[44px] px-5 py-2.5 bg-[var(--ssa-olive-deep)] hover:bg-[#3A4A2E] text-[var(--ssa-cream)] font-semibold text-sm rounded-lg inline-flex items-center justify-center gap-2 transition-colors shrink-0"
           >
-            <Calculator size={16} aria-hidden="true" />
+            <EpcBoqDraftingIcon size={16} />
             <span>Buka Lembar Kerja BoQ Divisi</span>
             <ArrowRight size={16} aria-hidden="true" />
           </Link>
@@ -194,10 +198,9 @@ export default function DashboardPage() {
         stats.pendingApprovalPrCount > 0 && (
           <Card highlighted className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <ShieldCheck
+              <EpcRelayAuditIcon
                 size={22}
                 className="text-[var(--ssa-olive-deep)] shrink-0 mt-0.5"
-                aria-hidden="true"
               />
               <div>
                 <p className="text-xs font-mono uppercase tracking-wider text-[var(--ssa-olive-deep)] font-semibold">
@@ -224,7 +227,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Master BoQ Value"
-          icon={<Calculator size={16} aria-hidden="true" />}
+          icon={<EpcBoqDraftingIcon size={18} />}
           value={stats ? formatIdr(stats.totalBoqValue) : '...'}
           caption={
             stats ? (
@@ -242,7 +245,7 @@ export default function DashboardPage() {
 
         <StatCard
           title="Procurement Pipeline"
-          icon={<ClipboardList size={16} aria-hidden="true" />}
+          icon={<EpcCraneHookIcon size={18} />}
           value={stats ? `${stats.openPrCount} Open PR` : '...'}
           caption={
             stats
@@ -253,7 +256,7 @@ export default function DashboardPage() {
 
         <StatCard
           title="Assigned Workforce & HSE"
-          icon={<Users size={16} aria-hidden="true" />}
+          icon={<EpcHardHatIcon size={18} />}
           value={stats ? `${stats.totalEmployeesCount} Personnel` : '...'}
           caption={
             stats && stats.hseExpiringCount > 0 ? (
@@ -269,7 +272,7 @@ export default function DashboardPage() {
 
         <StatCard
           title="Webhook Outbox Queue"
-          icon={<Webhook size={16} aria-hidden="true" />}
+          icon={<EpcRelayAuditIcon size={18} />}
           value={stats ? `${stats.pendingOutboxCount} Pending` : '...'}
           caption="HMAC-SHA256 dispatcher & HITL queue"
         />
@@ -278,27 +281,35 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {visibleModules
           .filter((m) => m.id !== 'overview')
-          .map((mod) => (
-            <Link
-              key={mod.id}
-              href={mod.href}
-              className="bg-[var(--ssa-surface)] border border-[var(--ssa-border)] hover:border-[var(--ssa-olive-deep)] rounded-xl p-5 flex flex-col justify-between transition-colors group"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold text-[var(--ssa-ink)] group-hover:text-[var(--ssa-olive-deep)] transition-colors">
-                    {mod.label}
-                  </h3>
-                  {mod.badge && <Badge variant="sage">{mod.badge}</Badge>}
+          .map((mod) => {
+            const ModIcon = EPC_NAV_ICON_MAP[mod.iconName] ?? EpcCommandIcon;
+            return (
+              <Link
+                key={mod.id}
+                href={mod.href}
+                className="bg-[var(--ssa-surface)] border border-[var(--ssa-border)] hover:border-[var(--ssa-olive-deep)] rounded-xl p-5 flex flex-col justify-between transition-colors group"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-lg bg-[var(--ssa-sage-soft)] text-[var(--ssa-olive-deep)] flex items-center justify-center shrink-0">
+                        <ModIcon size={18} />
+                      </span>
+                      <h3 className="text-base font-semibold text-[var(--ssa-ink)] group-hover:text-[var(--ssa-olive-deep)] transition-colors truncate">
+                        {mod.label}
+                      </h3>
+                    </div>
+                    {mod.badge && <Badge variant="sage">{mod.badge}</Badge>}
+                  </div>
+                  <p className="text-sm text-[var(--ssa-ink-muted)] mt-2.5">{mod.shortDesc}</p>
                 </div>
-                <p className="text-sm text-[var(--ssa-ink-muted)] mt-2">{mod.shortDesc}</p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-[var(--ssa-border)] flex items-center justify-between text-xs font-semibold text-[var(--ssa-olive-deep)]">
-                <span>Open Module</span>
-                <ArrowRight size={14} aria-hidden="true" />
-              </div>
-            </Link>
-          ))}
+                <div className="mt-4 pt-3 border-t border-[var(--ssa-border)] flex items-center justify-between text-xs font-semibold text-[var(--ssa-olive-deep)]">
+                  <span>Open Module</span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </div>
+              </Link>
+            );
+          })}
       </div>
     </div>
   );

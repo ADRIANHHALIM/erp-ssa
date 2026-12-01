@@ -12,8 +12,8 @@ export interface BrandLogoProps {
 }
 
 const SIZE_CLASSES: Record<NonNullable<BrandLogoProps['size']>, string> = {
-  sm: 'h-8 w-8 p-0.5',
-  md: 'h-10 w-10 p-1',
+  sm: 'h-10 w-10 p-1',
+  md: 'h-11 w-11 p-1',
   lg: 'h-14 w-14 p-1.5',
 };
 
@@ -24,14 +24,13 @@ export function BrandLogo({
   subtitle = 'EPC Operations Portal',
   className = '',
 }: BrandLogoProps) {
-  const titleColor = 'text-[var(--ssa-ink)]';
-  const subtitleColor =
-    tone === 'olive' ? 'text-[var(--ssa-ink)]' : 'text-[var(--ssa-ink-muted)]';
+  const titleColor = 'text-[#161F12]';
+  const subtitleColor = tone === 'olive' ? 'text-[#161F12]/85' : 'text-[#3F4D36]';
 
   return (
     <div className={`inline-flex items-center gap-3 min-w-0 ${className}`}>
       <div
-        className={`rounded-lg bg-white border border-[var(--ssa-sage)] flex items-center justify-center shrink-0 overflow-hidden ${SIZE_CLASSES[size]}`}
+        className={`rounded-xl bg-white/95 border-0 shadow-[0_2px_8px_rgba(22,31,18,0.08)] flex items-center justify-center shrink-0 overflow-hidden ${SIZE_CLASSES[size]}`}
       >
         <Image
           src="/ssa-logo.jpeg"

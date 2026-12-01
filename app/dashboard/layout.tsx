@@ -3,42 +3,31 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  LayoutDashboard,
-  FolderKanban,
-  Calculator,
-  ClipboardList,
-  Truck,
-  MapPin,
-  Users,
-  Wallet,
-  ShieldCheck,
-  LogOut,
-  Menu,
-  X,
-  Building2,
-  Bell,
-  Check,
-  ExternalLink,
-} from 'lucide-react';
+import { Menu, X, Check, ExternalLink } from 'lucide-react';
 import { ERPProvider, useERP } from '@/lib/erpContext';
 import { SSA_PORTAL_META, SSA_ROLE_LABELS } from '@/lib/businessModules';
-import { Badge, BrandLogo } from '@/components/ui';
+import {
+  Badge,
+  BrandLogo,
+  EPC_NAV_ICON_MAP,
+  EpcBeaconBellIcon,
+  EpcChevronLeftIcon,
+  EpcChevronRightIcon,
+  EpcCommandIcon,
+  EpcSignOutIcon,
+  EpcSitePinIcon,
+} from '@/components/ui';
 
-const iconMap: Record<string, React.ElementType> = {
-  LayoutDashboard,
-  FolderKanban,
-  Calculator,
-  ClipboardList,
-  Truck,
-  MapPin,
-  Users,
-  Wallet,
-  ShieldCheck,
-};
+function getInitials(name?: string): string {
+  if (!name) return 'OP';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
+}
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -67,12 +56,15 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   }, [refreshNotifications]);
 
   useEffect(() => {
-    if (!notifOpen) return;
+    if (!notifOpen && !mobileDrawerOpen) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setNotifOpen(false);
+      if (e.key === 'Escape') {
+        setNotifOpen(false);
+        setMobileDrawerOpen(false);
+      }
     };
     const handleClickOutside = (e: MouseEvent) => {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+      if (notifOpen && notifRef.current && !notifRef.current.contains(e.target as Node)) {
         setNotifOpen(false);
       }
     };
@@ -82,131 +74,257 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       document.removeEventListener('keydown', handleKey);
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [notifOpen]);
+  }, [notifOpen, mobileDrawerOpen]);
 
   const portalMeta = user ? SSA_PORTAL_META[user.role] : null;
 
   return (
-    <div className="flex h-screen bg-[var(--ssa-cream)] text-[var(--ssa-ink)] font-sans">
+    <div className="flex h-screen overflow-hidden bg-[#FBF9CA] text-[#161F12] font-sans">
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 bg-[var(--ssa-olive-deep)] border border-[var(--ssa-lemon)] text-[var(--ssa-cream)] rounded-xl"
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 bg-[#4A5D3B] text-[#FBF9CA] rounded-2xl shadow-[0_10px_28px_rgba(22,31,18,0.18)]"
         >
-          <span className="w-2.5 h-2.5 rounded-full bg-[var(--ssa-lemon)] shrink-0" aria-hidden="true" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#F2F098] shrink-0" aria-hidden="true" />
           <p className="text-sm font-medium">{toastMessage}</p>
           <button
             type="button"
             onClick={dismissToast}
             aria-label="Dismiss notification"
-            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--ssa-cream)] hover:bg-white/10 cursor-pointer"
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-[#FBF9CA] hover:bg-white/10 cursor-pointer"
           >
             <X size={16} aria-hidden="true" />
           </button>
         </div>
       )}
 
-      {/* 20% Primary Brand Sidebar (#7B9268) */}
-      <aside
-        className={`${
-          sidebarOpen ? 'w-68' : 'w-20'
-        } bg-[var(--ssa-olive)] text-[var(--ssa-ink)] border-r border-[var(--ssa-olive-deep)]/40 transition-all duration-200 flex flex-col shrink-0`}
-      >
-        <div className="h-16 flex items-center justify-between px-4 border-b border-[var(--ssa-olive-deep)]/25 shrink-0">
-          <BrandLogo
-            size="md"
-            tone="olive"
-            showWordmark={sidebarOpen}
-            subtitle={portalMeta ? portalMeta.badge : 'EPC Operations'}
-          />
-        </div>
-
-        <nav aria-label="Primary" className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {visibleModules.map((item) => {
-            const isActive =
-              item.href === '/dashboard'
-                ? pathname === '/dashboard'
-                : pathname.startsWith(item.href);
-            const IconComponent = iconMap[item.iconName] || LayoutDashboard;
-
-            return (
-              <Link
-                key={item.id}
-                href={item.href}
-                title={!sidebarOpen ? item.label : undefined}
-                className={`min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors relative ${
-                  isActive
-                    ? 'bg-[var(--ssa-lemon)] text-[var(--ssa-ink)] font-bold border border-[var(--ssa-olive-deep)]/35'
-                    : 'text-[var(--ssa-ink)] hover:bg-[var(--ssa-cream)]/35 font-medium'
-                }`}
+      {/* Desktop Floating Borderless Sidebar (20px radius on all 4 corners) */}
+      <div className="hidden lg:block sticky top-0 h-screen p-3 shrink-0">
+        <aside
+          aria-label="Desktop sidebar"
+          className={`h-full flex flex-col rounded-[20px] border-0 bg-[#7B9268] text-[#161F12] shadow-[0_10px_28px_rgba(22,31,18,0.10)] transition-all duration-200 ${
+            sidebarOpen ? 'w-[268px]' : 'w-[104px]'
+          }`}
+        >
+          {sidebarOpen ? (
+            <div className="px-4 pt-4 pb-3 flex items-center justify-between gap-2 shrink-0">
+              <BrandLogo
+                size="sm"
+                tone="olive"
+                showWordmark
+                subtitle={portalMeta ? portalMeta.badge : 'EPC Operations'}
+              />
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                aria-expanded={true}
+                aria-label="Collapse navigation sidebar"
+                title="Collapse sidebar"
+                className="h-9 w-9 rounded-xl bg-[#FBF9CA]/20 hover:bg-[#F2F098] text-[#161F12] transition-colors flex items-center justify-center shrink-0 cursor-pointer"
               >
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 top-2 bottom-2 w-1 bg-[var(--ssa-olive-deep)] rounded-r"
-                  />
-                )}
-                <IconComponent
-                  size={18}
-                  aria-hidden="true"
-                  className={`shrink-0 ${
-                    isActive ? 'text-[var(--ssa-olive-deep)]' : 'text-[var(--ssa-ink)]'
+                <EpcChevronLeftIcon size={18} />
+              </button>
+            </div>
+          ) : (
+            <div className="px-2.5 pt-3.5 pb-3 flex items-center justify-between gap-1.5 shrink-0">
+              <BrandLogo size="sm" tone="olive" showWordmark={false} />
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-expanded={false}
+                aria-label="Expand navigation sidebar"
+                title="Expand sidebar"
+                className="h-9 w-8 rounded-xl bg-[#FBF9CA]/22 hover:bg-[#F2F098] text-[#161F12] transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <EpcChevronRightIcon size={18} />
+              </button>
+            </div>
+          )}
+
+          <nav
+            aria-label="Primary"
+            className="flex-1 px-3 py-2 space-y-1.5 overflow-y-auto"
+          >
+            {visibleModules.map((item) => {
+              const isActive =
+                item.href === '/dashboard'
+                  ? pathname === '/dashboard'
+                  : pathname.startsWith(item.href);
+              const IconComponent = EPC_NAV_ICON_MAP[item.iconName] ?? EpcCommandIcon;
+
+              if (!sidebarOpen) {
+                return (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    title={item.label}
+                    aria-label={item.label}
+                    className={`h-11 w-11 mx-auto rounded-xl flex items-center justify-center transition-colors ${
+                      isActive
+                        ? 'bg-[#F2F098] text-[#161F12]'
+                        : 'text-[#161F12] hover:bg-[#FBF9CA]/28'
+                    }`}
+                  >
+                    <IconComponent size={22} />
+                  </Link>
+                );
+              }
+
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  className={`min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors ${
+                    isActive
+                      ? 'bg-[#F2F098] text-[#161F12] font-bold'
+                      : 'text-[#161F12] hover:bg-[#FBF9CA]/28 font-medium'
                   }`}
-                />
-                {sidebarOpen && (
+                >
+                  <IconComponent size={20} className="shrink-0" />
                   <div className="flex items-center justify-between w-full min-w-0">
                     <span className="text-sm truncate">{item.label}</span>
                     {item.badge && (
                       <span
-                        className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded tabular-nums shrink-0 ml-2 ${
+                        className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-md tabular-nums shrink-0 ml-2 ${
                           isActive
-                            ? 'bg-[var(--ssa-olive-deep)] text-[var(--ssa-cream)]'
-                            : 'bg-[var(--ssa-cream)]/70 text-[var(--ssa-ink)]'
+                            ? 'bg-[#4A5D3B] text-[#FBF9CA]'
+                            : 'bg-[#FBF9CA]/55 text-[#161F12]'
                         }`}
                       >
                         {item.badge}
                       </span>
                     )}
                   </div>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
+                </Link>
+              );
+            })}
+          </nav>
 
-        <div className="p-3 border-t border-[var(--ssa-olive-deep)]/25 shrink-0">
-          <button
-            type="button"
-            onClick={logout}
-            className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-[var(--ssa-ink)] hover:bg-[var(--ssa-cream)]/40 transition-colors cursor-pointer font-medium"
-          >
-            <LogOut size={18} className="shrink-0" aria-hidden="true" />
-            {sidebarOpen && <span className="text-sm">Sign Out</span>}
-          </button>
+          <div className="p-3 shrink-0">
+            {sidebarOpen ? (
+              <button
+                type="button"
+                onClick={logout}
+                className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-xl bg-[#FBF9CA]/16 hover:bg-[#F2F098] text-[#161F12] font-semibold transition-colors cursor-pointer"
+              >
+                <EpcSignOutIcon size={20} className="shrink-0" />
+                <span className="text-sm">Keluar</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={logout}
+                aria-label="Sign Out"
+                title="Keluar"
+                className="h-11 w-11 mx-auto rounded-xl flex items-center justify-center bg-[#FBF9CA]/16 hover:bg-[#F2F098] text-[#161F12] transition-colors cursor-pointer"
+              >
+                <EpcSignOutIcon size={20} />
+              </button>
+            )}
+          </div>
+        </aside>
+      </div>
+
+      {/* Mobile Floating Drawer */}
+      {mobileDrawerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileDrawerOpen(false);
+          }}
+          className="fixed inset-0 z-50 bg-[#161F12]/40 p-3 flex lg:hidden"
+        >
+          <aside className="w-[272px] max-w-[85vw] h-full flex flex-col rounded-[20px] border-0 bg-[#7B9268] text-[#161F12] shadow-[0_14px_34px_rgba(22,31,18,0.20)]">
+            <div className="px-4 pt-4 pb-3 flex items-center justify-between gap-2 shrink-0">
+              <BrandLogo
+                size="sm"
+                tone="olive"
+                showWordmark
+                subtitle={portalMeta ? portalMeta.badge : 'EPC Operations'}
+              />
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(false)}
+                aria-label="Close navigation menu"
+                className="h-11 w-11 rounded-xl bg-[#FBF9CA]/20 hover:bg-[#F2F098] text-[#161F12] flex items-center justify-center cursor-pointer"
+              >
+                <EpcChevronLeftIcon size={18} />
+              </button>
+            </div>
+
+            <nav aria-label="Mobile primary" className="flex-1 px-3 py-2 space-y-1.5 overflow-y-auto">
+              {visibleModules.map((item) => {
+                const isActive =
+                  item.href === '/dashboard'
+                    ? pathname === '/dashboard'
+                    : pathname.startsWith(item.href);
+                const IconComponent = EPC_NAV_ICON_MAP[item.iconName] ?? EpcCommandIcon;
+
+                return (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    onClick={() => setMobileDrawerOpen(false)}
+                    className={`min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors ${
+                      isActive
+                        ? 'bg-[#F2F098] text-[#161F12] font-bold'
+                        : 'text-[#161F12] hover:bg-[#FBF9CA]/28 font-medium'
+                    }`}
+                  >
+                    <IconComponent size={20} className="shrink-0" />
+                    <span className="text-sm truncate">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="p-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileDrawerOpen(false);
+                  void logout();
+                }}
+                className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-xl bg-[#FBF9CA]/16 hover:bg-[#F2F098] text-[#161F12] font-semibold transition-colors cursor-pointer"
+              >
+                <EpcSignOutIcon size={20} className="shrink-0" />
+                <span className="text-sm">Keluar</span>
+              </button>
+            </div>
+          </aside>
         </div>
-      </aside>
+      )}
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <header className="h-16 bg-[var(--ssa-surface)] border-b border-[var(--ssa-border)] px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="bg-transparent border-0 px-4 lg:px-6 pt-3 pb-2 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              aria-expanded={sidebarOpen}
-              aria-label="Toggle navigation sidebar"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] text-[var(--ssa-ink)] hover:border-[var(--ssa-olive)] hover:bg-[var(--ssa-sage-soft)] transition-colors cursor-pointer shrink-0"
+              onClick={() => setMobileDrawerOpen(true)}
+              aria-label="Open navigation menu"
+              className="lg:hidden h-11 w-11 rounded-2xl bg-[#FFFDF5]/95 border border-[#9CB687]/45 shadow-[0_3px_12px_rgba(22,31,18,0.05)] flex items-center justify-center text-[#161F12] hover:bg-[#F2F098]/50 transition-colors cursor-pointer shrink-0"
             >
               <Menu size={18} aria-hidden="true" />
             </button>
 
-            <div className="flex items-center gap-2 min-w-0">
-              <Building2
-                size={16}
-                className="text-[var(--ssa-olive-deep)] shrink-0 hidden sm:block"
-                aria-hidden="true"
-              />
+            {portalMeta && (
+              <div className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#FFFDF5]/95 border border-[#9CB687]/45 shadow-[0_3px_12px_rgba(22,31,18,0.05)] inline-flex items-center gap-2 max-w-full">
+                <span
+                  aria-hidden="true"
+                  className="w-2.5 h-2.5 rounded-full bg-[#F2F098] ring-1 ring-[#7B9268] shrink-0"
+                />
+                <span className="text-xs font-mono font-bold uppercase tracking-wide text-[#161F12] truncate">
+                  {portalMeta.portalName}
+                </span>
+              </div>
+            )}
+
+            <div className="min-h-[44px] px-3 py-1 rounded-2xl bg-[#FFFDF5]/95 border border-[#9CB687]/45 shadow-[0_3px_12px_rgba(22,31,18,0.05)] inline-flex items-center gap-2 min-w-0 max-w-full">
+              <EpcSitePinIcon size={18} className="text-[#4A5D3B] shrink-0" />
               <label htmlFor="global-project-select" className="sr-only">
                 Active Project
               </label>
@@ -215,7 +333,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                 value={activeProjectId}
                 onChange={(e) => setActiveProjectId(e.target.value)}
                 disabled={loading || projects.length === 0}
-                className="min-h-[44px] max-w-[200px] sm:max-w-xs lg:max-w-sm bg-[var(--ssa-surface-pure)] border border-[var(--ssa-border)] rounded-lg px-3 py-2 text-sm font-medium text-[var(--ssa-ink)] tabular-nums focus:border-[var(--ssa-olive-deep)] outline-none cursor-pointer"
+                className="min-h-[36px] max-w-[200px] sm:max-w-xs lg:max-w-sm bg-transparent border-0 text-sm font-medium text-[#161F12] tabular-nums focus:outline-none cursor-pointer truncate"
               >
                 {projects.length === 0 ? (
                   <option value="">Loading projects...</option>
@@ -230,8 +348,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            {/* Notification Bell Panel Trigger */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <div ref={notifRef} className="relative">
               <button
                 type="button"
@@ -242,32 +359,24 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                 }}
                 aria-expanded={notifOpen}
                 aria-label={`Notifications (${unreadNotificationsCount} unread)`}
-                className="min-w-[44px] min-h-[44px] px-2.5 flex items-center justify-center gap-1.5 rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] hover:border-[var(--ssa-olive)] text-[var(--ssa-ink)] transition-colors cursor-pointer relative"
+                className="min-w-[44px] h-11 px-3 rounded-2xl bg-[#FFFDF5]/95 border border-[#9CB687]/45 shadow-[0_3px_12px_rgba(22,31,18,0.05)] inline-flex items-center justify-center gap-1.5 text-[#161F12] hover:bg-[#F2F098]/50 transition-colors cursor-pointer"
               >
-                <Bell
-                  size={18}
-                  aria-hidden="true"
-                  className={
-                    unreadNotificationsCount > 0
-                      ? 'text-[var(--ssa-olive-deep)]'
-                      : 'text-[var(--ssa-ink-muted)]'
-                  }
-                />
+                <EpcBeaconBellIcon size={19} className="text-[#4A5D3B]" />
                 {unreadNotificationsCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-[var(--ssa-lemon)] border border-[var(--ssa-olive)] text-[var(--ssa-ink)] text-[11px] font-mono font-bold tabular-nums leading-none">
+                  <span className="px-1.5 py-0.5 rounded-md bg-[#F2F098] text-[#161F12] text-[11px] font-mono font-bold tabular-nums leading-none">
                     {unreadNotificationsCount}
                   </span>
                 )}
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-[var(--ssa-surface)] border border-[var(--ssa-border)] rounded-xl z-50 overflow-hidden">
-                  <div className="px-4 py-3 bg-[var(--ssa-olive-deep)] text-[var(--ssa-cream)] flex items-center justify-between">
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-[#FFFDF5] border border-[#9CB687]/45 rounded-[20px] shadow-[0_12px_32px_rgba(22,31,18,0.12)] z-50 overflow-hidden">
+                  <div className="px-4 py-3 bg-[#7B9268] text-[#161F12] flex items-center justify-between">
                     <div>
-                      <p className="text-xs font-mono uppercase tracking-wider text-[var(--ssa-lemon)]">
+                      <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#161F12]">
                         Portal Inbox · {user?.role ?? ''}
                       </p>
-                      <p className="text-sm font-semibold">
+                      <p className="text-sm font-semibold text-[#161F12]">
                         Notifications ({unreadNotificationsCount} unread)
                       </p>
                     </div>
@@ -275,16 +384,16 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                       <button
                         type="button"
                         onClick={() => markNotificationRead('all')}
-                        className="min-h-[36px] px-2.5 py-1 rounded bg-[var(--ssa-lemon)] text-[var(--ssa-ink)] text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                        className="min-h-[36px] px-2.5 py-1 rounded-xl bg-[#F2F098] text-[#161F12] text-xs font-semibold flex items-center gap-1 cursor-pointer"
                       >
                         <Check size={12} aria-hidden="true" /> Mark all read
                       </button>
                     )}
                   </div>
 
-                  <div className="max-h-96 overflow-y-auto divide-y divide-[var(--ssa-border)]">
+                  <div className="max-h-96 overflow-y-auto divide-y divide-[#9CB687]/30">
                     {notifications.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-[var(--ssa-ink-muted)]">
+                      <div className="p-6 text-center text-xs text-[#3F4D36]">
                         Belum ada notifikasi atau pengingat divisi saat ini.
                       </div>
                     ) : (
@@ -292,19 +401,17 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                         <div
                           key={n.id}
                           className={`p-3.5 text-sm transition-colors ${
-                            n.isRead ? 'bg-[var(--ssa-surface)]' : 'bg-[var(--ssa-lemon)]/25'
+                            n.isRead ? 'bg-[#FFFDF5]' : 'bg-[#F2F098]/30'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <Badge variant={n.isRead ? 'neutral' : 'lemon'}>{n.type}</Badge>
-                            <span className="text-[11px] font-mono text-[var(--ssa-ink-muted)] tabular-nums">
+                            <span className="text-[11px] font-mono text-[#3F4D36] tabular-nums">
                               {n.createdAt.slice(0, 16).replace('T', ' ')}
                             </span>
                           </div>
-                          <p className="font-semibold text-[var(--ssa-ink)] mt-1.5 text-xs">
-                            {n.title}
-                          </p>
-                          <p className="text-xs text-[var(--ssa-ink-muted)] mt-0.5 leading-relaxed">
+                          <p className="font-semibold text-[#161F12] mt-1.5 text-xs">{n.title}</p>
+                          <p className="text-xs text-[#3F4D36] mt-0.5 leading-relaxed">
                             {n.message}
                           </p>
                           <div className="mt-2 flex items-center justify-between gap-2">
@@ -314,7 +421,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                                 if (!n.isRead) markNotificationRead(n.id);
                                 setNotifOpen(false);
                               }}
-                              className="text-xs font-semibold text-[var(--ssa-olive-deep)] hover:underline inline-flex items-center gap-1"
+                              className="text-xs font-semibold text-[#4A5D3B] hover:underline inline-flex items-center gap-1"
                             >
                               <span>Buka Modul</span>
                               <ExternalLink size={12} aria-hidden="true" />
@@ -323,7 +430,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                               <button
                                 type="button"
                                 onClick={() => markNotificationRead(n.id)}
-                                className="text-[11px] font-mono text-[var(--ssa-ink-muted)] hover:text-[var(--ssa-ink)] cursor-pointer"
+                                className="text-[11px] font-mono text-[#3F4D36] hover:text-[#161F12] cursor-pointer"
                               >
                                 Mark read
                               </button>
@@ -337,29 +444,30 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
-            {user && portalMeta ? (
-              <div className="flex items-center gap-3">
-                <div className="text-right hidden md:block">
-                  <p className="text-sm font-semibold text-[var(--ssa-ink)] leading-tight">
-                    {user.fullName}
-                  </p>
-                  <p className="text-xs font-mono text-[var(--ssa-ink-muted)]">
+            {user ? (
+              <div className="min-h-[44px] pl-1.5 pr-3.5 py-1 rounded-2xl bg-[#FFFDF5]/95 border border-[#9CB687]/45 shadow-[0_3px_12px_rgba(22,31,18,0.05)] inline-flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="w-8 h-8 rounded-xl bg-[#7B9268] text-[#161F12] font-mono text-xs font-bold flex items-center justify-center shrink-0"
+                >
+                  {getInitials(user.fullName)}
+                </span>
+                <div className="hidden sm:block leading-tight">
+                  <p className="text-xs font-bold text-[#161F12]">{user.fullName}</p>
+                  <p className="text-[11px] font-mono text-[#3F4D36]">
                     {SSA_ROLE_LABELS[user.role]}
                   </p>
                 </div>
-                <Badge variant="olive" className="py-1.5">
-                  {portalMeta.portalName}
-                </Badge>
               </div>
             ) : (
-              <span className="text-xs font-mono text-[var(--ssa-ink-muted)]">
+              <div className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#FFFDF5]/95 border border-[#9CB687]/45 text-xs font-mono text-[#3F4D36] inline-flex items-center">
                 Loading session...
-              </span>
+              </div>
             )}
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <main className="flex-1 overflow-y-auto px-4 lg:px-6 py-4">
           <div className="max-w-7xl mx-auto">{children}</div>
         </main>
       </div>
