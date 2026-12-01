@@ -7,13 +7,28 @@ import {
   CheckCircle2,
   XCircle,
   Award,
-  X,
-  AlertCircle,
   ShieldCheck,
   Lock,
 } from 'lucide-react';
 import { useERP } from '@/lib/erpContext';
 import { formatIdr } from '@/lib/format';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Table,
+  TableContainer,
+  Td,
+  Textarea,
+  Th,
+  Thead,
+} from '@/components/ui';
 
 interface SupplierRef {
   id: string;
@@ -53,13 +68,16 @@ interface PurchaseRequestRow {
   vendorQuotes: VendorQuoteRow[];
 }
 
-const PR_STATUS_STYLE: Record<PurchaseRequestRow['status'], string> = {
-  DRAFT: 'bg-[#F7F6F2] text-[#1E242B] border-[#D6D8DC]',
-  OPEN_BIDDING: 'bg-amber-50 text-amber-900 border-amber-300',
-  PENDING_APPROVAL: 'bg-sky-50 text-sky-900 border-sky-300',
-  PO_ISSUED: 'bg-emerald-50 text-emerald-900 border-emerald-300',
-  REJECTED: 'bg-red-50 text-red-900 border-red-300',
-  COMPLETED: 'bg-[#1E242B] text-white border-[#1E242B]',
+const PR_STATUS_VARIANT: Record<
+  PurchaseRequestRow['status'],
+  'neutral' | 'warning' | 'lemon' | 'success' | 'danger' | 'olive'
+> = {
+  DRAFT: 'neutral',
+  OPEN_BIDDING: 'warning',
+  PENDING_APPROVAL: 'lemon',
+  PO_ISSUED: 'success',
+  REJECTED: 'danger',
+  COMPLETED: 'olive',
 };
 
 export default function ProcurementPage() {
@@ -124,45 +142,11 @@ export default function ProcurementPage() {
   }, [activeProjectId, showAllProjects]);
 
   useEffect(() => {
-    let cancelled = false;
-    const query =
-      !showAllProjects && activeProjectId
-        ? `?projectId=${encodeURIComponent(activeProjectId)}`
-        : '';
-
-    Promise.all([
-      fetch(`/api/procurement${query}`, { credentials: 'include' }),
-      fetch('/api/suppliers', { credentials: 'include' }),
-    ])
-      .then(async ([prRes, supRes]) => {
-        if (cancelled) return;
-        if (prRes.ok) {
-          const data = await prRes.json();
-          setPrs(data.purchaseRequests ?? []);
-        }
-        if (supRes.ok) {
-          const sData = await supRes.json();
-          const loadedSups: SupplierRef[] = sData.suppliers ?? [];
-          setSuppliers(loadedSups);
-          if (loadedSups.length > 0) {
-            setQuoteForm((prev) => ({
-              ...prev,
-              supplierId: prev.supplierId || loadedSups[0].id,
-            }));
-          }
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setErrorMsg('Failed to load procurement records.');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [activeProjectId, showAllProjects]);
+    const timer = setTimeout(() => {
+      void loadData();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadData]);
 
   const handleSubmitQuote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -254,70 +238,53 @@ export default function ProcurementPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-[#525B66]">
-            Supply Chain & 2-Stage DOA Governance ·{' '}
-            {showAllProjects ? 'All Projects' : activeProject?.code ?? 'Active Project'}
-          </p>
-          <h2 className="text-2xl font-bold text-[#1E242B] mt-0.5 flex items-center gap-2">
-            <ClipboardList size={22} className="text-[#C2410C]" />
-            <span>Procurement, Bidding Matrix & DOA PO Approval</span>
-          </h2>
-        </div>
+      <PageHeader
+        kicker={`Supply Chain & 2-Stage DOA Governance · ${
+          showAllProjects ? 'All Projects' : activeProject?.code ?? 'Active Project'
+        }`}
+        title="Procurement, Bidding Matrix & DOA PO Approval"
+        icon={<ClipboardList size={18} />}
+        actions={
+          <Button variant="outline" onClick={() => setShowAllProjects((prev) => !prev)}>
+            {showAllProjects ? `Filter: ${activeProject?.code ?? 'Current'}` : 'Show All Projects'}
+          </Button>
+        }
+      />
 
-        <button
-          type="button"
-          onClick={() => setShowAllProjects((prev) => !prev)}
-          className="min-h-[44px] px-4 py-2 rounded-lg border border-[#D6D8DC] bg-[#FFFFFF] hover:border-[#C2410C] text-sm font-medium text-[#1E242B] cursor-pointer"
-        >
-          {showAllProjects ? `Filter: ${activeProject?.code ?? 'Current'}` : 'Show All Projects'}
-        </button>
-      </div>
-
-      {/* Segregation of Duties & DOA Policy Bar */}
-      <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2.5 text-[#1E242B]">
-          <ShieldCheck size={18} className="text-[#C2410C] shrink-0" />
+      <Card className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2.5 text-[var(--ssa-ink)]">
+          <ShieldCheck
+            size={18}
+            className="text-[var(--ssa-olive-deep)] shrink-0"
+            aria-hidden="true"
+          />
           <span>
             <strong>Segregation of Duties (DOA):</strong> Procurement hanya memilih kandidat pemenang (
             <span className="font-mono">PENDING_APPROVAL</span>). Persetujuan PO ditentukan otomatis
             berdasarkan nilai penawaran.
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2 font-mono">
-          <span className="px-2.5 py-1 rounded bg-[#F7F6F2] border border-[#D6D8DC] text-[#1E242B]">
-            &lt; Rp 500 Jt: HR_ADMIN / DIRECTOR
-          </span>
-          <span className="px-2.5 py-1 rounded bg-[#1E242B] text-white">
-            &gt;= Rp 500 Jt: DIRECTOR ONLY
-          </span>
+        <div className="flex flex-wrap items-center gap-2 font-mono shrink-0">
+          <Badge variant="sage">&lt; Rp 500 Jt: HR_ADMIN / DIRECTOR</Badge>
+          <Badge variant="olive">&gt;= Rp 500 Jt: DIRECTOR ONLY</Badge>
         </div>
-      </div>
+      </Card>
 
-      {errorMsg && (
-        <div
-          role="alert"
-          className="flex items-center gap-2.5 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
-        >
-          <AlertCircle size={18} className="shrink-0 text-red-700" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
+      {errorMsg && <Alert variant="danger">{errorMsg}</Alert>}
 
       {loading ? (
-        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-10 text-center text-sm text-[#525B66]">
-          Loading Purchase Requests & Vendor Quotes...
-        </div>
+        <Card className="p-10 text-center text-sm text-[var(--ssa-ink-muted)]">
+          Loading Purchase Requests &amp; Vendor Quotes...
+        </Card>
       ) : prs.length === 0 ? (
-        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-8 text-center">
-          <p className="text-sm font-semibold text-[#1E242B]">
+        <Card className="p-8 text-center">
+          <p className="text-sm font-semibold text-[var(--ssa-ink)]">
             No Purchase Requests for {showAllProjects ? 'any project' : activeProject?.code}.
           </p>
-          <p className="text-xs text-[#525B66] mt-1">
+          <p className="text-xs text-[var(--ssa-ink-muted)] mt-1">
             Approve a multi-division BoQ and click &ldquo;Convert to Purchase Request&rdquo; to initiate vendor bidding.
           </p>
-        </div>
+        </Card>
       ) : (
         <div className="space-y-6">
           {prs.map((pr) => {
@@ -329,86 +296,68 @@ export default function ProcurementPage() {
             const isExecTier = pr.approvalTier === 'EXECUTIVE_OVER_500M';
             const canApproveThisPr =
               user?.role === 'DIRECTOR' || (user?.role === 'HR_ADMIN' && !isExecTier);
-            const canBidOrRebid =
-              pr.status === 'OPEN_BIDDING' || pr.status === 'REJECTED';
+            const canBidOrRebid = pr.status === 'OPEN_BIDDING' || pr.status === 'REJECTED';
 
             return (
-              <div
-                key={pr.id}
-                className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl overflow-hidden"
-              >
-                <div className="p-5 border-b border-[#D6D8DC] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <Card key={pr.id} className="overflow-hidden">
+                <div className="p-5 border-b border-[var(--ssa-border)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded bg-[#1E242B] text-white tabular-nums">
-                        {pr.prNumber}
-                      </span>
-                      <span
-                        className={`text-xs font-mono font-semibold px-2.5 py-0.5 rounded border ${PR_STATUS_STYLE[pr.status]}`}
-                      >
-                        {pr.status}
-                      </span>
+                      <Badge variant="olive">{pr.prNumber}</Badge>
+                      <Badge variant={PR_STATUS_VARIANT[pr.status]}>{pr.status}</Badge>
                       {pr.approvalTier && (
-                        <span
-                          className={`text-[11px] font-mono font-semibold px-2 py-0.5 rounded border ${
-                            isExecTier
-                              ? 'bg-[#1E242B] text-white border-[#1E242B]'
-                              : 'bg-[#F7F6F2] text-[#1E242B] border-[#D6D8DC]'
-                          }`}
-                        >
+                        <Badge variant={isExecTier ? 'olive' : 'sage'}>
                           {isExecTier ? 'DOA: EXECUTIVE (>= Rp 500 Jt)' : 'DOA: STANDARD (< Rp 500 Jt)'}
-                        </span>
+                        </Badge>
                       )}
-                      <span className="text-xs font-mono text-[#525B66]">{pr.project.code}</span>
+                      <span className="text-xs font-mono text-[var(--ssa-ink-muted)]">
+                        {pr.project.code}
+                      </span>
                     </div>
-                    <h3 className="text-base font-bold text-[#1E242B] mt-2">{pr.title}</h3>
+                    <h3 className="text-base font-bold text-[var(--ssa-ink)] mt-2">{pr.title}</h3>
                     {pr.boqHeader && (
-                      <p className="text-xs text-[#525B66] mt-0.5">
+                      <p className="text-xs text-[var(--ssa-ink-muted)] mt-0.5">
                         Source BoQ: {pr.boqHeader.title} (v{pr.boqHeader.version})
                       </p>
                     )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
-                    <div className="bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-4 py-2 text-right">
-                      <span className="block text-[11px] font-medium text-[#525B66]">
+                    <div className="bg-[var(--ssa-sage-soft)] border border-[var(--ssa-sage)] rounded-lg px-4 py-2 text-right">
+                      <span className="block text-[11px] font-medium text-[var(--ssa-ink-muted)]">
                         BoQ Budget Ceiling
                       </span>
-                      <span className="text-base font-bold text-[#1E242B] font-mono tabular-nums">
+                      <span className="text-base font-bold text-[var(--ssa-ink)] font-mono tabular-nums">
                         {formatIdr(pr.totalEstimate)}
                       </span>
                     </div>
 
                     {canManageQuotes && canBidOrRebid && (
-                      <button
-                        type="button"
-                        onClick={() => setQuoteModalPr(pr)}
-                        className="min-h-[44px] px-4 py-2 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg flex items-center gap-2 cursor-pointer"
-                      >
-                        <Plus size={16} />
+                      <Button variant="primary" onClick={() => setQuoteModalPr(pr)}>
+                        <Plus size={16} aria-hidden="true" />
                         <span>Add Vendor Quote</span>
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
 
-                {/* DOA Approval Queue Banner */}
                 {pr.status === 'PENDING_APPROVAL' && selectedQuote && (
-                  <div className="px-5 py-4 bg-sky-50/70 border-b border-sky-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="px-5 py-4 bg-[var(--ssa-lemon)]/35 border-b border-[var(--ssa-olive)] flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                      <p className="text-xs font-mono font-bold uppercase text-sky-900">
+                      <p className="text-xs font-mono font-bold uppercase text-[var(--ssa-olive-deep)]">
                         Menunggu Persetujuan DOA · Diajukan oleh{' '}
                         {pr.requestedBy?.fullName ?? 'Procurement'}
                       </p>
-                      <p className="text-sm font-semibold text-[#1E242B] mt-0.5">
-                        Kandidat Pemenang: {selectedQuote.supplier.name} —{' '}
+                      <p className="text-sm font-semibold text-[var(--ssa-ink)] mt-0.5">
+                        Kandidat Pemenang: {selectedQuote.supplier.name} (
                         <span className="font-mono tabular-nums">
                           {formatIdr(selectedQuote.quotedAmount)}
                         </span>
+                        )
                       </p>
                       {isExecTier && user?.role === 'HR_ADMIN' && (
-                        <p className="text-xs text-[#C2410C] font-semibold mt-1 flex items-center gap-1.5">
-                          <Lock size={13} />
+                        <p className="text-xs text-[var(--ssa-danger)] font-semibold mt-1 flex items-center gap-1.5">
+                          <Lock size={13} aria-hidden="true" />
                           <span>
                             DOA Guard: PO &gt;= Rp 500 Juta wajib disetujui Project Director (DIRECTOR).
                           </span>
@@ -420,35 +369,33 @@ export default function ProcurementPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         {canApproveThisPr ? (
                           <>
-                            <button
-                              type="button"
+                            <Button
+                              variant="primary"
                               disabled={busyId !== null}
                               onClick={() => {
                                 setDecisionModal({ pr, decision: 'APPROVE' });
                                 setDecisionNotes('');
                               }}
-                              className="min-h-[44px] px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer"
                             >
-                              <CheckCircle2 size={15} />
+                              <CheckCircle2 size={15} aria-hidden="true" />
                               <span>Approve PO</span>
-                            </button>
-                            <button
-                              type="button"
+                            </Button>
+                            <Button
+                              variant="danger"
                               disabled={busyId !== null}
                               onClick={() => {
                                 setDecisionModal({ pr, decision: 'REJECT' });
                                 setDecisionNotes('');
                               }}
-                              className="min-h-[44px] px-4 py-2 border border-red-300 bg-white text-red-800 hover:bg-red-50 text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer"
                             >
-                              <XCircle size={15} />
+                              <XCircle size={15} aria-hidden="true" />
                               <span>Reject PO</span>
-                            </button>
+                            </Button>
                           </>
                         ) : (
-                          <span className="px-3 py-2 rounded-lg bg-[#FFFFFF] border border-[#D6D8DC] text-xs font-mono text-[#525B66] inline-flex items-center gap-1.5">
-                            <Lock size={13} /> Director Approval Only
-                          </span>
+                          <Badge variant="neutral" className="py-2">
+                            <Lock size={13} aria-hidden="true" /> Director Approval Only
+                          </Badge>
                         )}
                       </div>
                     )}
@@ -456,37 +403,39 @@ export default function ProcurementPage() {
                 )}
 
                 {(pr.status === 'PO_ISSUED' || pr.status === 'REJECTED') && pr.approvedBy && (
-                  <div className="px-5 py-3 bg-[#F7F6F2] border-b border-[#D6D8DC] text-xs flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[#1E242B]">
+                  <div className="px-5 py-3 bg-[var(--ssa-sage-soft)] border-b border-[var(--ssa-border)] text-xs flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[var(--ssa-ink)]">
                       {pr.status === 'PO_ISSUED' ? 'PO Approved by' : 'PO Rejected by'}{' '}
                       <strong>{pr.approvedBy.fullName}</strong> ({pr.approvedBy.role})
                       {pr.approvedAt ? ` · ${pr.approvedAt.slice(0, 16).replace('T', ' ')}` : ''}
                     </span>
                     {pr.approvalNotes && (
-                      <span className="text-[#525B66]">Note: {pr.approvalNotes}</span>
+                      <span className="text-[var(--ssa-ink-muted)]">Note: {pr.approvalNotes}</span>
                     )}
                   </div>
                 )}
 
-                {/* Vendor Comparison Matrix */}
-                <div tabIndex={0} role="region" aria-label={`Vendor Quotes for ${pr.prNumber}`} className="overflow-x-auto">
-                  {pr.vendorQuotes.length === 0 ? (
-                    <div className="p-6 text-sm text-[#525B66]">
-                      No vendor quotations submitted yet. Add quotes from qualified EPC suppliers to compare bids.
-                    </div>
-                  ) : (
-                    <table className="w-full text-sm text-left">
-                      <thead className="bg-[#F7F6F2] border-b border-[#D6D8DC] text-xs font-mono uppercase text-[#525B66]">
+                {pr.vendorQuotes.length === 0 ? (
+                  <div className="p-6 text-sm text-[var(--ssa-ink-muted)]">
+                    No vendor quotations submitted yet. Add quotes from qualified EPC suppliers to compare bids.
+                  </div>
+                ) : (
+                  <TableContainer
+                    label={`Vendor Quotes for ${pr.prNumber}`}
+                    className="border-0 rounded-none"
+                  >
+                    <Table>
+                      <Thead>
                         <tr>
-                          <th scope="col" className="px-4 py-3">Supplier</th>
-                          <th scope="col" className="px-4 py-3">Payment Terms</th>
-                          <th scope="col" className="px-4 py-3 text-right">Quoted Amount (IDR)</th>
-                          <th scope="col" className="px-4 py-3 text-right">Variance vs Budget</th>
-                          <th scope="col" className="px-4 py-3 text-right">Lead Time</th>
-                          <th scope="col" className="px-4 py-3 text-right">Decision</th>
+                          <Th>Supplier</Th>
+                          <Th>Payment Terms</Th>
+                          <Th numeric>Quoted Amount (IDR)</Th>
+                          <Th numeric>Variance vs Budget</Th>
+                          <Th numeric>Lead Time</Th>
+                          <Th numeric>Decision</Th>
                         </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#D6D8DC]">
+                      </Thead>
+                      <tbody className="divide-y divide-[var(--ssa-border)]">
                         {pr.vendorQuotes.map((q) => {
                           const variance = q.quotedAmount - pr.totalEstimate;
                           const variancePct =
@@ -500,280 +449,210 @@ export default function ProcurementPage() {
                           return (
                             <tr
                               key={q.id}
-                              className={q.isSelected ? 'bg-emerald-50/50' : 'hover:bg-[#F7F6F2]/60'}
+                              className={
+                                q.isSelected
+                                  ? 'bg-[var(--ssa-lemon)]/25'
+                                  : 'hover:bg-[var(--ssa-sage-soft)]/40'
+                              }
                             >
-                              <td className="px-4 py-3.5">
+                              <Td>
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="font-semibold text-[#1E242B]">
+                                  <span className="font-semibold text-[var(--ssa-ink)]">
                                     {q.supplier.name}
                                   </span>
-                                  {isLowest && (
-                                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
-                                      LOWEST COST
-                                    </span>
-                                  )}
+                                  {isLowest && <Badge variant="success">LOWEST COST</Badge>}
                                   {q.isSelected && (
-                                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#1E242B] text-white flex items-center gap-1">
-                                      <CheckCircle2 size={11} />
+                                    <Badge variant="olive">
+                                      <CheckCircle2 size={11} aria-hidden="true" />
                                       {pr.status === 'PENDING_APPROVAL'
                                         ? 'NOMINATED'
                                         : pr.status === 'PO_ISSUED'
                                         ? 'AWARDED'
                                         : 'SELECTED'}
-                                    </span>
+                                    </Badge>
                                   )}
                                 </div>
                                 {q.notes && (
-                                  <p className="text-xs text-[#525B66] mt-0.5">{q.notes}</p>
+                                  <p className="text-xs text-[var(--ssa-ink-muted)] mt-0.5">
+                                    {q.notes}
+                                  </p>
                                 )}
-                              </td>
-                              <td className="px-4 py-3.5 text-xs font-mono text-[#525B66]">
+                              </Td>
+                              <Td className="text-xs font-mono text-[var(--ssa-ink-muted)]">
                                 {q.supplier.paymentTerms ?? 'NET 30'}
-                              </td>
-                              <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-[#1E242B]">
+                              </Td>
+                              <Td numeric className="font-semibold text-[var(--ssa-ink)]">
                                 {formatIdr(q.quotedAmount)}
-                              </td>
-                              <td className="px-4 py-3.5 text-right font-mono text-xs tabular-nums">
+                              </Td>
+                              <Td numeric className="text-xs">
                                 <span
                                   className={
                                     variance <= 0
-                                      ? 'text-emerald-800 font-semibold'
-                                      : 'text-[#C2410C] font-semibold'
+                                      ? 'text-[#166534] font-semibold'
+                                      : 'text-[var(--ssa-danger)] font-semibold'
                                   }
                                 >
                                   {variance > 0 ? '+' : ''}
                                   {variancePct}%
                                 </span>
-                              </td>
-                              <td className="px-4 py-3.5 text-right font-mono tabular-nums text-[#1E242B]">
+                              </Td>
+                              <Td numeric className="text-[var(--ssa-ink)]">
                                 {q.leadTimeDays} days
-                              </td>
-                              <td className="px-4 py-3.5 text-right">
+                              </Td>
+                              <Td numeric>
                                 {canBidOrRebid && canSubmitWinner ? (
-                                  <button
-                                    type="button"
+                                  <Button
+                                    variant="primary"
+                                    size="sm"
                                     disabled={busyId !== null}
+                                    loading={busyId === q.id}
                                     onClick={() => handleSubmitWinnerForApproval(pr.id, q.id)}
-                                    className="min-h-[44px] px-3.5 py-2 bg-[#1E242B] hover:bg-[#C2410C] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                                    className="min-h-[44px]"
                                   >
-                                    <Award size={14} />
+                                    <Award size={14} aria-hidden="true" />
                                     <span>
                                       {busyId === q.id
                                         ? 'Submitting...'
                                         : `Submit Winner (${rowDoaLabel})`}
                                     </span>
-                                  </button>
+                                  </Button>
                                 ) : q.isSelected ? (
-                                  <span className="text-xs font-mono font-semibold text-[#1E242B]">
+                                  <span className="text-xs font-mono font-semibold text-[var(--ssa-ink)]">
                                     {pr.status}
                                   </span>
                                 ) : (
-                                  <span className="text-xs text-[#525B66]">—</span>
+                                  <span className="text-xs text-[var(--ssa-ink-muted)]">-</span>
                                 )}
-                              </td>
+                              </Td>
                             </tr>
                           );
                         })}
                       </tbody>
-                    </table>
-                  )}
-                </div>
-              </div>
+                    </Table>
+                  </TableContainer>
+                )}
+              </Card>
             );
           })}
         </div>
       )}
 
-      {/* Add Vendor Quote Modal */}
-      {quoteModalPr && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="quote-modal-title"
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
-        >
-          <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl w-full max-w-md p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#D6D8DC]">
-              <div>
-                <h3 id="quote-modal-title" className="text-base font-bold text-[#1E242B]">
-                  Submit Vendor Quote
-                </h3>
-                <p className="text-xs font-mono text-[#525B66]">{quoteModalPr.prNumber}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setQuoteModalPr(null)}
-                aria-label="Close quote modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#525B66] hover:text-[#1E242B] cursor-pointer"
+      <Modal
+        open={Boolean(quoteModalPr)}
+        onClose={() => setQuoteModalPr(null)}
+        title="Submit Vendor Quote"
+        subtitle={quoteModalPr?.prNumber}
+        maxWidthClass="max-w-md"
+      >
+        {quoteModalPr && (
+          <form onSubmit={handleSubmitQuote} className="space-y-4">
+            <Field id="quote-supplier" label="Supplier">
+              <Select
+                id="quote-supplier"
+                value={quoteForm.supplierId}
+                onChange={(e) => setQuoteForm({ ...quoteForm, supplierId: e.target.value })}
+                required
               >
-                <X size={18} />
-              </button>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    [{s.code}] {s.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+
+            <Field id="quote-amount" label="Quoted Amount (IDR)">
+              <Input
+                id="quote-amount"
+                type="number"
+                min="1"
+                step="1000"
+                value={quoteForm.quotedAmount}
+                onChange={(e) => setQuoteForm({ ...quoteForm, quotedAmount: e.target.value })}
+                placeholder={String(quoteModalPr.totalEstimate)}
+                className="font-mono tabular-nums"
+                required
+              />
+            </Field>
+
+            <Field id="quote-leadtime" label="Lead Time (Days)">
+              <Input
+                id="quote-leadtime"
+                type="number"
+                min="1"
+                max="365"
+                value={quoteForm.leadTimeDays}
+                onChange={(e) => setQuoteForm({ ...quoteForm, leadTimeDays: e.target.value })}
+                className="font-mono tabular-nums"
+                required
+              />
+            </Field>
+
+            <Field id="quote-notes" label="Notes">
+              <Input
+                id="quote-notes"
+                type="text"
+                value={quoteForm.notes}
+                onChange={(e) => setQuoteForm({ ...quoteForm, notes: e.target.value })}
+                placeholder="Delivery terms, mill cert, warranty"
+              />
+            </Field>
+
+            <div className="pt-2 flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setQuoteModalPr(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={busyId === 'quote-submit'}>
+                {busyId === 'quote-submit' ? 'Saving...' : 'Save Quote'}
+              </Button>
             </div>
+          </form>
+        )}
+      </Modal>
 
-            <form onSubmit={handleSubmitQuote} className="mt-4 space-y-4">
-              <div>
-                <label htmlFor="quote-supplier" className="block text-xs font-medium text-[#1E242B] mb-1">
-                  Supplier
-                </label>
-                <select
-                  id="quote-supplier"
-                  value={quoteForm.supplierId}
-                  onChange={(e) => setQuoteForm({ ...quoteForm, supplierId: e.target.value })}
-                  className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm text-[#1E242B]"
-                  required
-                >
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      [{s.code}] {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+      <Modal
+        open={Boolean(decisionModal)}
+        onClose={() => setDecisionModal(null)}
+        title={
+          decisionModal?.decision === 'APPROVE' ? 'Confirm PO DOA Approval' : 'Reject Nominated PO'
+        }
+        subtitle={
+          decisionModal ? `${decisionModal.pr.prNumber} · ${decisionModal.pr.approvalTier}` : undefined
+        }
+        maxWidthClass="max-w-md"
+      >
+        {decisionModal && (
+          <form onSubmit={handleDoaDecision} className="space-y-4">
+            <Field id="doa-notes" label="Approval / Rejection Notes">
+              <Textarea
+                id="doa-notes"
+                rows={3}
+                value={decisionNotes}
+                onChange={(e) => setDecisionNotes(e.target.value)}
+                placeholder={
+                  decisionModal.decision === 'APPROVE'
+                    ? 'Harga dalam pagu BoQ, terbitkan PO ke vendor.'
+                    : 'Alasan penolakan / minta negosiasi harga ulang.'
+                }
+                required={decisionModal.decision === 'REJECT'}
+              />
+            </Field>
 
-              <div>
-                <label htmlFor="quote-amount" className="block text-xs font-medium text-[#1E242B] mb-1">
-                  Quoted Amount (IDR)
-                </label>
-                <input
-                  id="quote-amount"
-                  type="number"
-                  min="1"
-                  step="1000"
-                  value={quoteForm.quotedAmount}
-                  onChange={(e) => setQuoteForm({ ...quoteForm, quotedAmount: e.target.value })}
-                  placeholder={String(quoteModalPr.totalEstimate)}
-                  className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono tabular-nums text-[#1E242B]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label htmlFor="quote-leadtime" className="block text-xs font-medium text-[#1E242B] mb-1">
-                  Lead Time (Days)
-                </label>
-                <input
-                  id="quote-leadtime"
-                  type="number"
-                  min="1"
-                  max="365"
-                  value={quoteForm.leadTimeDays}
-                  onChange={(e) => setQuoteForm({ ...quoteForm, leadTimeDays: e.target.value })}
-                  className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono tabular-nums text-[#1E242B]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label htmlFor="quote-notes" className="block text-xs font-medium text-[#1E242B] mb-1">
-                  Notes
-                </label>
-                <input
-                  id="quote-notes"
-                  type="text"
-                  value={quoteForm.notes}
-                  onChange={(e) => setQuoteForm({ ...quoteForm, notes: e.target.value })}
-                  placeholder="Delivery terms, mill cert, warranty"
-                  className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm text-[#1E242B]"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setQuoteModalPr(null)}
-                  className="min-h-[44px] px-4 rounded-lg border border-[#D6D8DC] text-sm font-medium text-[#1E242B] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={busyId === 'quote-submit'}
-                  className="min-h-[44px] px-5 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg cursor-pointer"
-                >
-                  {busyId === 'quote-submit' ? 'Saving...' : 'Save Quote'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* DOA PO Approval / Rejection Modal */}
-      {decisionModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="doa-modal-title"
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
-        >
-          <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl w-full max-w-md p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#D6D8DC]">
-              <div>
-                <h3 id="doa-modal-title" className="text-base font-bold text-[#1E242B]">
-                  {decisionModal.decision === 'APPROVE'
-                    ? 'Confirm PO DOA Approval'
-                    : 'Reject Nominated PO'}
-                </h3>
-                <p className="text-xs font-mono text-[#525B66]">
-                  {decisionModal.pr.prNumber} · {decisionModal.pr.approvalTier}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDecisionModal(null)}
-                aria-label="Close DOA modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#525B66] hover:text-[#1E242B] cursor-pointer"
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setDecisionModal(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant={decisionModal.decision === 'APPROVE' ? 'primary' : 'danger'}
+                disabled={busyId !== null}
               >
-                <X size={18} />
-              </button>
+                {decisionModal.decision === 'APPROVE' ? 'Approve & Issue PO' : 'Confirm Reject PO'}
+              </Button>
             </div>
-
-            <form onSubmit={handleDoaDecision} className="mt-4 space-y-4">
-              <div>
-                <label htmlFor="doa-notes" className="block text-xs font-medium text-[#1E242B] mb-1">
-                  Approval / Rejection Notes
-                </label>
-                <textarea
-                  id="doa-notes"
-                  rows={3}
-                  value={decisionNotes}
-                  onChange={(e) => setDecisionNotes(e.target.value)}
-                  placeholder={
-                    decisionModal.decision === 'APPROVE'
-                      ? 'Harga dalam pagu BoQ, terbitkan PO ke vendor.'
-                      : 'Alasan penolakan / minta negosiasi harga ulang.'
-                  }
-                  className="w-full bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg p-3 text-sm text-[#1E242B]"
-                  required={decisionModal.decision === 'REJECT'}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDecisionModal(null)}
-                  className="min-h-[44px] px-4 rounded-lg border border-[#D6D8DC] text-sm font-medium text-[#1E242B] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={busyId !== null}
-                  className={`min-h-[44px] px-5 text-white font-semibold text-sm rounded-lg cursor-pointer ${
-                    decisionModal.decision === 'APPROVE'
-                      ? 'bg-emerald-700 hover:bg-emerald-800'
-                      : 'bg-red-700 hover:bg-red-800'
-                  }`}
-                >
-                  {decisionModal.decision === 'APPROVE'
-                    ? 'Approve & Issue PO'
-                    : 'Confirm Reject PO'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }

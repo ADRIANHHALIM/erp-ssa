@@ -1,16 +1,22 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  Wallet,
-  Play,
-  Send,
-  Download,
-  Lock,
-  AlertCircle,
-} from 'lucide-react';
+import { Wallet, Play, Send, Download, Lock } from 'lucide-react';
 import { useERP } from '@/lib/erpContext';
 import { formatIdr } from '@/lib/format';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Input,
+  PageHeader,
+  Table,
+  TableContainer,
+  Td,
+  Th,
+  Thead,
+} from '@/components/ui';
 
 interface PayslipRow {
   id: string;
@@ -66,7 +72,10 @@ export default function PayrollPage() {
   }, []);
 
   useEffect(() => {
-    loadPayroll();
+    const timer = setTimeout(() => {
+      void loadPayroll();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadPayroll]);
 
   const handleRunPayroll = async (e: React.FormEvent) => {
@@ -114,161 +123,159 @@ export default function PayrollPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-[#525B66]">
-            HR Command Center · BPJS & PPh21 Compensation
-          </p>
-          <h2 className="text-2xl font-bold text-[#1E242B] mt-0.5 flex items-center gap-2">
-            <Wallet size={22} className="text-[#C2410C]" />
-            <span>Payroll Runs & Encrypted Payslips</span>
-          </h2>
-        </div>
+      <PageHeader
+        kicker="HR Command Center · BPJS & PPh21 Compensation"
+        title="Payroll Runs & Encrypted Payslips"
+        icon={<Wallet size={18} />}
+        actions={
+          isHrAdmin && (
+            <form onSubmit={handleRunPayroll} className="flex items-center gap-2">
+              <label htmlFor="payroll-period" className="sr-only">
+                Payroll Period
+              </label>
+              <Input
+                id="payroll-period"
+                type="month"
+                value={period}
+                onChange={(e) => setPeriod(e.target.value)}
+                className="font-mono w-auto"
+                required
+              />
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={busyAction !== null}
+                loading={busyAction === 'run'}
+              >
+                <Play size={16} aria-hidden="true" />
+                <span>{busyAction === 'run' ? 'Calculating...' : 'Run Payroll Calculation'}</span>
+              </Button>
+            </form>
+          )
+        }
+      />
 
-        {isHrAdmin && (
-          <form onSubmit={handleRunPayroll} className="flex items-center gap-2">
-            <label htmlFor="payroll-period" className="sr-only">
-              Payroll Period
-            </label>
-            <input
-              id="payroll-period"
-              type="month"
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-              className="min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono text-[#1E242B]"
-              required
-            />
-            <button
-              type="submit"
-              disabled={busyAction !== null}
-              className="min-h-[44px] px-4 py-2 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg flex items-center gap-2 cursor-pointer"
-            >
-              <Play size={16} />
-              <span>{busyAction === 'run' ? 'Calculating...' : 'Run Payroll Calculation'}</span>
-            </button>
-          </form>
-        )}
-      </div>
-
-      {errorMsg && (
-        <div
-          role="alert"
-          className="flex items-center gap-2.5 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
-        >
-          <AlertCircle size={18} className="shrink-0 text-red-700" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
+      {errorMsg && <Alert variant="danger">{errorMsg}</Alert>}
 
       {loading ? (
-        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-8 text-center text-sm text-[#525B66]">
+        <Card className="p-8 text-center text-sm text-[var(--ssa-ink-muted)]">
           Loading payroll runs...
-        </div>
+        </Card>
       ) : runs.length === 0 ? (
-        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-8 text-center">
-          <p className="text-sm font-semibold text-[#1E242B]">No payroll runs finalized yet.</p>
-          <p className="text-xs text-[#525B66] mt-1">
-            Select a period above and click &ldquo;Run Payroll Calculation&rdquo; to compute BPJS & PPh21 payslips.
+        <Card className="p-8 text-center">
+          <p className="text-sm font-semibold text-[var(--ssa-ink)]">
+            No payroll runs finalized yet.
           </p>
-        </div>
+          <p className="text-xs text-[var(--ssa-ink-muted)] mt-1">
+            Select a period above and click &ldquo;Run Payroll Calculation&rdquo; to compute BPJS &amp; PPh21 payslips.
+          </p>
+        </Card>
       ) : (
         <div className="space-y-6">
           {runs.map((run) => (
-            <div
-              key={run.id}
-              className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl overflow-hidden"
-            >
-              <div className="p-5 border-b border-[#D6D8DC] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <Card key={run.id} className="overflow-hidden">
+              <div className="p-5 border-b border-[var(--ssa-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2.5">
-                    <span className="font-mono text-sm font-bold px-2.5 py-0.5 rounded bg-[#1E242B] text-white tabular-nums">
-                      {run.period}
-                    </span>
-                    <span className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded border border-[#D6D8DC] bg-[#F7F6F2] text-[#1E242B]">
-                      {run.status}
-                    </span>
+                    <Badge variant="olive">{run.period}</Badge>
+                    <Badge variant="sage">{run.status}</Badge>
                   </div>
-                  <p className="text-xs text-[#525B66] mt-1.5">
+                  <p className="text-xs text-[var(--ssa-ink-muted)] mt-1.5">
                     Prepared by {run.createdBy.fullName} · {run.payslips.length} payslips · Total Net{' '}
-                    <span className="font-mono font-semibold text-[#1E242B] tabular-nums">
+                    <span className="font-mono font-semibold text-[var(--ssa-ink)] tabular-nums">
                       {formatIdr(run.totalNet)}
                     </span>
                   </p>
                 </div>
 
                 {isHrAdmin && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
                     disabled={busyAction !== null}
+                    loading={busyAction === `dispatch-${run.id}`}
                     onClick={() => handleDispatchRun(run.id)}
-                    className="min-h-[44px] px-4 py-2 bg-[#1E242B] hover:bg-[#C2410C] text-white font-semibold text-sm rounded-lg flex items-center gap-2 transition-colors cursor-pointer"
                   >
-                    <Send size={15} />
+                    <Send size={15} aria-hidden="true" />
                     <span>
                       {busyAction === `dispatch-${run.id}`
                         ? 'Dispatching...'
                         : 'Dispatch Payslips via n8n'}
                     </span>
-                  </button>
+                  </Button>
                 )}
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-[#F7F6F2] border-b border-[#D6D8DC] text-xs font-mono uppercase text-[#525B66]">
+              <TableContainer
+                label={`Payslips for ${run.period}`}
+                className="border-0 rounded-none"
+              >
+                <Table>
+                  <Thead>
                     <tr>
-                      <th className="px-4 py-3">Employee</th>
-                      <th className="px-4 py-3 text-right">Gross Salary</th>
-                      <th className="px-4 py-3 text-right">BPJS & PPh21</th>
-                      <th className="px-4 py-3 text-right">Net Take-Home</th>
-                      <th className="px-4 py-3">Dispatch</th>
-                      <th className="px-4 py-3 text-right">Encrypted PDF</th>
+                      <Th>Employee</Th>
+                      <Th numeric>Gross Salary</Th>
+                      <Th numeric>BPJS &amp; PPh21</Th>
+                      <Th numeric>Net Take-Home</Th>
+                      <Th>Dispatch</Th>
+                      <Th numeric>Encrypted PDF</Th>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#D6D8DC]">
+                  </Thead>
+                  <tbody className="divide-y divide-[var(--ssa-border)]">
                     {run.payslips.map((slip) => (
-                      <tr key={slip.id} className="hover:bg-[#F7F6F2]/60">
-                        <td className="px-4 py-3.5">
-                          <span className="font-semibold text-[#1E242B] block">
+                      <tr key={slip.id} className="hover:bg-[var(--ssa-sage-soft)]/50">
+                        <Td>
+                          <span className="font-semibold text-[var(--ssa-ink)] block">
                             {slip.employee.fullName}
                           </span>
-                          <span className="text-xs font-mono text-[#525B66] tabular-nums">
+                          <span className="text-xs font-mono text-[var(--ssa-ink-muted)] tabular-nums">
                             {slip.employee.nik} · {slip.employee.bankAccount ?? 'N/A'}
                           </span>
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-[#1E242B]">
+                        </Td>
+                        <Td numeric className="text-[var(--ssa-ink)]">
                           {formatIdr(slip.grossSalary)}
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-[#525B66]">
+                        </Td>
+                        <Td numeric className="text-[var(--ssa-ink-muted)]">
                           -{formatIdr(slip.deductions)}
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono font-bold tabular-nums text-[#1E242B]">
+                        </Td>
+                        <Td numeric className="font-bold text-[var(--ssa-ink)]">
                           {formatIdr(slip.netSalary)}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <span className="text-xs font-mono px-2 py-0.5 rounded border border-[#D6D8DC] bg-[#F7F6F2] text-[#1E242B]">
+                        </Td>
+                        <Td>
+                          <Badge
+                            variant={
+                              slip.dispatchStatus === 'SENT'
+                                ? 'success'
+                                : slip.dispatchStatus === 'FAILED'
+                                ? 'danger'
+                                : 'neutral'
+                            }
+                          >
                             {slip.dispatchStatus}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5 text-right">
+                          </Badge>
+                        </Td>
+                        <Td numeric>
                           <a
                             href={`/api/hr/payslips/${slip.id}/pdf`}
-                            className="min-h-[44px] px-3 py-2 rounded-lg border border-[#D6D8DC] bg-[#FFFFFF] hover:border-[#C2410C] text-xs font-semibold text-[#1E242B] inline-flex items-center gap-1.5"
+                            className="min-h-[44px] px-3 py-2 rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] hover:border-[var(--ssa-olive)] text-xs font-semibold text-[var(--ssa-ink)] inline-flex items-center gap-1.5"
                           >
-                            <Download size={14} className="text-[#C2410C]" />
+                            <Download
+                              size={14}
+                              className="text-[var(--ssa-olive-deep)]"
+                              aria-hidden="true"
+                            />
                             <span>Download PDF</span>
                           </a>
-                          <span className="block text-[10px] font-mono text-[#525B66] mt-1">
-                            <Lock size={10} className="inline mr-1" />
+                          <span className="block text-[10px] font-mono text-[var(--ssa-ink-muted)] mt-1">
+                            <Lock size={10} className="inline mr-1" aria-hidden="true" />
                             Password: DDMMYYYY tanggal lahir
                           </span>
-                        </td>
+                        </Td>
                       </tr>
                     ))}
                   </tbody>
-                </table>
-              </div>
-            </div>
+                </Table>
+              </TableContainer>
+            </Card>
           ))}
         </div>
       )}

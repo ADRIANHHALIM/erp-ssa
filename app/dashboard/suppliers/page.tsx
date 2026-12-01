@@ -1,8 +1,22 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Truck, Plus, Star, X, AlertCircle } from 'lucide-react';
+import { Truck, Plus, Star } from 'lucide-react';
 import { useERP } from '@/lib/erpContext';
+import {
+  Alert,
+  Button,
+  Card,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Table,
+  TableContainer,
+  Td,
+  Th,
+  Thead,
+} from '@/components/ui';
 
 interface SupplierRow {
   id: string;
@@ -51,7 +65,10 @@ export default function SuppliersPage() {
   }, []);
 
   useEffect(() => {
-    loadSuppliers();
+    const timer = setTimeout(() => {
+      void loadSuppliers();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadSuppliers]);
 
   const categories = ['ALL', ...Array.from(new Set(suppliers.map((s) => s.category)))];
@@ -93,223 +110,191 @@ export default function SuppliersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-[#525B66]">
-            Vendor Qualification & Master Registry
-          </p>
-          <h2 className="text-2xl font-bold text-[#1E242B] mt-0.5 flex items-center gap-2">
-            <Truck size={22} className="text-[#C2410C]" />
-            <span>EPC Suppliers & Subcontractors</span>
-          </h2>
-        </div>
-
-        {canCreate && (
-          <button
-            type="button"
-            onClick={() => {
-              setErrorMsg(null);
-              setForm((prev) => ({
-                ...prev,
-                code: `SUP-SSA-00${suppliers.length + 1}`,
-              }));
-              setModalOpen(true);
-            }}
-            className="min-h-[44px] px-4 py-2 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg flex items-center gap-2 cursor-pointer"
-          >
-            <Plus size={16} />
-            <span>Register Supplier</span>
-          </button>
-        )}
-      </div>
+      <PageHeader
+        kicker="Vendor Qualification & Master Registry"
+        title="EPC Suppliers & Subcontractors"
+        icon={<Truck size={18} />}
+        actions={
+          canCreate && (
+            <Button
+              variant="primary"
+              onClick={() => {
+                setErrorMsg(null);
+                setForm((prev) => ({
+                  ...prev,
+                  code: `SUP-SSA-00${suppliers.length + 1}`,
+                }));
+                setModalOpen(true);
+              }}
+            >
+              <Plus size={16} aria-hidden="true" />
+              <span>Register Supplier</span>
+            </Button>
+          )
+        }
+      />
 
       <div className="flex flex-wrap gap-2">
         {categories.map((cat) => (
-          <button
+          <Button
             key={cat}
-            type="button"
+            variant={categoryFilter === cat ? 'primary' : 'outline'}
+            size="sm"
             onClick={() => setCategoryFilter(cat)}
-            className={`min-h-[44px] px-3.5 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
-              categoryFilter === cat
-                ? 'bg-[#1E242B] text-white border-[#1E242B]'
-                : 'bg-[#FFFFFF] text-[#1E242B] border-[#D6D8DC] hover:border-[#C2410C]'
-            }`}
+            className="min-h-[44px]"
           >
             {cat}
-          </button>
+          </Button>
         ))}
       </div>
 
-      <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl overflow-hidden">
-        {loading ? (
-          <div className="p-8 text-center text-sm text-[#525B66]">Loading suppliers...</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-[#F7F6F2] border-b border-[#D6D8DC] text-xs font-mono uppercase text-[#525B66]">
-                <tr>
-                  <th className="px-4 py-3.5">Code</th>
-                  <th className="px-4 py-3.5">Supplier Name</th>
-                  <th className="px-4 py-3.5">Category</th>
-                  <th className="px-4 py-3.5">NPWP</th>
-                  <th className="px-4 py-3.5">Payment Terms</th>
-                  <th className="px-4 py-3.5 text-right">Rating</th>
+      {loading ? (
+        <Card className="p-8 text-center text-sm text-[var(--ssa-ink-muted)]">
+          Loading suppliers...
+        </Card>
+      ) : (
+        <TableContainer label="EPC Suppliers Registry">
+          <Table>
+            <Thead>
+              <tr>
+                <Th>Code</Th>
+                <Th>Supplier Name</Th>
+                <Th>Category</Th>
+                <Th>NPWP</Th>
+                <Th>Payment Terms</Th>
+                <Th numeric>Rating</Th>
+              </tr>
+            </Thead>
+            <tbody className="divide-y divide-[var(--ssa-border)]">
+              {filtered.map((sup) => (
+                <tr key={sup.id} className="hover:bg-[var(--ssa-sage-soft)]/50">
+                  <Td className="font-mono text-xs font-semibold text-[var(--ssa-ink)]">
+                    {sup.code}
+                  </Td>
+                  <Td>
+                    <span className="font-semibold text-[var(--ssa-ink)] block">{sup.name}</span>
+                    <span className="text-xs text-[var(--ssa-ink-muted)]">
+                      {sup.email ?? '-'} {sup.phone ? `· ${sup.phone}` : ''}
+                    </span>
+                  </Td>
+                  <Td className="text-xs text-[var(--ssa-ink)]">{sup.category}</Td>
+                  <Td className="font-mono text-xs text-[var(--ssa-ink-muted)] tabular-nums">
+                    {sup.npwp ?? '-'}
+                  </Td>
+                  <Td className="font-mono text-xs text-[var(--ssa-ink)]">
+                    {sup.paymentTerms ?? 'NET 30'}
+                  </Td>
+                  <Td numeric>
+                    <span className="inline-flex items-center gap-1 font-semibold text-[var(--ssa-ink)]">
+                      <Star
+                        size={13}
+                        className="text-[var(--ssa-olive-deep)] fill-[var(--ssa-lemon)]"
+                        aria-hidden="true"
+                      />
+                      {sup.rating.toFixed(1)}
+                    </span>
+                  </Td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-[#D6D8DC]">
-                {filtered.map((sup) => (
-                  <tr key={sup.id} className="hover:bg-[#F7F6F2]/60">
-                    <td className="px-4 py-3.5 font-mono text-xs font-semibold text-[#1E242B]">
-                      {sup.code}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span className="font-semibold text-[#1E242B] block">{sup.name}</span>
-                      <span className="text-xs text-[#525B66]">
-                        {sup.email ?? '—'} {sup.phone ? `· ${sup.phone}` : ''}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-[#1E242B]">{sup.category}</td>
-                    <td className="px-4 py-3.5 font-mono text-xs text-[#525B66] tabular-nums">
-                      {sup.npwp ?? '—'}
-                    </td>
-                    <td className="px-4 py-3.5 font-mono text-xs text-[#1E242B]">
-                      {sup.paymentTerms ?? 'NET 30'}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono tabular-nums">
-                      <span className="inline-flex items-center gap-1 font-semibold text-[#1E242B]">
-                        <Star size={13} className="text-[#C2410C] fill-[#C2410C]" />
-                        {sup.rating.toFixed(1)}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl w-full max-w-md p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#D6D8DC]">
-              <h3 className="text-base font-bold text-[#1E242B]">Register EPC Supplier</h3>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                aria-label="Close modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#525B66] cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {errorMsg && (
-              <div className="mt-3 flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900">
-                <AlertCircle size={15} />
-                <span>{errorMsg}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-[#1E242B] mb-1">Code</label>
-                  <input
-                    type="text"
-                    value={form.code}
-                    onChange={(e) => setForm({ ...form, code: e.target.value })}
-                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#1E242B] mb-1">Category</label>
-                  <input
-                    type="text"
-                    value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-[#1E242B] mb-1">Company Name</label>
-                <input
-                  type="text"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-[#1E242B] mb-1">NPWP</label>
-                  <input
-                    type="text"
-                    value={form.npwp}
-                    onChange={(e) => setForm({ ...form, npwp: e.target.value })}
-                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#1E242B] mb-1">
-                    Payment Terms
-                  </label>
-                  <input
-                    type="text"
-                    value={form.paymentTerms}
-                    onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })}
-                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-[#1E242B] mb-1">Email</label>
-                  <input
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#1E242B] mb-1">Phone</label>
-                  <input
-                    type="text"
-                    value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    className="w-full min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="min-h-[44px] px-4 rounded-lg border border-[#D6D8DC] text-sm font-medium text-[#1E242B] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="min-h-[44px] px-5 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg cursor-pointer"
-                >
-                  {busy ? 'Saving...' : 'Save Supplier'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+              ))}
+            </tbody>
+          </Table>
+        </TableContainer>
       )}
+
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="Register EPC Supplier"
+        maxWidthClass="max-w-md"
+      >
+        {errorMsg && (
+          <Alert variant="danger" className="mb-4">
+            {errorMsg}
+          </Alert>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="grid grid-cols-2 gap-3">
+            <Field id="sup-code" label="Code">
+              <Input
+                id="sup-code"
+                type="text"
+                value={form.code}
+                onChange={(e) => setForm({ ...form, code: e.target.value })}
+                className="font-mono"
+                required
+              />
+            </Field>
+            <Field id="sup-category" label="Category">
+              <Input
+                id="sup-category"
+                type="text"
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                required
+              />
+            </Field>
+          </div>
+
+          <Field id="sup-name" label="Company Name">
+            <Input
+              id="sup-name"
+              type="text"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+            />
+          </Field>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field id="sup-npwp" label="NPWP">
+              <Input
+                id="sup-npwp"
+                type="text"
+                value={form.npwp}
+                onChange={(e) => setForm({ ...form, npwp: e.target.value })}
+                className="font-mono"
+              />
+            </Field>
+            <Field id="sup-terms" label="Payment Terms">
+              <Input
+                id="sup-terms"
+                type="text"
+                value={form.paymentTerms}
+                onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })}
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field id="sup-email" label="Email">
+              <Input
+                id="sup-email"
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
+            </Field>
+            <Field id="sup-phone" label="Phone">
+              <Input
+                id="sup-phone"
+                type="text"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              />
+            </Field>
+          </div>
+
+          <div className="pt-2 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" loading={busy}>
+              {busy ? 'Saving...' : 'Save Supplier'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

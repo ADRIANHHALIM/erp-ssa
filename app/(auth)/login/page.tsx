@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, LogIn, HardHat, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, LogIn } from 'lucide-react';
+import { Alert, BrandLogo, Button, Card, Field, Input } from '@/components/ui';
 
 const PORTAL_ACCOUNT_GROUPS = [
   {
@@ -79,72 +80,63 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F6F2] text-[#1E242B] flex items-center justify-center p-6">
-      <div className="w-full max-w-xl">
-        <div className="mb-6 flex items-center gap-3.5">
-          <div className="w-12 h-12 bg-[#1E242B] border border-[#D6D8DC] rounded-lg flex items-center justify-center shrink-0">
-            <HardHat className="text-[#C2410C]" size={24} />
-          </div>
-          <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-[#525B66]">
-              PT Sepuluh Sumber Anugerah
-            </p>
-            <h1 className="text-2xl font-bold tracking-tight text-[#1E242B]">
+    <div className="min-h-screen bg-[var(--ssa-cream)] text-[var(--ssa-ink)] flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-2xl">
+        <div className="mb-5 rounded-xl bg-[var(--ssa-olive)] border border-[var(--ssa-olive-deep)] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <BrandLogo
+            size="lg"
+            tone="olive"
+            subtitle="PT Sepuluh Sumber Anugerah"
+          />
+          <div className="sm:text-right">
+            <h1 className="text-lg font-bold tracking-tight text-[var(--ssa-ink)]">
               EPC Multi-Division Portal
             </h1>
+            <p className="text-xs font-mono text-[var(--ssa-ink)]">
+              Integrated BoQ, Procurement &amp; Field Operations
+            </p>
           </div>
         </div>
 
-        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-6 sm:p-8 shadow-sm">
-          <div className="mb-5 pb-4 border-b border-[#D6D8DC]">
-            <h2 className="text-lg font-semibold text-[#1E242B]">Operator Sign In</h2>
-            <p className="text-sm text-[#525B66] mt-0.5">
-              Sign in with your PT SSA corporate credentials or select one of 8 division portals below.
+        <Card className="p-6 sm:p-8">
+          <div className="mb-5 pb-4 border-b border-[var(--ssa-border)]">
+            <h2 className="text-lg font-semibold text-[var(--ssa-ink)]">Operator Sign In</h2>
+            <p className="text-sm text-[var(--ssa-ink-muted)] mt-0.5">
+              Sign in with your PT SSA corporate credentials or select a division account below.
             </p>
           </div>
 
           {error && (
-            <div
-              role="alert"
-              className="mb-5 flex items-start gap-2.5 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
-            >
-              <AlertCircle size={18} className="shrink-0 mt-0.5 text-red-700" />
-              <span>{error}</span>
-            </div>
+            <Alert variant="danger" className="mb-5">
+              {error}
+            </Alert>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="email" className="block text-sm font-medium text-[#1E242B] mb-1.5">
-                  Corporate Email
-                </label>
-                <input
+              <Field id="email" label="Corporate Email">
+                <Input
                   id="email"
                   type="email"
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@ptssa.co.id"
-                  className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-3.5 py-2.5 text-sm text-[#1E242B] placeholder:text-[#525B66]/60 focus:border-[#C2410C] outline-none transition-colors"
                   required
                   disabled={loading}
                 />
-              </div>
+              </Field>
 
-              <div>
-                <label htmlFor="password" className="block text-sm font-medium text-[#1E242B] mb-1.5">
-                  Password
-                </label>
+              <Field id="password" label="Password">
                 <div className="relative">
-                  <input
+                  <Input
                     id="password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter password"
-                    className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-3.5 py-2.5 pr-12 text-sm text-[#1E242B] placeholder:text-[#525B66]/60 focus:border-[#C2410C] outline-none transition-colors"
+                    className="pr-12"
                     required
                     disabled={loading}
                   />
@@ -152,32 +144,28 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-[#525B66] hover:text-[#1E242B] cursor-pointer"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--ssa-ink-muted)] hover:text-[var(--ssa-ink)] cursor-pointer"
                   >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
                   </button>
                 </div>
-              </div>
+              </Field>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full min-h-[44px] bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 text-white font-semibold text-sm rounded-lg px-4 py-2.5 flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <LogIn size={18} />
+            <Button type="submit" variant="primary" size="lg" fullWidth loading={loading}>
+              <LogIn size={18} aria-hidden="true" />
               <span>{loading ? 'Verifying Session...' : 'Sign In to Portal'}</span>
-            </button>
+            </Button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-[#D6D8DC] space-y-4">
-            <p className="text-xs font-mono uppercase tracking-wider text-[#525B66]">
+          <div className="mt-6 pt-5 border-t border-[var(--ssa-border)] space-y-4">
+            <p className="text-xs font-mono uppercase tracking-wider text-[var(--ssa-ink-muted)]">
               8 Division Portal Accounts (Click to Sign In or Enter Credentials)
             </p>
 
             {PORTAL_ACCOUNT_GROUPS.map((group) => (
               <div key={group.groupLabel}>
-                <p className="text-[11px] font-semibold text-[#525B66] mb-1.5">
+                <p className="text-[11px] font-semibold text-[var(--ssa-ink-muted)] mb-1.5">
                   {group.groupLabel}
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -187,20 +175,20 @@ export default function LoginPage() {
                       type="button"
                       disabled={loading}
                       onClick={() => handleAccountSelect(acct.email)}
-                      className="min-h-[44px] px-3 py-2 text-left rounded-lg border border-[#D6D8DC] bg-[#F7F6F2] hover:border-[#C2410C] hover:bg-[#FFFFFF] transition-colors cursor-pointer disabled:opacity-50"
+                      className="min-h-[44px] px-3 py-2.5 text-left rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] hover:border-[var(--ssa-olive-deep)] hover:bg-[var(--ssa-lemon)]/40 transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#1E242B] truncate">
+                        <span className="text-xs font-semibold text-[var(--ssa-ink)] truncate">
                           {acct.label}
                         </span>
-                        <span className="text-[10px] font-mono text-[#525B66] shrink-0">
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--ssa-sage-soft)] text-[var(--ssa-ink)] shrink-0">
                           {acct.code}
                         </span>
                       </div>
-                      <span className="block text-[11px] font-mono text-[#1E242B] truncate mt-1">
+                      <span className="block text-[11px] font-mono text-[var(--ssa-ink)] truncate mt-1">
                         User: {acct.email}
                       </span>
-                      <span className="block text-[11px] font-mono text-[#525B66] truncate">
+                      <span className="block text-[11px] font-mono text-[var(--ssa-ink-muted)] truncate">
                         Pass: {PORTAL_ACCOUNT_PASSWORD}
                       </span>
                     </button>
@@ -209,7 +197,7 @@ export default function LoginPage() {
               </div>
             ))}
           </div>
-        </div>
+        </Card>
       </div>
     </div>
   );

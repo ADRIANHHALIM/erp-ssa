@@ -1,49 +1,67 @@
-// app/(auth)/forgot-password/page.tsx
 'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
+import { Alert, BrandLogo, Button, Card, Field, Input } from '@/components/ui';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-zinc-950 via-slate-900 to-zinc-950 flex items-center justify-center p-6">
-      <div className="w-full max-w-md">
-        <Link href="/login" className="inline-flex items-center text-slate-400 hover:text-white mb-8">
-          <ArrowLeft size={20} className="mr-2" /> Back to Login
+    <div className="min-h-screen bg-[var(--ssa-cream)] text-[var(--ssa-ink)] flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-md space-y-4">
+        <Link
+          href="/login"
+          className="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-[var(--ssa-olive-deep)] hover:underline"
+        >
+          <ArrowLeft size={18} aria-hidden="true" />
+          <span>Back to Sign In</span>
         </Link>
 
-        <div className="glass rounded-3xl p-10">
-          <h2 className="text-3xl font-semibold text-center mb-2">Reset Password</h2>
-          <p className="text-slate-400 text-center mb-8">We'll send you a reset link</p>
+        <Card className="p-6 sm:p-8">
+          <div className="mb-5 pb-4 border-b border-[var(--ssa-border)] flex items-center justify-between gap-3">
+            <div>
+              <h1 className="text-lg font-semibold text-[var(--ssa-ink)]">Reset Password</h1>
+              <p className="text-xs text-[var(--ssa-ink-muted)] mt-0.5">
+                Enter your corporate email to request a password reset.
+              </p>
+            </div>
+            <BrandLogo size="sm" showWordmark={false} />
+          </div>
 
           {!sent ? (
-            <form onSubmit={(e) => { e.preventDefault(); setSent(true); }} className="space-y-6">
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="your@email.com"
-                className="w-full bg-zinc-900 border border-zinc-700 rounded-2xl px-5 py-4 focus:border-violet-500"
-                required
-              />
-              <button
-                type="submit"
-                className="w-full bg-violet-600 hover:bg-violet-700 py-4 rounded-2xl font-semibold"
-              >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setSent(true);
+              }}
+              className="space-y-4"
+            >
+              <Field id="reset-email" label="Corporate Email">
+                <Input
+                  id="reset-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@ptssa.co.id"
+                  required
+                />
+              </Field>
+              <Button type="submit" variant="primary" size="lg" fullWidth>
                 Send Reset Link
-              </button>
+              </Button>
             </form>
           ) : (
-            <div className="text-center py-10">
-              <p className="text-green-400 text-xl">✅ Reset link sent!</p>
-              <p className="text-slate-400 mt-4">Please check your inbox</p>
-            </div>
+            <Alert variant="success">
+              <p className="font-semibold">Reset request recorded</p>
+              <p className="text-xs mt-0.5">
+                If {email} is registered, password recovery instructions will be sent to your inbox.
+              </p>
+            </Alert>
           )}
-        </div>
+        </Card>
       </div>
     </div>
   );

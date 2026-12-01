@@ -15,18 +15,18 @@ export function getBpsSyncSourceMeta(syncSource?: string | null): {
   if (syncSource === 'BPS_LIVE_API') {
     return {
       label: 'BPS Live API',
-      badgeClass: 'bg-emerald-50 text-emerald-900 border-emerald-300',
+      badgeClass: 'bg-[#F0FDF4] text-[#166534] border-[#86EFAC]',
     };
   }
   if (syncSource === 'BPS_SNAPSHOT_FALLBACK') {
     return {
       label: 'BPS Snapshot',
-      badgeClass: 'bg-amber-50 text-amber-900 border-amber-300',
+      badgeClass: 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]',
     };
   }
   return {
     label: 'Seed Baseline',
-    badgeClass: 'bg-[#F7F6F2] text-[#1E242B] border-[#D6D8DC]',
+    badgeClass: 'bg-[var(--ssa-surface)] text-[var(--ssa-ink)] border-[var(--ssa-border)]',
   };
 }
 

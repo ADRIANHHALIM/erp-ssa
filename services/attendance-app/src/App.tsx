@@ -220,7 +220,7 @@ export default function App() {
                 const live = face.live ?? face.real ?? face.score ?? 0.78;
                 setLivenessScore(Number(Math.min(0.99, Math.max(0.1, live)).toFixed(2)));
                 const [x, y, w, h] = face.box;
-                ctx.strokeStyle = '#C2410C';
+                ctx.strokeStyle = '#F2F098';
                 ctx.lineWidth = 3;
                 ctx.strokeRect(x, y, w, h);
               } else {
@@ -276,18 +276,18 @@ export default function App() {
     if (videoRef.current && cameraReady && videoRef.current.readyState >= 2) {
       ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
     } else {
-      ctx.fillStyle = '#1E242B';
+      ctx.fillStyle = '#4A5D3B';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = '#FBF9CA';
       ctx.font = 'bold 16px monospace';
       ctx.fillText('PT SSA DIAGNOSTIC CAPTURE', 24, 170);
       ctx.font = '12px monospace';
       ctx.fillText(context?.fullName ?? 'Field Worker', 24, 195);
     }
 
-    ctx.fillStyle = 'rgba(30, 36, 43, 0.85)';
+    ctx.fillStyle = 'rgba(22, 31, 18, 0.88)';
     ctx.fillRect(0, 304, canvas.width, 56);
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = '#FBF9CA';
     ctx.font = '11px monospace';
     ctx.fillText(
       `PT SSA | ${context?.projectCode ?? 'SITE'} | ${lat.toFixed(5)}, ${lng.toFixed(5)}`,
@@ -427,11 +427,16 @@ export default function App() {
   return (
     <div style={{ maxWidth: 460, margin: '0 auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
       {/* Context Header */}
-      <div style={{ background: '#FFFFFF', border: '1px solid #D6D8DC', borderRadius: 10, padding: 14 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700, color: '#C2410C' }}>
-            {context?.projectCode ?? 'CONNECTING PORTAL...'}
-          </span>
+      <div style={{ background: '#FFFDF5', border: '1px solid #C3D0B4', borderRadius: 10, padding: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingBottom: 10, marginBottom: 10, borderBottom: '1px solid #C3D0B4' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <div style={{ width: 32, height: 32, borderRadius: 6, background: '#FFFFFF', border: '1px solid #9CB687', padding: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden' }}>
+              <img src="/attendance/ssa-logo.jpeg" alt="PT SSA" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+            </div>
+            <span style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700, color: '#4A5D3B' }}>
+              {context?.projectCode ?? 'CONNECTING PORTAL...'}
+            </span>
+          </div>
           <span
             style={{
               fontSize: 11,
@@ -447,10 +452,10 @@ export default function App() {
             {isOnline ? 'ONLINE' : 'OFFLINE'}
           </span>
         </div>
-        <div style={{ fontSize: 15, fontWeight: 700, marginTop: 4 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: '#161F12' }}>
           {context?.fullName ?? 'Awaiting Portal Handshake'}
         </div>
-        <div style={{ fontSize: 12, color: '#525B66', marginTop: 2 }}>
+        <div style={{ fontSize: 12, color: '#3F4D36', marginTop: 2 }}>
           {context ? `${context.employeeNik} · ${context.projectName}` : 'postMessage handshake pending'}
         </div>
 
@@ -462,8 +467,9 @@ export default function App() {
                 fontFamily: 'monospace',
                 padding: '3px 8px',
                 borderRadius: 6,
-                border: '1px solid #D6D8DC',
-                background: '#F7F6F2',
+                border: '1px solid #9CB687',
+                background: 'rgba(156, 182, 135, 0.22)',
+                color: '#161F12',
               }}
             >
               Radius: {context.geofence.radiusM}m
@@ -490,17 +496,17 @@ export default function App() {
       </div>
 
       {/* Camera & Liveness Viewfinder */}
-      <div style={{ background: '#FFFFFF', border: '1px solid #D6D8DC', borderRadius: 10, padding: 12 }}>
+      <div style={{ background: '#FFFDF5', border: '1px solid #C3D0B4', borderRadius: 10, padding: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <Camera size={14} color="#C2410C" /> Face Detection & Liveness
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#161F12', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <Camera size={14} color="#4A5D3B" /> Face Detection & Liveness
           </span>
-          <span style={{ fontSize: 11, fontFamily: 'monospace', fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ fontSize: 11, fontFamily: 'monospace', color: '#3F4D36', fontVariantNumeric: 'tabular-nums' }}>
             {faceDetected ? `Liveness ${(livenessScore * 100).toFixed(0)}%` : 'Searching face...'}
           </span>
         </div>
 
-        <div style={{ position: 'relative', background: '#1E242B', borderRadius: 8, overflow: 'hidden', aspectRatio: '4 / 3' }}>
+        <div style={{ position: 'relative', background: '#4A5D3B', borderRadius: 8, overflow: 'hidden', aspectRatio: '4 / 3' }}>
           <video
             ref={videoRef}
             playsInline
@@ -512,13 +518,13 @@ export default function App() {
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
           />
           {!cameraReady && (
-            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF', padding: 16, textAlign: 'center', fontSize: 12 }}>
-              <AlertCircle size={22} color="#C2410C" />
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#FBF9CA', padding: 16, textAlign: 'center', fontSize: 12 }}>
+              <AlertCircle size={22} color="#F2F098" />
               <div style={{ marginTop: 8, fontWeight: 600 }}>
                 {cameraError ? 'Diagnostic Camera Fallback Active' : 'Initializing camera...'}
               </div>
               {cameraError && (
-                <div style={{ marginTop: 4, fontSize: 11, color: '#D6D8DC' }}>{cameraError}</div>
+                <div style={{ marginTop: 4, fontSize: 11, color: '#FBF9CA' }}>{cameraError}</div>
               )}
             </div>
           )}
@@ -526,10 +532,10 @@ export default function App() {
       </div>
 
       {/* GPS Geofence (Live Device GPS) */}
-      <div style={{ background: '#FFFFFF', border: '1px solid #D6D8DC', borderRadius: 10, padding: 12 }}>
+      <div style={{ background: '#FFFDF5', border: '1px solid #C3D0B4', borderRadius: 10, padding: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <MapPin size={14} color="#C2410C" /> Live Device GPS
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#161F12', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <MapPin size={14} color="#4A5D3B" /> Live Device GPS
           </span>
           {distanceM !== null && context && (
             <span
@@ -547,7 +553,7 @@ export default function App() {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 11, fontFamily: 'monospace', color: '#525B66', background: '#F7F6F2', border: '1px solid #D6D8DC', borderRadius: 8, padding: '8px 10px' }}>
+          <div style={{ fontSize: 11, fontFamily: 'monospace', color: '#161F12', background: 'rgba(156, 182, 135, 0.22)', border: '1px solid #9CB687', borderRadius: 8, padding: '8px 10px' }}>
             {activeCoords ? (
               <>
                 <div>
@@ -573,9 +579,9 @@ export default function App() {
               minHeight: 44,
               padding: '8px 12px',
               borderRadius: 8,
-              border: '1px solid #D6D8DC',
-              background: '#1E242B',
-              color: '#FFFFFF',
+              border: '1px solid #7B9268',
+              background: '#9CB687',
+              color: '#161F12',
               fontSize: 12,
               fontWeight: 600,
               display: 'inline-flex',
@@ -610,7 +616,7 @@ export default function App() {
               statusBanner.kind === 'ok'
                 ? '#F0FDF4'
                 : statusBanner.kind === 'warn'
-                ? '#FFFBEB'
+                ? '#FEF3C7'
                 : '#FEF2F2',
             color:
               statusBanner.kind === 'ok'
@@ -626,7 +632,7 @@ export default function App() {
 
       {/* Offline Queue Badge */}
       {queue.length > 0 && (
-        <div style={{ background: '#FFFBEB', border: '1px solid #FCD34D', borderRadius: 8, padding: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: 8, padding: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 700, color: '#92400E' }}>
             SYNC_PENDING: {queue.length} queued
           </span>
@@ -638,8 +644,9 @@ export default function App() {
               minHeight: 36,
               padding: '6px 10px',
               borderRadius: 6,
-              border: '1px solid #D6D8DC',
+              border: '1px solid #C3D0B4',
               background: '#FFFFFF',
+              color: '#161F12',
               fontSize: 12,
               fontWeight: 600,
               display: 'inline-flex',
@@ -663,8 +670,8 @@ export default function App() {
             minHeight: 48,
             borderRadius: 8,
             border: 'none',
-            background: '#C2410C',
-            color: '#FFFFFF',
+            background: '#4A5D3B',
+            color: '#FBF9CA',
             fontSize: 14,
             fontWeight: 700,
             cursor: 'pointer',
@@ -679,9 +686,9 @@ export default function App() {
           style={{
             minHeight: 48,
             borderRadius: 8,
-            border: '1px solid #1E242B',
-            background: '#1E242B',
-            color: '#FFFFFF',
+            border: '1px solid #7B9268',
+            background: '#F2F098',
+            color: '#161F12',
             fontSize: 14,
             fontWeight: 700,
             cursor: 'pointer',

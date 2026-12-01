@@ -1,34 +1,62 @@
 @import "tailwindcss";
 
 :root {
-  /* 60% Neutral Canvas */
-  --ssa-canvas: #F7F6F2;
-  --ssa-surface: #FFFFFF;
+  /* 50% Dominant Canvas & Warm Ivory Surfaces */
+  --ssa-cream: #FBF9CA;
+  --ssa-surface: #FFFDF5;
+  --ssa-surface-pure: #FFFFFF;
 
-  /* 30% Structural Secondary */
-  --ssa-ink: #1E242B;
-  --ssa-ink-muted: #525B66;
-  --ssa-border: #D6D8DC;
+  /* 20% Secondary Structure (Sage) */
+  --ssa-sage: #9CB687;
+  --ssa-sage-soft: rgba(156, 182, 135, 0.22);
+  --ssa-border: #C3D0B4;
 
-  /* 10% Distinctive Accent (Oxide Safety Ochre) */
-  --ssa-accent: #C2410C;
-  --ssa-accent-hover: #9A3412;
+  /* 20% Primary Brand & Controls (Olive) */
+  --ssa-olive: #7B9268;
+  --ssa-olive-deep: #4A5D3B;
+
+  /* 10% High-Emphasis Accent (Lemon) */
+  --ssa-lemon: #F2F098;
+
+  /* High-Contrast Botanical Ink (>= 4.5:1 WCAG AA) */
+  --ssa-ink: #161F12;
+  --ssa-ink-muted: #3F4D36;
+
+  /* Restrained Semantic Alerts */
+  --ssa-danger: #991B1B;
+  --ssa-danger-bg: #FEF2F2;
+  --ssa-warning: #92400E;
+  --ssa-warning-bg: #FEF3C7;
+  --ssa-success: #166534;
+  --ssa-success-bg: #F0FDF4;
 }
 
-@theme {
+@theme inline {
   --font-sans: "Plus Jakarta Sans", "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-ssa-cream: var(--ssa-cream);
+  --color-ssa-surface: var(--ssa-surface);
+  --color-ssa-surface-pure: var(--ssa-surface-pure);
+  --color-ssa-sage: var(--ssa-sage);
+  --color-ssa-olive: var(--ssa-olive);
+  --color-ssa-olive-deep: var(--ssa-olive-deep);
+  --color-ssa-lemon: var(--ssa-lemon);
+  --color-ssa-ink: var(--ssa-ink);
+  --color-ssa-ink-muted: var(--ssa-ink-muted);
+  --color-ssa-border: var(--ssa-border);
 }
 
 body {
-  background-color: var(--ssa-canvas);
+  background-color: var(--ssa-cream);
   color: var(--ssa-ink);
   font-family: var(--font-sans);
 }
 
 :focus-visible {
-  outline: 2px solid var(--ssa-accent);
+  outline: 2px solid var(--ssa-olive-deep);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--ssa-lemon);
 }
 
 .tabular-nums {

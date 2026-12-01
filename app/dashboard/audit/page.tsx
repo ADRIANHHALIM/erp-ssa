@@ -9,9 +9,21 @@ import {
   CheckCircle2,
   XCircle,
   Send,
-  AlertCircle,
 } from 'lucide-react';
 import { useERP } from '@/lib/erpContext';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  PageHeader,
+  Table,
+  TableContainer,
+  Tabs,
+  Td,
+  Th,
+  Thead,
+} from '@/components/ui';
 
 interface AiTaskRow {
   id: string;
@@ -50,10 +62,10 @@ interface AuditLogRow {
   actor: { fullName: string } | null;
 }
 
-const OUTBOX_STYLE: Record<OutboxRow['status'], string> = {
-  PENDING: 'bg-amber-50 text-amber-900 border-amber-300',
-  DISPATCHED: 'bg-emerald-50 text-emerald-900 border-emerald-300',
-  FAILED: 'bg-red-50 text-red-900 border-red-300',
+const OUTBOX_VARIANT: Record<OutboxRow['status'], 'warning' | 'success' | 'danger'> = {
+  PENDING: 'warning',
+  DISPATCHED: 'success',
+  FAILED: 'danger',
 };
 
 export default function AuditPage() {
@@ -103,7 +115,10 @@ export default function AuditPage() {
   }, []);
 
   useEffect(() => {
-    loadAudit();
+    const timer = setTimeout(() => {
+      void loadAudit();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadAudit]);
 
   const handleDecision = async (taskId: string, decision: 'APPROVED' | 'REJECTED') => {
@@ -153,275 +168,243 @@ export default function AuditPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-[#525B66]">
-            Event-Driven Automation & Governance
-          </p>
-          <h2 className="text-2xl font-bold text-[#1E242B] mt-0.5 flex items-center gap-2">
-            <ShieldCheck size={22} className="text-[#C2410C]" />
-            <span>Webhook Outbox & AI HITL Audit</span>
-          </h2>
-          <div className="mt-2">
-            <span
-              className={`inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-2.5 py-1 rounded border ${
-                automationMode === 'n8n'
-                  ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
-                  : 'bg-[#FFFFFF] text-[#1E242B] border-[#D6D8DC]'
-              }`}
+      <PageHeader
+        kicker="Event-Driven Automation & Governance"
+        title="Webhook Outbox & AI HITL Audit"
+        icon={<ShieldCheck size={18} />}
+        actions={
+          activeTab === 'outbox' && canDispatch ? (
+            <Button
+              variant="primary"
+              disabled={busyId !== null}
+              loading={busyId === 'dispatch-all'}
+              onClick={() => handleDispatch()}
             >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  automationMode === 'n8n' ? 'bg-emerald-600' : 'bg-[#C2410C]'
-                }`}
-              />
-              {automationMode === 'n8n'
-                ? 'Automation Mode: Live n8n Orchestrator'
-                : 'Automation Mode: Local Simulator (n8n Webhook Contract Active)'}
-            </span>
-          </div>
-        </div>
+              <Send size={15} aria-hidden="true" />
+              <span>{busyId === 'dispatch-all' ? 'Dispatching...' : 'Dispatch Pending Queue'}</span>
+            </Button>
+          ) : undefined
+        }
+      />
 
-        {activeTab === 'outbox' && canDispatch && (
-          <button
-            type="button"
-            disabled={busyId !== null}
-            onClick={() => handleDispatch()}
-            className="min-h-[44px] px-4 py-2 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg flex items-center gap-2 cursor-pointer"
-          >
-            <Send size={15} />
-            <span>{busyId === 'dispatch-all' ? 'Dispatching...' : 'Dispatch Pending Queue'}</span>
-          </button>
-        )}
+      <div>
+        <Badge variant={automationMode === 'n8n' ? 'success' : 'sage'}>
+          <span
+            className={`w-2 h-2 rounded-full ${
+              automationMode === 'n8n' ? 'bg-[#166534]' : 'bg-[var(--ssa-olive-deep)]'
+            }`}
+            aria-hidden="true"
+          />
+          {automationMode === 'n8n'
+            ? 'Automation Mode: Live n8n Orchestrator'
+            : 'Automation Mode: Local Simulator (n8n Webhook Contract Active)'}
+        </Badge>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-[#D6D8DC] pb-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab('hitl')}
-          className={`min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 cursor-pointer ${
-            activeTab === 'hitl'
-              ? 'bg-[#1E242B] text-white'
-              : 'bg-[#FFFFFF] border border-[#D6D8DC] text-[#1E242B]'
-          }`}
-        >
-          <Cpu size={15} />
-          <span>AI Approval Queue ({aiTasks.length})</span>
-        </button>
+      <Tabs
+        ariaLabel="Audit and automation tabs"
+        activeId={activeTab}
+        onChange={setActiveTab}
+        items={[
+          {
+            id: 'hitl',
+            label: `AI Approval Queue (${aiTasks.length})`,
+            icon: <Cpu size={15} />,
+          },
+          {
+            id: 'outbox',
+            label: `Webhook Outbox (${outboxEvents.length})`,
+            icon: <Webhook size={15} />,
+          },
+          {
+            id: 'logs',
+            label: `System Audit Trail (${auditLogs.length})`,
+            icon: <History size={15} />,
+          },
+        ]}
+      />
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('outbox')}
-          className={`min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 cursor-pointer ${
-            activeTab === 'outbox'
-              ? 'bg-[#1E242B] text-white'
-              : 'bg-[#FFFFFF] border border-[#D6D8DC] text-[#1E242B]'
-          }`}
-        >
-          <Webhook size={15} />
-          <span>Webhook Outbox ({outboxEvents.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('logs')}
-          className={`min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 cursor-pointer ${
-            activeTab === 'logs'
-              ? 'bg-[#1E242B] text-white'
-              : 'bg-[#FFFFFF] border border-[#D6D8DC] text-[#1E242B]'
-          }`}
-        >
-          <History size={15} />
-          <span>System Audit Trail ({auditLogs.length})</span>
-        </button>
-      </div>
-
-      {errorMsg && (
-        <div
-          role="alert"
-          className="flex items-center gap-2.5 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
-        >
-          <AlertCircle size={18} className="shrink-0 text-red-700" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
+      {errorMsg && <Alert variant="danger">{errorMsg}</Alert>}
 
       {loading ? (
-        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-8 text-center text-sm text-[#525B66]">
-          Loading audit & outbox telemetry...
-        </div>
+        <Card className="p-8 text-center text-sm text-[var(--ssa-ink-muted)]">
+          Loading audit &amp; outbox telemetry...
+        </Card>
       ) : activeTab === 'hitl' ? (
         <div className="space-y-4">
           {aiTasks.length === 0 ? (
-            <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-8 text-center text-sm text-[#525B66]">
+            <Card className="p-8 text-center text-sm text-[var(--ssa-ink-muted)]">
               No AI agent callback tasks received yet. Trigger an audit or send a signed callback to{' '}
               <code className="font-mono">/api/callbacks/n8n</code>.
-            </div>
+            </Card>
           ) : (
             aiTasks.map((task) => (
-              <div
-                key={task.id}
-                className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-5 space-y-3"
-              >
+              <Card key={task.id} className="p-5 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded bg-[#1E242B] text-white">
-                        {task.agentName}
+                      <Badge variant="olive">{task.agentName}</Badge>
+                      <span className="font-mono text-xs text-[var(--ssa-ink-muted)]">
+                        {task.actionType}
                       </span>
-                      <span className="font-mono text-xs text-[#525B66]">{task.actionType}</span>
-                      {task.project && (
-                        <span className="font-mono text-xs text-[#C2410C]">{task.project.code}</span>
-                      )}
+                      {task.project && <Badge variant="lemon">{task.project.code}</Badge>}
                     </div>
-                    <p className="text-sm font-semibold text-[#1E242B] mt-2">{task.summary}</p>
+                    <p className="text-sm font-semibold text-[var(--ssa-ink)] mt-2">
+                      {task.summary}
+                    </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded border border-[#D6D8DC] bg-[#F7F6F2] text-[#1E242B]">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge
+                      variant={
+                        task.status === 'APPROVED'
+                          ? 'success'
+                          : task.status === 'REJECTED'
+                          ? 'danger'
+                          : 'warning'
+                      }
+                    >
                       {task.status}
-                    </span>
+                    </Badge>
                     {canDecide && task.status === 'AWAITING_REVIEW' && (
                       <>
-                        <button
-                          type="button"
+                        <Button
+                          variant="primary"
+                          size="sm"
                           disabled={busyId !== null}
                           onClick={() => handleDecision(task.id, 'APPROVED')}
-                          className="min-h-[44px] px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer"
+                          className="min-h-[44px]"
                         >
-                          <CheckCircle2 size={14} /> Approve
-                        </button>
-                        <button
-                          type="button"
+                          <CheckCircle2 size={14} aria-hidden="true" /> Approve
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
                           disabled={busyId !== null}
                           onClick={() => handleDecision(task.id, 'REJECTED')}
-                          className="min-h-[44px] px-3.5 py-2 border border-red-300 text-red-800 hover:bg-red-50 text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer"
+                          className="min-h-[44px]"
                         >
-                          <XCircle size={14} /> Reject
-                        </button>
+                          <XCircle size={14} aria-hidden="true" /> Reject
+                        </Button>
                       </>
                     )}
                   </div>
                 </div>
 
-                <pre className="bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg p-3 text-xs font-mono text-[#1E242B] overflow-x-auto">
+                <pre className="bg-[var(--ssa-sage-soft)] border border-[var(--ssa-border)] rounded-lg p-3 text-xs font-mono text-[var(--ssa-ink)] overflow-x-auto">
                   {JSON.stringify(task.recommendation, null, 2)}
                 </pre>
-              </div>
+              </Card>
             ))
           )}
         </div>
       ) : activeTab === 'outbox' ? (
-        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-[#F7F6F2] border-b border-[#D6D8DC] text-xs font-mono uppercase text-[#525B66]">
-                <tr>
-                  <th className="px-4 py-3.5">Event & Idempotency Key</th>
-                  <th className="px-4 py-3.5">Project</th>
-                  <th className="px-4 py-3.5">Status</th>
-                  <th className="px-4 py-3.5 text-right">Attempts</th>
-                  <th className="px-4 py-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#D6D8DC]">
-                {outboxEvents.map((ev) => (
-                  <React.Fragment key={ev.id}>
-                    <tr className="hover:bg-[#F7F6F2]/60">
-                      <td className="px-4 py-3.5">
-                        <span className="font-mono font-semibold text-[#1E242B] block">
-                          {ev.eventType}
+        <TableContainer label="Webhook Outbox Events">
+          <Table>
+            <Thead>
+              <tr>
+                <Th>Event &amp; Idempotency Key</Th>
+                <Th>Project</Th>
+                <Th>Status</Th>
+                <Th numeric>Attempts</Th>
+                <Th numeric>Actions</Th>
+              </tr>
+            </Thead>
+            <tbody className="divide-y divide-[var(--ssa-border)]">
+              {outboxEvents.map((ev) => (
+                <React.Fragment key={ev.id}>
+                  <tr className="hover:bg-[var(--ssa-sage-soft)]/50">
+                    <Td>
+                      <span className="font-mono font-semibold text-[var(--ssa-ink)] block">
+                        {ev.eventType}
+                      </span>
+                      <span className="font-mono text-[11px] text-[var(--ssa-ink-muted)]">
+                        {ev.idempotencyKey}
+                      </span>
+                      {ev.lastError && (
+                        <span className="block text-xs text-[var(--ssa-danger)] mt-0.5">
+                          {ev.lastError}
                         </span>
-                        <span className="font-mono text-[11px] text-[#525B66]">
-                          {ev.idempotencyKey}
-                        </span>
-                        {ev.lastError && (
-                          <span className="block text-xs text-red-700 mt-0.5">{ev.lastError}</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-xs text-[#525B66]">
-                        {ev.project?.code ?? '—'}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span
-                          className={`text-xs font-mono font-semibold px-2.5 py-0.5 rounded border ${OUTBOX_STYLE[ev.status]}`}
+                      )}
+                    </Td>
+                    <Td className="font-mono text-xs text-[var(--ssa-ink-muted)]">
+                      {ev.project?.code ?? '-'}
+                    </Td>
+                    <Td>
+                      <Badge variant={OUTBOX_VARIANT[ev.status]}>{ev.status}</Badge>
+                    </Td>
+                    <Td numeric className="text-[var(--ssa-ink)]">
+                      {ev.attempts}
+                    </Td>
+                    <Td numeric className="space-x-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setExpandedOutboxId(expandedOutboxId === ev.id ? null : ev.id)
+                        }
+                        className="min-h-[44px]"
+                      >
+                        {expandedOutboxId === ev.id ? 'Hide JSON' : 'Payload'}
+                      </Button>
+                      {canDispatch && ev.status !== 'DISPATCHED' && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          disabled={busyId !== null}
+                          onClick={() => handleDispatch(ev.id)}
+                          className="min-h-[44px]"
                         >
-                          {ev.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-[#1E242B]">
-                        {ev.attempts}
-                      </td>
-                      <td className="px-4 py-3.5 text-right space-x-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedOutboxId(expandedOutboxId === ev.id ? null : ev.id)
-                          }
-                          className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[#D6D8DC] text-xs font-medium text-[#1E242B] cursor-pointer"
-                        >
-                          {expandedOutboxId === ev.id ? 'Hide JSON' : 'Payload'}
-                        </button>
-                        {canDispatch && ev.status !== 'DISPATCHED' && (
-                          <button
-                            type="button"
-                            disabled={busyId !== null}
-                            onClick={() => handleDispatch(ev.id)}
-                            className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#1E242B] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
-                          >
-                            {busyId === ev.id ? 'Sending...' : 'Retry'}
-                          </button>
-                        )}
+                          {busyId === ev.id ? 'Sending...' : 'Retry'}
+                        </Button>
+                      )}
+                    </Td>
+                  </tr>
+                  {expandedOutboxId === ev.id && (
+                    <tr>
+                      <td colSpan={5} className="bg-[var(--ssa-sage-soft)] px-4 py-3">
+                        <pre className="text-xs font-mono text-[var(--ssa-ink)] overflow-x-auto">
+                          {JSON.stringify(ev.payload, null, 2)}
+                        </pre>
                       </td>
                     </tr>
-                    {expandedOutboxId === ev.id && (
-                      <tr>
-                        <td colSpan={5} className="bg-[#F7F6F2] px-4 py-3">
-                          <pre className="text-xs font-mono text-[#1E242B] overflow-x-auto">
-                            {JSON.stringify(ev.payload, null, 2)}
-                          </pre>
-                        </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                  )}
+                </React.Fragment>
+              ))}
+            </tbody>
+          </Table>
+        </TableContainer>
       ) : (
-        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-[#F7F6F2] border-b border-[#D6D8DC] text-xs font-mono uppercase text-[#525B66]">
-                <tr>
-                  <th className="px-4 py-3.5">Timestamp</th>
-                  <th className="px-4 py-3.5">Actor</th>
-                  <th className="px-4 py-3.5">Action</th>
-                  <th className="px-4 py-3.5">Entity</th>
-                  <th className="px-4 py-3.5">Project</th>
+        <TableContainer label="System Audit Trail">
+          <Table>
+            <Thead>
+              <tr>
+                <Th>Timestamp</Th>
+                <Th>Actor</Th>
+                <Th>Action</Th>
+                <Th>Entity</Th>
+                <Th>Project</Th>
+              </tr>
+            </Thead>
+            <tbody className="divide-y divide-[var(--ssa-border)] font-mono text-xs">
+              {auditLogs.map((log) => (
+                <tr key={log.id} className="hover:bg-[var(--ssa-sage-soft)]/50">
+                  <Td className="text-[var(--ssa-ink-muted)] tabular-nums">
+                    {log.createdAt.slice(0, 19).replace('T', ' ')}
+                  </Td>
+                  <Td className="font-sans font-medium text-[var(--ssa-ink)]">
+                    {log.actor?.fullName ?? log.actorRole ?? 'SYSTEM'}
+                  </Td>
+                  <Td className="font-semibold text-[var(--ssa-olive-deep)]">{log.action}</Td>
+                  <Td className="text-[var(--ssa-ink)]">
+                    {log.entityType} {log.entityId ? `(${log.entityId.slice(0, 8)})` : ''}
+                  </Td>
+                  <Td className="text-[var(--ssa-ink-muted)]">{log.project?.code ?? '-'}</Td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-[#D6D8DC]">
-                {auditLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-[#F7F6F2]/60 font-mono text-xs">
-                    <td className="px-4 py-3 text-[#525B66] tabular-nums">
-                      {log.createdAt.slice(0, 19).replace('T', ' ')}
-                    </td>
-                    <td className="px-4 py-3 font-sans font-medium text-[#1E242B]">
-                      {log.actor?.fullName ?? log.actorRole ?? 'SYSTEM'}
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-[#C2410C]">{log.action}</td>
-                    <td className="px-4 py-3 text-[#1E242B]">
-                      {log.entityType} {log.entityId ? `(${log.entityId.slice(0, 8)})` : ''}
-                    </td>
-                    <td className="px-4 py-3 text-[#525B66]">{log.project?.code ?? '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              ))}
+            </tbody>
+          </Table>
+        </TableContainer>
       )}
     </div>
   );

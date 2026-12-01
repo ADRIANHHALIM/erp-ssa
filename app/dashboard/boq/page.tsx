@@ -10,7 +10,6 @@ import {
   ArrowRight,
   MapPin,
   Cpu,
-  AlertCircle,
   Scale,
   Truck,
   Bell,
@@ -33,6 +32,21 @@ import {
 } from '@/lib/format';
 import { BOQ_DIVISION_MAP } from '@/lib/businessModules';
 import { calculateRegionalUnitRates } from '@/lib/boqPricing';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  StatCard,
+  Table,
+  TableContainer,
+  Textarea,
+} from '@/components/ui';
 
 interface CatalogItem {
   id: string;
@@ -143,19 +157,25 @@ interface BpsSyncBannerState {
   updates: BpsSyncRegionDelta[];
 }
 
-const BOQ_STATUS_BADGE: Record<BoqRecord['status'], string> = {
-  DRAFT: 'bg-[#F7F6F2] text-[#1E242B] border-[#D6D8DC]',
-  AI_AUDITED: 'bg-amber-50 text-amber-900 border-amber-300',
-  APPROVED: 'bg-emerald-50 text-emerald-900 border-emerald-300',
-  CONVERTED_TO_PR: 'bg-[#1E242B] text-white border-[#1E242B]',
+const BOQ_STATUS_VARIANT: Record<
+  BoqRecord['status'],
+  'neutral' | 'warning' | 'success' | 'olive'
+> = {
+  DRAFT: 'neutral',
+  AI_AUDITED: 'warning',
+  APPROVED: 'success',
+  CONVERTED_TO_PR: 'olive',
 };
 
-const SECTION_STATUS_STYLE: Record<DivisionSubmissionStatus, string> = {
-  NOT_STARTED: 'bg-[#F7F6F2] text-[#525B66] border-[#D6D8DC]',
-  DRAFT: 'bg-amber-50 text-amber-900 border-amber-300',
-  SUBMITTED: 'bg-sky-50 text-sky-900 border-sky-300',
-  REVISION_REQUESTED: 'bg-red-50 text-red-900 border-red-300',
-  APPROVED: 'bg-emerald-50 text-emerald-900 border-emerald-300',
+const SECTION_STATUS_VARIANT: Record<
+  DivisionSubmissionStatus,
+  'neutral' | 'warning' | 'lemon' | 'danger' | 'success'
+> = {
+  NOT_STARTED: 'neutral',
+  DRAFT: 'warning',
+  SUBMITTED: 'lemon',
+  REVISION_REQUESTED: 'danger',
+  APPROVED: 'success',
 };
 
 export default function BoqPage() {
@@ -191,9 +211,7 @@ export default function BoqPage() {
   const [newBoqTitle, setNewBoqTitle] = useState('');
   const [creatingBoq, setCreatingBoq] = useState(false);
 
-  const isReviewer = user
-    ? ['HR_ADMIN', 'ESTIMATOR', 'DIRECTOR'].includes(user.role)
-    : false;
+  const isReviewer = user ? ['HR_ADMIN', 'ESTIMATOR', 'DIRECTOR'].includes(user.role) : false;
   const canConvertPr = user
     ? ['ESTIMATOR', 'PROCUREMENT', 'HR_ADMIN', 'DIRECTOR'].includes(user.role)
     : false;
@@ -255,8 +273,7 @@ export default function BoqPage() {
         setCatalog(loadedCat);
       }
 
-      const nextBoq =
-        loadedBoqs.find((b) => b.id === selectedBoqId) ?? loadedBoqs[0] ?? null;
+      const nextBoq = loadedBoqs.find((b) => b.id === selectedBoqId) ?? loadedBoqs[0] ?? null;
       if (nextBoq && nextBoq.id !== selectedBoqId) {
         setSelectedBoqId(nextBoq.id);
       }
@@ -274,7 +291,16 @@ export default function BoqPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeProjectId, activeSectionId, addCatalogId, applyCatalogDefaultsFor, boqs, catalog, selectedBoqId, user]);
+  }, [
+    activeProjectId,
+    activeSectionId,
+    addCatalogId,
+    applyCatalogDefaultsFor,
+    boqs,
+    catalog,
+    selectedBoqId,
+    user,
+  ]);
 
   useEffect(() => {
     if (!activeProjectId) return;
@@ -350,9 +376,7 @@ export default function BoqPage() {
   };
 
   const canSwitchRegion =
-    activeBoq &&
-    isReviewer &&
-    ['DRAFT', 'AI_AUDITED'].includes(activeBoq.status);
+    activeBoq && isReviewer && ['DRAFT', 'AI_AUDITED'].includes(activeBoq.status);
 
   const canMutateActiveSection = Boolean(
     activeBoq &&
@@ -756,7 +780,7 @@ export default function BoqPage() {
         body: JSON.stringify({
           projectId: activeProject.id,
           regionId: activeProject.region.id,
-          title: newBoqTitle || `BoQ Multi-Divisi — ${activeProject.name}`,
+          title: newBoqTitle || `BoQ Multi-Divisi : ${activeProject.name}`,
           items: [{ catalogId: catalog[0].id, quantity: 10000 }],
         }),
       });
@@ -777,92 +801,76 @@ export default function BoqPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-wider text-[#525B66]">
-            Multi-Division EPC Engineering · {activeProject?.code ?? 'Select Project'}
-          </p>
-          <h2 className="text-2xl font-bold text-[#1E242B] mt-0.5 flex items-center gap-2">
-            <Calculator size={22} className="text-[#C2410C]" />
-            <span>Master BoQ Pekerjaan Struktur & Command Tracker</span>
-          </h2>
-        </div>
+      <PageHeader
+        kicker={`Multi-Division EPC Engineering · ${activeProject?.code ?? 'Select Project'}`}
+        title="Master BoQ Pekerjaan Struktur & Command Tracker"
+        icon={<Calculator size={18} />}
+        actions={
+          boqs.length > 1 ? (
+            <Select
+              aria-label="Select BoQ version"
+              value={activeBoq?.id ?? ''}
+              onChange={(e) => setSelectedBoqId(e.target.value)}
+              className="w-auto font-medium"
+            >
+              {boqs.map((b) => (
+                <option key={b.id} value={b.id}>
+                  v{b.version} : {b.title}
+                </option>
+              ))}
+            </Select>
+          ) : undefined
+        }
+      />
 
-        {boqs.length > 1 && (
-          <select
-            aria-label="Select BoQ version"
-            value={activeBoq?.id ?? ''}
-            onChange={(e) => setSelectedBoqId(e.target.value)}
-            className="min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-3 py-2 text-sm font-medium text-[#1E242B]"
-          >
-            {boqs.map((b) => (
-              <option key={b.id} value={b.id}>
-                v{b.version} — {b.title}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-
-      {errorMsg && (
-        <div
-          role="alert"
-          className="flex items-center gap-2.5 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
-        >
-          <AlertCircle size={18} className="shrink-0 text-red-700" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
+      {errorMsg && <Alert variant="danger">{errorMsg}</Alert>}
 
       {loading ? (
-        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-10 text-center text-sm text-[#525B66]">
-          Loading multi-division BoQ sections & regional pricing indices...
-        </div>
+        <Card className="p-10 text-center text-sm text-[var(--ssa-ink-muted)]">
+          Loading multi-division BoQ sections &amp; regional pricing indices...
+        </Card>
       ) : !activeBoq ? (
-        <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-8 max-w-xl">
-          <h3 className="text-base font-semibold text-[#1E242B]">
+        <Card className="p-8 max-w-xl">
+          <h3 className="text-base font-semibold text-[var(--ssa-ink)]">
             No BoQ found for {activeProject?.code}
           </h3>
-          <p className="text-sm text-[#525B66] mt-1">
+          <p className="text-sm text-[var(--ssa-ink-muted)] mt-1">
             Initialize a 4-division Master BoQ anchored to {activeProject?.region.name}.
           </p>
           <form onSubmit={handleCreateStarterBoq} className="mt-4 flex flex-col sm:flex-row gap-3">
-            <input
+            <Input
               type="text"
               value={newBoqTitle}
               onChange={(e) => setNewBoqTitle(e.target.value)}
-              placeholder={`BoQ Pekerjaan — ${activeProject?.name ?? ''}`}
-              className="flex-1 min-h-[44px] bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg px-3.5 text-sm text-[#1E242B]"
+              placeholder={`BoQ Pekerjaan : ${activeProject?.name ?? ''}`}
+              className="flex-1"
             />
-            <button
-              type="submit"
-              disabled={creatingBoq}
-              className="min-h-[44px] px-5 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg cursor-pointer"
-            >
+            <Button type="submit" variant="primary" loading={creatingBoq}>
               {creatingBoq ? 'Creating...' : 'Initialize 4-Div BoQ'}
-            </button>
+            </Button>
           </form>
-        </div>
+        </Card>
       ) : (
         <>
-          {/* 1. Regional Pricing & Price Source Reference Bar */}
-          <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-5 space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pb-4 border-b border-[#D6D8DC]">
+          <Card className="p-5 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pb-4 border-b border-[var(--ssa-border)]">
               <div className="space-y-2">
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <h3 className="text-base font-bold text-[#1E242B]">{activeBoq.title}</h3>
-                  <span
-                    className={`text-xs font-mono font-semibold px-2.5 py-0.5 rounded border ${BOQ_STATUS_BADGE[activeBoq.status]}`}
-                  >
-                    {activeBoq.status}
-                  </span>
+                  <h3 className="text-base font-bold text-[var(--ssa-ink)]">{activeBoq.title}</h3>
+                  <Badge variant={BOQ_STATUS_VARIANT[activeBoq.status]}>{activeBoq.status}</Badge>
                 </div>
 
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#F7F6F2] border border-[#D6D8DC] text-xs text-[#1E242B]">
-                  <BookOpen size={14} className="text-[#C2410C] shrink-0" aria-hidden="true" />
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--ssa-sage-soft)] border border-[var(--ssa-sage)] text-xs text-[var(--ssa-ink)]">
+                  <BookOpen
+                    size={14}
+                    className="text-[var(--ssa-olive-deep)] shrink-0"
+                    aria-hidden="true"
+                  />
                   <span>
                     <strong className="font-mono">Price Source Ref:</strong>{' '}
-                    {activeBoq.region.priceSourceRef} (Material {activeBoq.region.materialIndex.toFixed(2)}x · Upah {activeBoq.region.laborIndex.toFixed(2)}x)
+                    {activeBoq.region.priceSourceRef} (Material{' '}
+                    {activeBoq.region.materialIndex.toFixed(2)}x · Upah{' '}
+                    {activeBoq.region.laborIndex.toFixed(2)}x)
                   </span>
                 </div>
 
@@ -870,7 +878,7 @@ export default function BoqPage() {
                   const syncMeta = getBpsSyncSourceMeta(activeBoq.region.syncSource);
                   return (
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#D6D8DC] bg-[#FFFFFF] font-mono tabular-nums text-[#1E242B]">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] font-mono tabular-nums text-[var(--ssa-ink)]">
                         IKK BPS:{' '}
                         <strong>
                           {activeBoq.region.ikkValue !== null &&
@@ -884,7 +892,7 @@ export default function BoqPage() {
                       >
                         {syncMeta.label}
                       </span>
-                      <span className="font-mono text-[11px] text-[#525B66] tabular-nums">
+                      <span className="font-mono text-[11px] text-[var(--ssa-ink-muted)] tabular-nums">
                         Last sync: {formatSyncTimestamp(activeBoq.region.lastSyncedAt)}
                       </span>
                     </div>
@@ -894,21 +902,19 @@ export default function BoqPage() {
 
               <div className="flex flex-wrap items-stretch gap-2">
                 {isReviewer && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
                     disabled={busyAction !== null}
                     onClick={handleSyncBps}
-                    className="min-h-[44px] px-4 py-2 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] disabled:bg-[#D6D8DC] disabled:text-[#525B66] text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E242B] transition-colors"
+                    className="text-xs"
                   >
                     <RefreshCw
                       size={14}
                       aria-hidden="true"
                       className={busyAction === 'sync-bps' ? 'motion-safe:animate-spin' : ''}
                     />
-                    <span>
-                      {busyAction === 'sync-bps' ? 'Syncing IKK BPS...' : 'Sync IKK BPS'}
-                    </span>
-                  </button>
+                    <span>{busyAction === 'sync-bps' ? 'Syncing IKK BPS...' : 'Sync IKK BPS'}</span>
+                  </Button>
                 )}
 
                 {regions.map((reg) => {
@@ -919,26 +925,29 @@ export default function BoqPage() {
                       type="button"
                       disabled={!canSwitchRegion || busyAction !== null}
                       onClick={() => handleRegionSwitch(reg.id)}
-                      className={`min-h-[44px] px-3.5 py-2 rounded-lg border text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C2410C] ${
+                      className={`min-h-[44px] px-3.5 py-2 rounded-lg border text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-80 ${
                         selected
-                          ? 'bg-[#1E242B] text-white border-[#1E242B]'
-                          : 'bg-[#F7F6F2] text-[#1E242B] border-[#D6D8DC] hover:border-[#C2410C]'
+                          ? 'bg-[var(--ssa-olive-deep)] text-[var(--ssa-cream)] border-[var(--ssa-olive-deep)] shadow-[inset_0_-3px_0_0_var(--ssa-lemon)]'
+                          : 'bg-[var(--ssa-surface-pure)] text-[var(--ssa-ink)] border-[var(--ssa-border)] hover:border-[var(--ssa-olive)] hover:bg-[var(--ssa-sage-soft)]'
                       }`}
                     >
                       <span className="flex items-center gap-1.5 text-xs font-mono font-semibold">
                         <MapPin
                           size={13}
                           aria-hidden="true"
-                          className={selected ? 'text-[#C2410C]' : 'text-[#525B66]'}
+                          className={
+                            selected ? 'text-[var(--ssa-lemon)]' : 'text-[var(--ssa-olive-deep)]'
+                          }
                         />
                         {reg.code}
                       </span>
                       <span
                         className={`block text-[11px] tabular-nums mt-0.5 ${
-                          selected ? 'text-zinc-300' : 'text-[#525B66]'
+                          selected ? 'text-[var(--ssa-cream)]/90' : 'text-[var(--ssa-ink-muted)]'
                         }`}
                       >
-                        Mat {Number(reg.materialIndex).toFixed(2)}x · Upah {Number(reg.laborIndex).toFixed(2)}x
+                        Mat {Number(reg.materialIndex).toFixed(2)}x · Upah{' '}
+                        {Number(reg.laborIndex).toFixed(2)}x
                       </span>
                     </button>
                   );
@@ -948,7 +957,7 @@ export default function BoqPage() {
 
             <div role="status" aria-live="polite" aria-atomic="true">
               {bpsSyncResult && (
-                <div className="rounded-lg border border-[#D6D8DC] bg-[#F7F6F2] p-4 space-y-3">
+                <div className="rounded-lg border border-[var(--ssa-sage)] bg-[var(--ssa-sage-soft)] p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -959,19 +968,19 @@ export default function BoqPage() {
                             ? 'BPS Live API'
                             : 'BPS Snapshot Fallback'}
                         </span>
-                        <span className="text-xs font-mono font-semibold text-[#1E242B] tabular-nums">
+                        <span className="text-xs font-mono font-semibold text-[var(--ssa-ink)] tabular-nums">
                           Reference Year: {bpsSyncResult.referenceYear}
                         </span>
-                        <span className="text-[11px] font-mono text-[#525B66] tabular-nums">
+                        <span className="text-[11px] font-mono text-[var(--ssa-ink-muted)] tabular-nums">
                           Synced: {formatSyncTimestamp(bpsSyncResult.syncedAt)}
                         </span>
                       </div>
                       {bpsSyncResult.fallbackReason && (
-                        <p className="text-xs text-[#525B66]">
+                        <p className="text-xs text-[var(--ssa-ink-muted)]">
                           Fallback notice: {bpsSyncResult.fallbackReason}
                         </p>
                       )}
-                      <p className="text-xs font-medium text-[#1E242B] tabular-nums">
+                      <p className="text-xs font-medium text-[var(--ssa-ink)] tabular-nums">
                         Updated {bpsSyncResult.updatedAutoItemsCount} regional material line item(s) across{' '}
                         {bpsSyncResult.affectedBoqCount} draft BoQ(s); preserved{' '}
                         {bpsSyncResult.preservedOverrideItemsCount} manual engineer HITL override(s).
@@ -982,7 +991,7 @@ export default function BoqPage() {
                       type="button"
                       onClick={() => setBpsSyncResult(null)}
                       aria-label="Close BPS sync report"
-                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#D6D8DC] bg-[#FFFFFF] text-[#525B66] hover:text-[#1E242B] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C2410C]"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] text-[var(--ssa-ink)] hover:border-[var(--ssa-olive)] cursor-pointer"
                     >
                       <X size={16} aria-hidden="true" />
                     </button>
@@ -993,15 +1002,17 @@ export default function BoqPage() {
                       {bpsSyncResult.updates.map((upd) => (
                         <div
                           key={upd.code}
-                          className="rounded-lg border border-[#D6D8DC] bg-[#FFFFFF] px-3 py-2.5 text-xs"
+                          className="rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] px-3 py-2.5 text-xs"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono font-bold text-[#1E242B]">{upd.code}</span>
-                            <span className="font-mono text-[11px] text-[#525B66] tabular-nums">
+                            <span className="font-mono font-bold text-[var(--ssa-ink)]">
+                              {upd.code}
+                            </span>
+                            <span className="font-mono text-[11px] text-[var(--ssa-ink-muted)] tabular-nums">
                               IKK {upd.ikkValue.toFixed(2)}
                             </span>
                           </div>
-                          <div className="mt-1 font-mono tabular-nums text-[#1E242B] flex items-center justify-between gap-2">
+                          <div className="mt-1 font-mono tabular-nums text-[var(--ssa-ink)] flex items-center justify-between gap-2">
                             <span>
                               {upd.previousMaterialIndex.toFixed(4)}x &rarr;{' '}
                               <strong>{upd.newMaterialIndex.toFixed(4)}x</strong>
@@ -1009,10 +1020,10 @@ export default function BoqPage() {
                             <span
                               className={`font-semibold ${
                                 upd.deltaPercent > 0
-                                  ? 'text-[#C2410C]'
+                                  ? 'text-[var(--ssa-warning)]'
                                   : upd.deltaPercent < 0
-                                  ? 'text-emerald-800'
-                                  : 'text-[#525B66]'
+                                  ? 'text-[#166534]'
+                                  : 'text-[var(--ssa-ink-muted)]'
                               }`}
                             >
                               {upd.deltaPercent > 0 ? `+${upd.deltaPercent}%` : `${upd.deltaPercent}%`}
@@ -1026,112 +1037,96 @@ export default function BoqPage() {
               )}
             </div>
 
-            {/* 4 Financial Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg p-4">
-                <span className="text-xs font-medium text-[#525B66]">
-                  Subtotal Pekerjaan (4 Divisi)
-                </span>
-                <p className="text-lg font-bold text-[#1E242B] tabular-nums font-mono mt-1">
-                  {formatIdr(activeBoq.subtotalDirect)}
-                </p>
-                <span className="text-[11px] font-mono text-[#525B66] tabular-nums">
-                  {activeBoq.items.length} total lines across {activeBoq.totalSectionsCount} divisions
-                </span>
-              </div>
+              <StatCard
+                title="Subtotal Pekerjaan (4 Divisi)"
+                value={formatIdr(activeBoq.subtotalDirect)}
+                caption={`${activeBoq.items.length} total lines across ${activeBoq.totalSectionsCount} divisions`}
+              />
 
-              <div className="bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg p-4">
-                <span className="text-xs font-medium text-[#525B66] flex items-center gap-1.5">
-                  <Scale size={13} /> Total Structural Tonnage
-                </span>
-                <p className="text-lg font-bold text-[#1E242B] tabular-nums font-mono mt-1">
-                  {formatTon(activeBoq.totalWeightTon)}
-                </p>
-                <span className="text-[11px] font-mono text-[#525B66] tabular-nums">
-                  Rate: {formatIdr(activeBoq.region.mobilizationCostPerTon)}/Ton
-                </span>
-              </div>
+              <StatCard
+                title="Total Structural Tonnage"
+                icon={<Scale size={14} aria-hidden="true" />}
+                value={formatTon(activeBoq.totalWeightTon)}
+                caption={`Rate: ${formatIdr(activeBoq.region.mobilizationCostPerTon)}/Ton`}
+              />
 
-              <div className="bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg p-4">
-                <span className="text-xs font-medium text-[#525B66] flex items-center gap-1.5">
-                  <Truck size={13} /> Biaya Mobilisasi (Cikande)
-                </span>
-                <p className="text-lg font-bold text-[#1E242B] tabular-nums font-mono mt-1">
-                  {formatIdr(activeBoq.mobilizationTotal)}
-                </p>
-                <span className="text-[11px] font-mono text-[#525B66]">
-                  Target: {activeBoq.region.code}
-                </span>
-              </div>
+              <StatCard
+                title="Biaya Mobilisasi (Cikande)"
+                icon={<Truck size={14} aria-hidden="true" />}
+                value={formatIdr(activeBoq.mobilizationTotal)}
+                caption={`Target: ${activeBoq.region.code}`}
+              />
 
-              <div className="bg-[#FFFFFF] border-2 border-[#C2410C] rounded-lg p-4">
-                <span className="text-xs font-semibold text-[#C2410C]">Grand Total RAB Master</span>
-                <p className="text-lg font-bold text-[#1E242B] tabular-nums font-mono mt-1">
-                  {formatIdr(activeBoq.grandTotal)}
-                </p>
-                {activeBoq.comparison && (
-                  <span
-                    className={`inline-block text-[11px] font-mono font-semibold tabular-nums mt-0.5 ${
-                      activeBoq.comparison.grandTotalDelta > 0
-                        ? 'text-[#C2410C]'
-                        : 'text-emerald-800'
-                    }`}
-                  >
-                    {activeBoq.comparison.grandTotalDelta === 0
-                      ? 'Workshop Base (0.0%)'
-                      : `${activeBoq.comparison.grandTotalDelta > 0 ? '+' : ''}${formatIdr(
-                          activeBoq.comparison.grandTotalDelta
-                        )} (${activeBoq.comparison.deltaPercent > 0 ? '+' : ''}${
-                          activeBoq.comparison.deltaPercent
-                        }%) vs Cikande`}
-                  </span>
-                )}
-              </div>
+              <StatCard
+                highlighted
+                title="Grand Total RAB Master"
+                value={formatIdr(activeBoq.grandTotal)}
+                caption={
+                  activeBoq.comparison && (
+                    <span
+                      className={`font-mono font-semibold ${
+                        activeBoq.comparison.grandTotalDelta > 0
+                          ? 'text-[var(--ssa-warning)]'
+                          : 'text-[#166534]'
+                      }`}
+                    >
+                      {activeBoq.comparison.grandTotalDelta === 0
+                        ? 'Workshop Base (0.0%)'
+                        : `${activeBoq.comparison.grandTotalDelta > 0 ? '+' : ''}${formatIdr(
+                            activeBoq.comparison.grandTotalDelta
+                          )} (${activeBoq.comparison.deltaPercent > 0 ? '+' : ''}${
+                            activeBoq.comparison.deltaPercent
+                          }%) vs Cikande`}
+                    </span>
+                  )
+                }
+              />
             </div>
-          </div>
+          </Card>
 
-          {/* 2. Division Submission Tracker & Stirling-PDF Merge Strip */}
-          <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-5 space-y-4">
+          <Card className="p-5 space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <h3 className="text-base font-bold text-[#1E242B]">
-                  Division Submission Tracker ({activeBoq.approvedSectionsCount}/{activeBoq.totalSectionsCount} Divisi Approved)
+                <h3 className="text-base font-bold text-[var(--ssa-ink)]">
+                  Division Submission Tracker ({activeBoq.approvedSectionsCount}/
+                  {activeBoq.totalSectionsCount} Divisi Approved)
                 </h3>
-                <p className="text-xs text-[#525B66] mt-0.5">
-                  Pilih kartu divisi untuk mengisi atau me-review tabel Material & Upah. Kirim reminder untuk divisi yang belum submit.
+                <p className="text-xs text-[var(--ssa-ink-muted)] mt-0.5">
+                  Pilih kartu divisi untuk mengisi atau me-review tabel Material &amp; Upah. Kirim reminder untuk divisi yang belum submit.
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 {!activeBoq.readyForMerge && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     disabled={busyAction !== null}
                     onClick={() => handleExportPdf(true)}
-                    className="min-h-[44px] px-4 py-2 rounded-lg border border-[#D6D8DC] bg-[#F7F6F2] hover:border-[#C2410C] text-[#1E242B] text-xs font-semibold flex items-center gap-2 cursor-pointer"
+                    className="min-h-[44px]"
                   >
-                    <FileDown size={15} />
+                    <FileDown size={15} aria-hidden="true" />
                     <span>
                       {busyAction === 'export-draft'
                         ? 'Merging Draft...'
                         : 'Preview Draft Merged PDF'}
                     </span>
-                  </button>
+                  </Button>
                 )}
 
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
                   disabled={!activeBoq.readyForMerge || busyAction !== null}
                   onClick={() => handleExportPdf(false)}
-                  className="min-h-[44px] px-4 py-2 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] disabled:bg-[#D6D8DC] disabled:text-[#525B66] text-white text-sm font-semibold flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed transition-colors"
                 >
-                  <FileDown size={16} />
+                  <FileDown size={16} aria-hidden="true" />
                   <span>
                     {busyAction === 'export-full'
                       ? 'Merging via Stirling-PDF...'
                       : 'Merge & Download Full BoQ PDF'}
                   </span>
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -1148,8 +1143,8 @@ export default function BoqPage() {
                     key={sec.id}
                     className={`rounded-xl border p-4 flex flex-col justify-between transition-colors ${
                       isSelected
-                        ? 'bg-[#FFFFFF] border-2 border-[#C2410C]'
-                        : 'bg-[#F7F6F2] border-[#D6D8DC] hover:border-[#1E242B]'
+                        ? 'bg-[var(--ssa-surface-pure)] border-2 border-[var(--ssa-olive-deep)] shadow-[inset_0_4px_0_0_var(--ssa-lemon)]'
+                        : 'bg-[var(--ssa-sage-soft)]/50 border-[var(--ssa-border)] hover:border-[var(--ssa-olive)]'
                     }`}
                   >
                     <div>
@@ -1159,75 +1154,74 @@ export default function BoqPage() {
                         className="w-full text-left cursor-pointer"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[11px] font-bold text-[#1E242B]">
+                          <span className="font-mono text-[11px] font-bold text-[var(--ssa-ink)]">
                             {meta.code} · {sec.assignedRole}
                           </span>
-                          <span
-                            className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded border ${SECTION_STATUS_STYLE[sec.status]}`}
-                          >
-                            {sec.status}
-                          </span>
+                          <Badge variant={SECTION_STATUS_VARIANT[sec.status]}>{sec.status}</Badge>
                         </div>
-                        <p className="font-bold text-sm text-[#1E242B] mt-2">
+                        <p className="font-bold text-sm text-[var(--ssa-ink)] mt-2">
                           {meta.shortLabel}
                         </p>
-                        <p className="text-base font-mono font-bold text-[#1E242B] tabular-nums mt-1">
+                        <p className="text-base font-mono font-bold text-[var(--ssa-ink)] tabular-nums mt-1">
                           {formatIdr(sec.sectionTotal)}
                         </p>
-                        <p className="text-[11px] text-[#525B66] mt-0.5 tabular-nums">
+                        <p className="text-[11px] text-[var(--ssa-ink-muted)] mt-0.5 tabular-nums">
                           {sec.items.length} item · Mat {formatIdr(sec.subtotalMaterial)}
                         </p>
                       </button>
 
                       {sec.lastRemindedAt && needsSubmission && (
-                        <p className="text-[11px] font-mono text-[#C2410C] mt-1.5 tabular-nums">
+                        <p className="text-[11px] font-mono text-[var(--ssa-warning)] mt-1.5 tabular-nums">
                           Reminded: {sec.lastRemindedAt.slice(0, 16).replace('T', ' ')}
                         </p>
                       )}
                       {sec.reviewNotes && (
-                        <p className="text-[11px] text-[#525B66] mt-1 line-clamp-2">
+                        <p className="text-[11px] text-[var(--ssa-ink-muted)] mt-1 line-clamp-2">
                           Note: {sec.reviewNotes}
                         </p>
                       )}
                     </div>
 
                     {isReviewer && (
-                      <div className="mt-3 pt-2.5 border-t border-[#D6D8DC] flex flex-wrap gap-1.5">
+                      <div className="mt-3 pt-2.5 border-t border-[var(--ssa-border)] flex flex-wrap gap-1.5">
                         {needsSubmission && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            fullWidth
                             disabled={busyAction !== null}
                             onClick={() => handleSendReminder(sec.id)}
-                            className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#1E242B] hover:bg-[#C2410C] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                           >
-                            <Bell size={13} />
+                            <Bell size={13} aria-hidden="true" />
                             <span>
                               {busyAction === `remind-${sec.id}` ? 'Sending...' : 'Kirim Reminder'}
                             </span>
-                          </button>
+                          </Button>
                         )}
 
                         {sec.status === 'SUBMITTED' && (
                           <>
-                            <button
-                              type="button"
+                            <Button
+                              variant="primary"
+                              size="sm"
                               disabled={busyAction !== null}
                               onClick={() => handleReviewSection(sec.id, 'APPROVED')}
-                              className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                              className="flex-1"
                             >
-                              <CheckCircle2 size={13} /> Approve
-                            </button>
-                            <button
-                              type="button"
+                              <CheckCircle2 size={13} aria-hidden="true" /> Approve
+                            </Button>
+                            <Button
+                              variant="danger"
+                              size="sm"
                               disabled={busyAction !== null}
                               onClick={() => {
                                 setRevisionModalSection(sec);
                                 setRevisionNoteInput(sec.reviewNotes ?? '');
                               }}
-                              className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg border border-red-300 bg-white text-red-800 hover:bg-red-50 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                              className="flex-1"
                             >
-                              <XCircle size={13} /> Revisi
-                            </button>
+                              <XCircle size={13} aria-hidden="true" /> Revisi
+                            </Button>
                           </>
                         )}
                       </div>
@@ -1236,35 +1230,33 @@ export default function BoqPage() {
                 );
               })}
             </div>
-          </div>
+          </Card>
 
-          {/* 3. Active Division Worksheet Table (MATERIAL | UPAH sub-columns) */}
           {activeSection && (
-            <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl overflow-hidden">
-              <div className="p-5 border-b border-[#D6D8DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <Card className="overflow-hidden">
+              <div className="p-5 border-b border-[var(--ssa-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-[#1E242B] text-white">
+                    <Badge variant="olive">
                       {BOQ_DIVISION_MAP[activeSection.division].code}
-                    </span>
-                    <h3 className="text-base font-bold text-[#1E242B]">
+                    </Badge>
+                    <h3 className="text-base font-bold text-[var(--ssa-ink)]">
                       {BOQ_DIVISION_MAP[activeSection.division].label}
                     </h3>
-                    <span
-                      className={`text-xs font-mono font-semibold px-2.5 py-0.5 rounded border ${SECTION_STATUS_STYLE[activeSection.status]}`}
-                    >
+                    <Badge variant={SECTION_STATUS_VARIANT[activeSection.status]}>
                       {activeSection.status}
-                    </span>
+                    </Badge>
                   </div>
-                  <p className="text-xs text-[#525B66] mt-1">
-                    PIC Role: <span className="font-mono font-semibold">{activeSection.assignedRole}</span> ·{' '}
-                    Rumus backend: Jumlah Harga = Volume × (Harga Satuan Material + Harga Satuan Upah)
+                  <p className="text-xs text-[var(--ssa-ink-muted)] mt-1">
+                    PIC Role:{' '}
+                    <span className="font-mono font-semibold">{activeSection.assignedRole}</span> ·{' '}
+                    Rumus backend: Jumlah Harga = Volume x (Harga Satuan Material + Harga Satuan Upah)
                   </p>
                 </div>
 
                 {!canMutateActiveSection && (
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#F7F6F2] border border-[#D6D8DC] text-xs font-medium text-[#525B66]">
-                    <Lock size={14} className="text-[#C2410C]" />
+                  <Badge variant="neutral" className="py-1.5">
+                    <Lock size={14} className="text-[var(--ssa-olive-deep)]" aria-hidden="true" />
                     <span>
                       {['SUBMITTED', 'APPROVED'].includes(activeSection.status)
                         ? `Section locked (${activeSection.status})`
@@ -1272,42 +1264,57 @@ export default function BoqPage() {
                         ? 'Read-only view for your role'
                         : `Read-only: Owned by ${activeSection.assignedRole}`}
                     </span>
-                  </div>
+                  </Badge>
                 )}
               </div>
 
-              <div
-                tabIndex={0}
-                role="region"
-                aria-labelledby="boq-worksheet-caption"
-                className="overflow-x-auto"
+              <TableContainer
+                label="BoQ Pekerjaan Struktur Division Table with Material and Upah unit rates"
+                className="border-0 rounded-none"
               >
-                <table className="w-full text-sm text-left border-collapse">
-                  <caption id="boq-worksheet-caption" className="sr-only">
-                    BoQ Pekerjaan Struktur Division Table with Material and Upah unit rates
-                  </caption>
-                  <thead className="bg-[#F7F6F2] border-b border-[#D6D8DC] text-xs font-mono uppercase text-[#525B66]">
+                <Table>
+                  <thead className="bg-[var(--ssa-sage-soft)] border-b border-[var(--ssa-border)] text-xs font-mono uppercase text-[var(--ssa-ink)]">
                     <tr>
-                      <th rowSpan={2} scope="col" className="px-4 py-3 border-r border-[#D6D8DC] w-14">
+                      <th
+                        rowSpan={2}
+                        scope="col"
+                        className="px-4 py-3 border-r border-[var(--ssa-border)] w-14"
+                      >
                         NO
                       </th>
-                      <th rowSpan={2} scope="col" className="px-4 py-3 border-r border-[#D6D8DC]">
+                      <th
+                        rowSpan={2}
+                        scope="col"
+                        className="px-4 py-3 border-r border-[var(--ssa-border)]"
+                      >
                         Uraian Pekerjaan
                       </th>
-                      <th rowSpan={2} scope="col" className="px-3 py-3 border-r border-[#D6D8DC] text-center w-20">
+                      <th
+                        rowSpan={2}
+                        scope="col"
+                        className="px-3 py-3 border-r border-[var(--ssa-border)] text-center w-20"
+                      >
                         SAT
                       </th>
-                      <th rowSpan={2} scope="col" className="px-4 py-3 border-r border-[#D6D8DC] text-right w-32">
+                      <th
+                        rowSpan={2}
+                        scope="col"
+                        className="px-4 py-3 border-r border-[var(--ssa-border)] text-right w-32"
+                      >
                         Volume
                       </th>
                       <th
                         colSpan={2}
                         scope="colgroup"
-                        className="px-4 py-2 border-r border-b border-[#D6D8DC] text-center text-[#1E242B] font-bold"
+                        className="px-4 py-2 border-r border-b border-[var(--ssa-border)] text-center text-[var(--ssa-ink)] font-bold"
                       >
                         Harga Satuan (Rp)
                       </th>
-                      <th rowSpan={2} scope="col" className="px-4 py-3 border-r border-[#D6D8DC] text-right w-44">
+                      <th
+                        rowSpan={2}
+                        scope="col"
+                        className="px-4 py-3 border-r border-[var(--ssa-border)] text-right w-44"
+                      >
                         Jumlah Harga (Rp)
                       </th>
                       {canMutateActiveSection && (
@@ -1317,60 +1324,64 @@ export default function BoqPage() {
                       )}
                     </tr>
                     <tr>
-                      <th scope="col" className="px-4 py-2 border-r border-[#D6D8DC] text-right w-36">
+                      <th
+                        scope="col"
+                        className="px-4 py-2 border-r border-[var(--ssa-border)] text-right w-36"
+                      >
                         MATERIAL
                       </th>
-                      <th scope="col" className="px-4 py-2 border-r border-[#D6D8DC] text-right w-36">
+                      <th
+                        scope="col"
+                        className="px-4 py-2 border-r border-[var(--ssa-border)] text-right w-36"
+                      >
                         UPAH
                       </th>
                     </tr>
                   </thead>
 
-                  <tbody className="divide-y divide-[#D6D8DC]">
+                  <tbody className="divide-y divide-[var(--ssa-border)]">
                     {activeSection.items.length === 0 ? (
                       <tr>
                         <td
                           colSpan={canMutateActiveSection ? 8 : 7}
-                          className="px-6 py-8 text-center text-sm text-[#525B66]"
+                          className="px-6 py-8 text-center text-sm text-[var(--ssa-ink-muted)]"
                         >
                           Belum ada item pekerjaan pada divisi ini. Gunakan panel di bawah untuk menambahkan pekerjaan dari katalog regional atau input manual.
                         </td>
                       </tr>
                     ) : (
                       activeSection.items.map((item) => (
-                        <tr key={item.id} className="hover:bg-[#F7F6F2]/60 align-top">
-                          <td className="px-4 py-3.5 font-mono text-xs text-[#525B66] tabular-nums">
+                        <tr key={item.id} className="hover:bg-[var(--ssa-sage-soft)]/40 align-top">
+                          <td className="px-4 py-3.5 font-mono text-xs text-[var(--ssa-ink-muted)] tabular-nums">
                             {item.lineNo}
                           </td>
                           <td className="px-4 py-3.5">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-semibold text-[#1E242B]">
+                              <span className="font-semibold text-[var(--ssa-ink)]">
                                 {item.itemName}
                               </span>
                               {item.isManuallyEdited && (
-                                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">
-                                  Edited by Engineer
-                                </span>
+                                <Badge variant="lemon">Edited by Engineer</Badge>
                               )}
                             </div>
-                            <span className="block text-xs font-mono text-[#525B66] mt-0.5">
+                            <span className="block text-xs font-mono text-[var(--ssa-ink-muted)] mt-0.5">
                               {item.catalog?.code ?? 'CUSTOM LINE'}
                               {item.notes ? ` · ${item.notes}` : ''}
                             </span>
                             {item.isManuallyEdited && (
-                              <span className="block text-[11px] font-mono text-[#525B66] mt-0.5 tabular-nums">
+                              <span className="block text-[11px] font-mono text-[var(--ssa-ink-muted)] mt-0.5 tabular-nums">
                                 Est. Regional: Mat {formatIdr(item.defaultMaterialRate)} / Upah{' '}
                                 {formatIdr(item.defaultLaborRate)}
                                 {item.overrideReason ? ` (${item.overrideReason})` : ''}
                               </span>
                             )}
                             {item.aiFlag && (
-                              <span className="mt-1 inline-block text-[11px] font-mono text-[#C2410C]">
+                              <span className="mt-1 inline-block text-[11px] font-mono text-[var(--ssa-warning)]">
                                 AI: {item.aiFlag}
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-3.5 text-center font-mono text-xs text-[#1E242B]">
+                          <td className="px-3 py-3.5 text-center font-mono text-xs text-[var(--ssa-ink)]">
                             {item.unit}
                           </td>
                           <td className="px-4 py-3.5 text-right tabular-nums">
@@ -1388,10 +1399,12 @@ export default function BoqPage() {
                                   }
                                 }}
                                 aria-label={`Volume for ${item.itemName}`}
-                                className="w-24 min-h-[38px] text-right bg-[#F7F6F2] border border-[#D6D8DC] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[#C2410C] outline-none"
+                                className="w-24 min-h-[38px] text-right bg-[var(--ssa-surface-pure)] border border-[var(--ssa-border)] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[var(--ssa-olive-deep)] outline-none"
                               />
                             ) : (
-                              <span className="font-mono">{item.quantity.toLocaleString('id-ID')}</span>
+                              <span className="font-mono">
+                                {item.quantity.toLocaleString('id-ID')}
+                              </span>
                             )}
                           </td>
                           <td className="px-4 py-3.5 text-right tabular-nums">
@@ -1413,12 +1426,10 @@ export default function BoqPage() {
                                   }
                                 }}
                                 aria-label={`Harga Satuan Material for ${item.itemName}`}
-                                className="w-28 min-h-[38px] text-right bg-[#F7F6F2] border border-[#D6D8DC] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[#C2410C] outline-none"
+                                className="w-28 min-h-[38px] text-right bg-[var(--ssa-surface-pure)] border border-[var(--ssa-border)] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[var(--ssa-olive-deep)] outline-none"
                               />
                             ) : (
-                              <span className="font-mono">
-                                {formatIdr(item.materialUnitRate)}
-                              </span>
+                              <span className="font-mono">{formatIdr(item.materialUnitRate)}</span>
                             )}
                           </td>
                           <td className="px-4 py-3.5 text-right tabular-nums">
@@ -1440,15 +1451,13 @@ export default function BoqPage() {
                                   }
                                 }}
                                 aria-label={`Harga Satuan Upah for ${item.itemName}`}
-                                className="w-28 min-h-[38px] text-right bg-[#F7F6F2] border border-[#D6D8DC] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[#C2410C] outline-none"
+                                className="w-28 min-h-[38px] text-right bg-[var(--ssa-surface-pure)] border border-[var(--ssa-border)] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[var(--ssa-olive-deep)] outline-none"
                               />
                             ) : (
-                              <span className="font-mono">
-                                {formatIdr(item.laborUnitRate)}
-                              </span>
+                              <span className="font-mono">{formatIdr(item.laborUnitRate)}</span>
                             )}
                           </td>
-                          <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-[#1E242B]">
+                          <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-[var(--ssa-ink)]">
                             {formatIdr(item.totalCost)}
                           </td>
                           {canMutateActiveSection && (
@@ -1461,9 +1470,9 @@ export default function BoqPage() {
                                     onClick={() => handleResetRate(item.id)}
                                     title="Reset ke Estimasi Regional"
                                     aria-label={`Reset rate for ${item.itemName} to regional estimate`}
-                                    className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-[#525B66] hover:text-[#C2410C] hover:bg-amber-50 cursor-pointer"
+                                    className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-[var(--ssa-ink-muted)] hover:text-[var(--ssa-olive-deep)] hover:bg-[var(--ssa-sage-soft)] cursor-pointer"
                                   >
-                                    <RotateCcw size={15} />
+                                    <RotateCcw size={15} aria-hidden="true" />
                                   </button>
                                 )}
                                 <button
@@ -1471,9 +1480,9 @@ export default function BoqPage() {
                                   disabled={busyAction !== null}
                                   onClick={() => handleDeleteItem(item.id)}
                                   aria-label={`Remove ${item.itemName}`}
-                                  className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-[#525B66] hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                                  className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-[var(--ssa-ink-muted)] hover:text-[var(--ssa-danger)] hover:bg-[#FEF2F2] cursor-pointer"
                                 >
-                                  <Trash2 size={15} />
+                                  <Trash2 size={15} aria-hidden="true" />
                                 </button>
                               </div>
                             </td>
@@ -1483,40 +1492,39 @@ export default function BoqPage() {
                     )}
                   </tbody>
 
-                  <tfoot className="bg-[#F7F6F2] border-t-2 border-[#D6D8DC]">
+                  <tfoot className="bg-[var(--ssa-sage-soft)] border-t-2 border-[var(--ssa-border)]">
                     <tr>
                       <td
                         colSpan={4}
-                        className="px-4 py-3 text-right text-xs font-mono font-bold uppercase text-[#1E242B]"
+                        className="px-4 py-3 text-right text-xs font-mono font-bold uppercase text-[var(--ssa-ink)]"
                       >
                         Subtotal {BOQ_DIVISION_MAP[activeSection.division].shortLabel}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums text-[#525B66]">
+                      <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums text-[var(--ssa-ink-muted)]">
                         {formatIdr(activeSection.subtotalMaterial)}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums text-[#525B66]">
+                      <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums text-[var(--ssa-ink-muted)]">
                         {formatIdr(activeSection.subtotalLabor)}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono text-sm font-bold tabular-nums text-[#1E242B]">
+                      <td className="px-4 py-3 text-right font-mono text-sm font-bold tabular-nums text-[var(--ssa-ink)]">
                         {formatIdr(activeSection.sectionTotal)}
                       </td>
                       {canMutateActiveSection && <td />}
                     </tr>
                   </tfoot>
-                </table>
-              </div>
+                </Table>
+              </TableContainer>
 
-              {/* Inline Add Item Bar (Regional Catalog Pre-fill OR Custom Line) */}
               {canMutateActiveSection && (
                 <form
                   onSubmit={handleAddLine}
-                  className="p-5 bg-[#F7F6F2] border-t border-[#D6D8DC] space-y-3"
+                  className="p-5 bg-[var(--ssa-sage-soft)] border-t border-[var(--ssa-border)] space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-mono font-bold uppercase text-[#1E242B]">
-                      Tambah Item Pekerjaan — {BOQ_DIVISION_MAP[activeSection.division].shortLabel}
+                    <span className="text-xs font-mono font-bold uppercase text-[var(--ssa-ink)]">
+                      Tambah Item Pekerjaan : {BOQ_DIVISION_MAP[activeSection.division].shortLabel}
                     </span>
-                    <div className="inline-flex rounded-lg border border-[#D6D8DC] bg-[#FFFFFF] p-0.5">
+                    <div className="inline-flex rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] p-0.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -1525,8 +1533,8 @@ export default function BoqPage() {
                         }}
                         className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                           addMode === 'catalog'
-                            ? 'bg-[#1E242B] text-white'
-                            : 'text-[#525B66] hover:text-[#1E242B]'
+                            ? 'bg-[var(--ssa-olive-deep)] text-[var(--ssa-cream)]'
+                            : 'text-[var(--ssa-ink-muted)] hover:text-[var(--ssa-ink)]'
                         }`}
                       >
                         Katalog Regional
@@ -1540,8 +1548,8 @@ export default function BoqPage() {
                         }}
                         className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                           addMode === 'custom'
-                            ? 'bg-[#1E242B] text-white'
-                            : 'text-[#525B66] hover:text-[#1E242B]'
+                            ? 'bg-[var(--ssa-olive-deep)] text-[var(--ssa-cream)]'
+                            : 'text-[var(--ssa-ink-muted)] hover:text-[var(--ssa-ink)]'
                         }`}
                       >
                         Item Kustom (Ketik Manual)
@@ -1552,296 +1560,230 @@ export default function BoqPage() {
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                     {addMode === 'catalog' ? (
                       <div className="md:col-span-4">
-                        <label
-                          htmlFor="add-catalog-select"
-                          className="block text-xs font-medium text-[#525B66] mb-1"
-                        >
-                          Material / Pekerjaan (Pre-fill Regional Rate)
-                        </label>
-                        <select
+                        <Field
                           id="add-catalog-select"
-                          value={addCatalogId}
-                          onChange={(e) => handleCatalogSelect(e.target.value)}
-                          className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-3 text-sm text-[#1E242B]"
+                          label="Material / Pekerjaan (Pre-fill Regional Rate)"
                         >
-                          {catalogDropdownPool.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              [{c.code}] {c.name} ({c.unit})
-                            </option>
-                          ))}
-                        </select>
+                          <Select
+                            id="add-catalog-select"
+                            value={addCatalogId}
+                            onChange={(e) => handleCatalogSelect(e.target.value)}
+                          >
+                            {catalogDropdownPool.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                [{c.code}] {c.name} ({c.unit})
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
                       </div>
                     ) : (
                       <>
                         <div className="md:col-span-3">
-                          <label
-                            htmlFor="add-custom-name"
-                            className="block text-xs font-medium text-[#525B66] mb-1"
-                          >
-                            Uraian Pekerjaan
-                          </label>
-                          <input
-                            id="add-custom-name"
-                            type="text"
-                            value={addCustomName}
-                            onChange={(e) => setAddCustomName(e.target.value)}
-                            placeholder="e.g. Pekerjaan Grouting Baseplate Sikagrout"
-                            className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-3 text-sm text-[#1E242B]"
-                            required
-                          />
+                          <Field id="add-custom-name" label="Uraian Pekerjaan">
+                            <Input
+                              id="add-custom-name"
+                              type="text"
+                              value={addCustomName}
+                              onChange={(e) => setAddCustomName(e.target.value)}
+                              placeholder="e.g. Pekerjaan Grouting Baseplate"
+                              required
+                            />
+                          </Field>
                         </div>
                         <div className="md:col-span-1">
-                          <label
-                            htmlFor="add-custom-unit"
-                            className="block text-xs font-medium text-[#525B66] mb-1"
-                          >
-                            SAT
-                          </label>
-                          <input
-                            id="add-custom-unit"
-                            type="text"
-                            value={addCustomUnit}
-                            onChange={(e) => setAddCustomUnit(e.target.value)}
-                            placeholder="m3"
-                            className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-2.5 text-sm font-mono text-[#1E242B]"
-                            required
-                          />
+                          <Field id="add-custom-unit" label="SAT">
+                            <Input
+                              id="add-custom-unit"
+                              type="text"
+                              value={addCustomUnit}
+                              onChange={(e) => setAddCustomUnit(e.target.value)}
+                              placeholder="m3"
+                              className="font-mono px-2.5"
+                              required
+                            />
+                          </Field>
                         </div>
                       </>
                     )}
 
                     <div className="md:col-span-2">
-                      <label htmlFor="add-qty" className="block text-xs font-medium text-[#525B66] mb-1">
-                        Volume
-                      </label>
-                      <input
-                        id="add-qty"
-                        type="number"
-                        step="any"
-                        min="0.01"
-                        value={addQty}
-                        onChange={(e) => setAddQty(e.target.value)}
-                        className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono tabular-nums text-[#1E242B]"
-                        required
-                      />
+                      <Field id="add-qty" label="Volume">
+                        <Input
+                          id="add-qty"
+                          type="number"
+                          step="any"
+                          min="0.01"
+                          value={addQty}
+                          onChange={(e) => setAddQty(e.target.value)}
+                          className="font-mono tabular-nums"
+                          required
+                        />
+                      </Field>
                     </div>
 
                     <div className="md:col-span-2">
-                      <label
-                        htmlFor="add-mat-rate"
-                        className="block text-xs font-medium text-[#525B66] mb-1"
-                      >
-                        Material (Rp)
-                      </label>
-                      <input
-                        id="add-mat-rate"
-                        type="number"
-                        min="0"
-                        step="100"
-                        value={addMatRate}
-                        onChange={(e) => setAddMatRate(e.target.value)}
-                        className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono tabular-nums text-[#1E242B]"
-                        required
-                      />
+                      <Field id="add-mat-rate" label="Material (Rp)">
+                        <Input
+                          id="add-mat-rate"
+                          type="number"
+                          min="0"
+                          step="100"
+                          value={addMatRate}
+                          onChange={(e) => setAddMatRate(e.target.value)}
+                          className="font-mono tabular-nums"
+                          required
+                        />
+                      </Field>
                     </div>
 
                     <div className="md:col-span-2">
-                      <label
-                        htmlFor="add-lab-rate"
-                        className="block text-xs font-medium text-[#525B66] mb-1"
-                      >
-                        Upah (Rp)
-                      </label>
-                      <input
-                        id="add-lab-rate"
-                        type="number"
-                        min="0"
-                        step="100"
-                        value={addLabRate}
-                        onChange={(e) => setAddLabRate(e.target.value)}
-                        className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#D6D8DC] rounded-lg px-3 text-sm font-mono tabular-nums text-[#1E242B]"
-                        required
-                      />
+                      <Field id="add-lab-rate" label="Upah (Rp)">
+                        <Input
+                          id="add-lab-rate"
+                          type="number"
+                          min="0"
+                          step="100"
+                          value={addLabRate}
+                          onChange={(e) => setAddLabRate(e.target.value)}
+                          className="font-mono tabular-nums"
+                          required
+                        />
+                      </Field>
                     </div>
 
                     <div className="md:col-span-2">
-                      <button
+                      <Button
                         type="submit"
+                        variant="primary"
+                        fullWidth
                         disabled={busyAction !== null}
-                        className="w-full min-h-[44px] px-4 bg-[#1E242B] hover:bg-black text-white font-semibold text-sm rounded-lg flex items-center justify-center gap-2 cursor-pointer"
+                        loading={busyAction === 'add-line'}
                       >
-                        <Plus size={16} />
+                        <Plus size={16} aria-hidden="true" />
                         <span>{busyAction === 'add-line' ? 'Adding...' : 'Tambah'}</span>
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </form>
               )}
-            </div>
+            </Card>
           )}
 
-          {/* 4. Division Submission & Master BoQ Action Bar */}
-          <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <Card className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-3">
-              {activeSection &&
-                canMutateActiveSection &&
-                activeSection.items.length > 0 && (
-                  <button
-                    type="button"
-                    disabled={busyAction !== null}
-                    onClick={() => handleSubmitSection(activeSection.id)}
-                    className="min-h-[44px] px-5 py-2.5 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg flex items-center gap-2 cursor-pointer"
-                  >
-                    <Send size={15} />
-                    <span>
-                      {busyAction === `submit-${activeSection.id}`
-                        ? 'Submitting...'
-                        : `Submit BoQ ${BOQ_DIVISION_MAP[activeSection.division].shortLabel} ke HR`}
-                    </span>
-                  </button>
-                )}
+              {activeSection && canMutateActiveSection && activeSection.items.length > 0 && (
+                <Button
+                  variant="primary"
+                  disabled={busyAction !== null}
+                  onClick={() => handleSubmitSection(activeSection.id)}
+                >
+                  <Send size={15} aria-hidden="true" />
+                  <span>
+                    {busyAction === `submit-${activeSection.id}`
+                      ? 'Submitting...'
+                      : `Submit BoQ ${BOQ_DIVISION_MAP[activeSection.division].shortLabel} ke HR`}
+                  </span>
+                </Button>
+              )}
 
               {(isReviewer || canMutateActiveSection) && (
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={handleRunAiAudit}
-                  className="min-h-[44px] px-4 py-2 rounded-lg border border-[#D6D8DC] bg-[#F7F6F2] hover:border-[#C2410C] text-[#1E242B] text-sm font-medium flex items-center gap-2 cursor-pointer transition-colors"
-                >
-                  <Cpu size={16} className="text-[#C2410C]" />
+                <Button variant="outline" disabled={busyAction !== null} onClick={handleRunAiAudit}>
+                  <Cpu size={16} className="text-[var(--ssa-olive-deep)]" aria-hidden="true" />
                   <span>
                     {busyAction === 'ai-audit' ? 'Dispatching...' : 'Run AI Price Audit (n8n)'}
                   </span>
-                </button>
+                </Button>
               )}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {isReviewer &&
-                ['DRAFT', 'AI_AUDITED'].includes(activeBoq.status) && (
-                  <button
-                    type="button"
-                    disabled={!activeBoq.readyForMerge || busyAction !== null}
-                    onClick={handleApproveBoq}
-                    title={
-                      activeBoq.readyForMerge
-                        ? 'Finalize Master BoQ approval'
-                        : 'All 4 divisions must be APPROVED first'
-                    }
-                    className="min-h-[44px] px-5 py-2.5 bg-[#1E242B] hover:bg-[#C2410C] disabled:bg-[#D6D8DC] disabled:text-[#525B66] text-white font-semibold text-sm rounded-lg flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed transition-colors"
-                  >
-                    <CheckCircle2 size={16} />
-                    <span>
-                      {busyAction === 'approve'
-                        ? 'Approving...'
-                        : 'Finalize & Approve Master BoQ'}
-                    </span>
-                  </button>
-                )}
+              {isReviewer && ['DRAFT', 'AI_AUDITED'].includes(activeBoq.status) && (
+                <Button
+                  variant="primary"
+                  disabled={!activeBoq.readyForMerge || busyAction !== null}
+                  onClick={handleApproveBoq}
+                  title={
+                    activeBoq.readyForMerge
+                      ? 'Finalize Master BoQ approval'
+                      : 'All 4 divisions must be APPROVED first'
+                  }
+                >
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  <span>
+                    {busyAction === 'approve' ? 'Approving...' : 'Finalize & Approve Master BoQ'}
+                  </span>
+                </Button>
+              )}
 
               {canConvertPr && activeBoq.status === 'APPROVED' && (
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={handleConvertPr}
-                  className="min-h-[44px] px-5 py-2.5 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg flex items-center gap-2 cursor-pointer"
-                >
+                <Button variant="accent" disabled={busyAction !== null} onClick={handleConvertPr}>
                   <span>
-                    {busyAction === 'convert-pr'
-                      ? 'Converting...'
-                      : 'Convert to Purchase Request'}
+                    {busyAction === 'convert-pr' ? 'Converting...' : 'Convert to Purchase Request'}
                   </span>
-                  <ArrowRight size={16} />
-                </button>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </Button>
               )}
 
               {activeBoq.status === 'CONVERTED_TO_PR' && (
                 <Link
                   href="/dashboard/procurement"
-                  className="min-h-[44px] px-5 py-2.5 bg-[#1E242B] hover:bg-black text-white font-semibold text-sm rounded-lg flex items-center gap-2"
+                  className="min-h-[44px] px-5 py-2.5 bg-[var(--ssa-olive-deep)] hover:bg-[#3A4A2E] text-[var(--ssa-cream)] font-semibold text-sm rounded-lg inline-flex items-center gap-2"
                 >
                   <span>View in Procurement</span>
-                  <ArrowRight size={16} />
+                  <ArrowRight size={16} aria-hidden="true" />
                 </Link>
               )}
             </div>
-          </div>
+          </Card>
         </>
       )}
 
-      {/* Revision Request Modal */}
-      {revisionModalSection && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="revision-modal-title"
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
-        >
-          <div className="bg-[#FFFFFF] border border-[#D6D8DC] rounded-xl w-full max-w-md p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#D6D8DC]">
-              <div>
-                <h3 id="revision-modal-title" className="text-base font-bold text-[#1E242B]">
-                  Minta Revisi BoQ Divisi
-                </h3>
-                <p className="text-xs font-mono text-[#525B66]">
-                  {BOQ_DIVISION_MAP[revisionModalSection.division].label}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRevisionModalSection(null)}
-                aria-label="Close revision modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#525B66] hover:text-[#1E242B] cursor-pointer"
+      <Modal
+        open={Boolean(revisionModalSection)}
+        onClose={() => setRevisionModalSection(null)}
+        title="Minta Revisi BoQ Divisi"
+        subtitle={
+          revisionModalSection ? BOQ_DIVISION_MAP[revisionModalSection.division].label : undefined
+        }
+        maxWidthClass="max-w-md"
+      >
+        {revisionModalSection && (
+          <div className="space-y-4">
+            <Field
+              id="revision-note-textarea"
+              label={`Catatan Revisi untuk Divisi (${revisionModalSection.assignedRole})`}
+            >
+              <Textarea
+                id="revision-note-textarea"
+                rows={3}
+                value={revisionNoteInput}
+                onChange={(e) => setRevisionNoteInput(e.target.value)}
+                placeholder="Contoh: Volume bekisting K-350 perlu diverifikasi ulang dengan gambar pondasi REV-03."
+              />
+            </Field>
+
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setRevisionModalSection(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                disabled={busyAction !== null}
+                onClick={() =>
+                  handleReviewSection(
+                    revisionModalSection.id,
+                    'REVISION_REQUESTED',
+                    revisionNoteInput
+                  )
+                }
               >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-4">
-              <div>
-                <label
-                  htmlFor="revision-note-textarea"
-                  className="block text-xs font-medium text-[#1E242B] mb-1.5"
-                >
-                  Catatan Revisi untuk Divisi ({revisionModalSection.assignedRole})
-                </label>
-                <textarea
-                  id="revision-note-textarea"
-                  rows={3}
-                  value={revisionNoteInput}
-                  onChange={(e) => setRevisionNoteInput(e.target.value)}
-                  placeholder="Contoh: Volume bekisting K-350 perlu diverifikasi ulang dengan gambar pondasi REV-03."
-                  className="w-full bg-[#F7F6F2] border border-[#D6D8DC] rounded-lg p-3 text-sm text-[#1E242B]"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setRevisionModalSection(null)}
-                  className="min-h-[44px] px-4 rounded-lg border border-[#D6D8DC] text-sm font-medium text-[#1E242B] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={() =>
-                    handleReviewSection(
-                      revisionModalSection.id,
-                      'REVISION_REQUESTED',
-                      revisionNoteInput
-                    )
-                  }
-                  className="min-h-[44px] px-5 bg-[#C2410C] hover:bg-[#9A3412] text-white font-semibold text-sm rounded-lg cursor-pointer"
-                >
-                  Kirim Permintaan Revisi
-                </button>
-              </div>
+                Kirim Permintaan Revisi
+              </Button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }
