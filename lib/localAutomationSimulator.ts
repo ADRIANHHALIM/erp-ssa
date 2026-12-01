@@ -230,6 +230,29 @@ export function simulateN8nWorkflow(outbox: WebhookOutbox): N8nCallbackPayload |
       };
     }
 
+    case 'hr.document_approved_email': {
+      const docNumber = String(payload.documentNumber ?? 'HRD-DOC');
+      const employeeName = String(payload.employeeName ?? 'Karyawan');
+      const recipientEmail = String(payload.recipientEmail ?? '');
+      const deliveryMode = String(payload.deliveryMode ?? 'SIMULATED_LOCAL');
+
+      return {
+        idempotencyKey,
+        outboxId: outbox.id,
+        projectId: outbox.projectId,
+        agentName: 'SSA HRD Document Mailer',
+        actionType: 'HR_DOCUMENT_EMAIL_DISPATCHED',
+        summary: `Dokumen resmi ${docNumber} untuk ${employeeName} telah disetujui dan dikirim ke ${recipientEmail} (${deliveryMode}).`,
+        recommendation: {
+          leaveRequestId: payload.leaveRequestId ?? outbox.aggregateId,
+          documentNumber: docNumber,
+          recipientEmail,
+          deliveryMode,
+        },
+        requiresHumanApproval: false,
+      };
+    }
+
     default:
       return null;
   }

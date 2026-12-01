@@ -508,22 +508,52 @@ async function main() {
   });
 
   // 8 & 9. Employees, Leave/PTW & Payroll PDF
-  await runCase('M8 Employees & HSE', 'GET /api/hr/employees exposes VALID, EXPIRING_SOON, EXPIRED & submits PTW', async () => {
+  await runCase('M8 Employees & HSE', 'GET /api/hr/employees exposes VALID, EXPIRING_SOON, EXPIRED & HRD Doc -> Duplicate 409 -> Approve + PDF', async () => {
     const empRes = await apiCall('HR_ADMIN', 'GET', '/api/hr/employees');
     assert(empRes.status === 200, `Employees failed: ${empRes.status}`);
-    const emps = (empRes.data.employees as Array<{ id: string; hseStatus: string }>) ?? [];
+    const emps = (empRes.data.employees as Array<{ id: string; nik: string; hseStatus: string }>) ?? [];
     const statuses = new Set(emps.map((e) => e.hseStatus));
     assert(statuses.has('VALID') && statuses.has('EXPIRING_SOON') && statuses.has('EXPIRED'), `Missing HSE status mix: ${Array.from(statuses).join(',')}`);
 
-    const leaveRes = await apiCall('ENG_CIVIL', 'POST', '/api/hr/leaves', {
+    const civilEmp = emps.find((e) => e.nik === 'SSA-2023-028')!;
+    const offsetDays = 60 + Math.floor(Math.random() * 180);
+    const startDt = new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
+    const endDt = new Date(Date.now() + (offsetDays + 2) * 86400000).toISOString().slice(0, 10);
+
+    const docPayload = {
+      employeeId: civilEmp.id,
       projectId: prj002.id,
-      leaveType: 'PERMIT_TO_WORK',
-      startDate: new Date(Date.now() + 86400000).toISOString(),
-      endDate: new Date(Date.now() + 2 * 86400000).toISOString(),
-      reason: 'UAT hot-work permit crane tie-in Batang',
-    });
+      leaveType: 'SITE_ASSIGNMENT',
+      startDate: startDt,
+      endDate: endDt,
+      reason: 'UAT Surat Tugas Lapangan Struktur Batang',
+      recipientEmail: 'civil@ptssa.co.id',
+    };
+
+    const leaveRes = await apiCall('HR_ADMIN', 'POST', '/api/hr/leaves', docPayload);
     assert(leaveRes.status === 201 || leaveRes.status === 200, `Leave submit failed: ${leaveRes.status}`);
-    return `HSE states (${Array.from(statuses).join('/')}) verified & PTW submitted`;
+    const createdLeave = leaveRes.data.leave as { id: string };
+
+    // Verify Duplicate Guard returns 409 Conflict
+    const dupRes = await apiCall('HR_ADMIN', 'POST', '/api/hr/leaves', docPayload);
+    assert(dupRes.status === 409, `Expected 409 duplicate guard, got ${dupRes.status}`);
+
+    // Approve & auto-dispatch PDF email
+    const revRes = await apiCall('HR_ADMIN', 'PATCH', `/api/hr/leaves/${createdLeave.id}/review`, {
+      decision: 'APPROVED',
+      reviewNotes: 'UAT approved & auto-dispatched',
+      sendEmail: true,
+    });
+    assert(revRes.status === 200, `Review approve failed: ${revRes.status}`);
+    const approvedLeave = revRes.data.leave as { documentNumber: string | null; emailStatus: string };
+    assert(Boolean(approvedLeave.documentNumber), 'Expected generated documentNumber on approval');
+
+    // Download official approved PDF
+    const docPdf = await apiCall('HR_ADMIN', 'GET', `/api/hr/leaves/${createdLeave.id}/pdf`);
+    assert(docPdf.status === 200, `Document PDF failed: ${docPdf.status}`);
+    assert(new TextDecoder().decode(docPdf.bytes.slice(0, 5)) === '%PDF-', 'Invalid HR document PDF header');
+
+    return `HSE (${Array.from(statuses).join('/')}), dup 409, ${approvedLeave.documentNumber}, PDF (${docPdf.bytes.byteLength}B), email=${approvedLeave.emailStatus}`;
   });
 
   await runCase('M9 Payroll & Slips', 'Payroll run 2026-12 generates deterministic payslips, valid PDF, and dispatches slips', async () => {
@@ -572,11 +602,14 @@ async function main() {
     return 'Invalid HMAC (401) & stale >5m timestamp (401) rejected';
   });
 
-  await runCase('M10 Webhook & AI Audit', 'GET /api/audit lists AI tasks & HITL decision updates task', async () => {
+  await runCase('M10 Webhook & AI Audit', 'GET /api/audit lists AI tasks, Email Dispatch Log & HITL decision updates task', async () => {
     const auditRes = await apiCall('HR_ADMIN', 'GET', '/api/audit');
     assert(auditRes.status === 200, `GET /api/audit failed: ${auditRes.status}`);
     const aiTasks = (auditRes.data.aiTasks as Array<{ id: string; status: string; agentName: string }>) ?? [];
+    const emailLogs = (auditRes.data.emailLogs as Array<{ relatedType: string; status: string }>) ?? [];
     assert(aiTasks.length > 0, 'Expected >= 1 AI approval task in audit');
+    assert(emailLogs.some((e) => e.relatedType === 'HR_DOCUMENT'), 'Expected HR_DOCUMENT entry in emailLogs');
+    assert(emailLogs.some((e) => e.relatedType === 'PAYSLIP'), 'Expected PAYSLIP entry in emailLogs');
     const pendingTask = aiTasks.find((t) => t.status === 'PENDING') ?? aiTasks[0];
     if (pendingTask.status === 'PENDING') {
       const decRes = await apiCall('HR_ADMIN', 'POST', `/api/audit/ai-tasks/${pendingTask.id}/decision`, {
@@ -585,7 +618,7 @@ async function main() {
       });
       assert(decRes.status === 200, `AI task decision failed: ${decRes.status}`);
     }
-    return `${aiTasks.length} AI tasks inspected & HITL decision verified`;
+    return `${aiTasks.length} AI tasks & ${emailLogs.length} email dispatch logs verified`;
   });
 
   const passed = results.filter((r) => r.status === 'PASS').length;

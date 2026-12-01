@@ -9,8 +9,9 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const projectId = searchParams.get('projectId');
   const whereProject = projectId ? { projectId } : undefined;
+  const isPrivileged = auth.session.role === 'HR_ADMIN' || auth.session.role === 'DIRECTOR';
 
-  const [aiTasks, outboxEvents, auditLogs] = await Promise.all([
+  const [aiTasks, outboxEvents, auditLogs, emailLogs] = await Promise.all([
     prisma.aiApprovalTask.findMany({
       where: whereProject,
       orderBy: { createdAt: 'desc' },
@@ -37,9 +38,33 @@ export async function GET(request: NextRequest) {
         actor: { select: { fullName: true } },
       },
     }),
+    prisma.emailDispatchLog.findMany({
+      where: {
+        ...(whereProject ?? {}),
+        ...(!isPrivileged
+          ? {
+              OR: [
+                { toEmail: auth.session.email },
+                { sentById: auth.session.sub },
+              ],
+            }
+          : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 60,
+      include: {
+        sentBy: { select: { fullName: true, role: true } },
+      },
+    }),
   ]);
 
   const automationMode = process.env.AUTOMATION_MODE === 'n8n' ? 'n8n' : 'local_simulator';
 
-  return NextResponse.json({ automationMode, aiTasks, outboxEvents, auditLogs });
+  return NextResponse.json({
+    automationMode,
+    aiTasks,
+    outboxEvents,
+    auditLogs,
+    emailLogs,
+  });
 }

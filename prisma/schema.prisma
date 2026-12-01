@@ -49,6 +49,8 @@ model User {
   prsRequested          PurchaseRequest[]    @relation("PrRequestedBy")
   prsApproved           PurchaseRequest[]    @relation("PrApprovedBy")
   leavesReviewed        LeaveRequest[]       @relation("LeaveReviewedBy")
+  leavesSubmitted       LeaveRequest[]       @relation("LeaveSubmittedBy")
+  emailsSent            EmailDispatchLog[]   @relation("EmailSentBy")
   payrollsCreated       PayrollRun[]         @relation("PayrollCreatedBy")
   aiTasksReviewed       AiApprovalTask[]     @relation("AiTaskReviewedBy")
   auditLogs             AuditLog[]           @relation("AuditActor")
@@ -316,6 +318,8 @@ enum LeaveType {
   ANNUAL
   SICK
   PERMIT_TO_WORK
+  SITE_ASSIGNMENT
+  HSE_CLEARANCE
 
   @@schema("hr")
 }
@@ -401,11 +405,21 @@ model LeaveRequest {
   reason           String      @db.Text
   status           LeaveStatus @default(PENDING)
   aiRecommendation String?     @db.Text
+  documentNumber   String?     @db.VarChar(80)
+  recipientEmail   String?     @db.VarChar(191)
+  submittedById    String?
   reviewedById     String?
+  reviewedAt       DateTime?
+  reviewNotes      String?     @db.Text
+  verificationCode String?     @db.VarChar(64)
+  emailStatus      String      @default("NOT_SENT") @db.VarChar(30)
+  emailSentAt      DateTime?
+  createdAt        DateTime    @default(now())
 
-  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  reviewedBy User?    @relation("LeaveReviewedBy", fields: [reviewedById], references: [id])
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  submittedBy User?    @relation("LeaveSubmittedBy", fields: [submittedById], references: [id])
+  reviewedBy  User?    @relation("LeaveReviewedBy", fields: [reviewedById], references: [id])
 
   @@map("leave_requests")
   @@schema("hr")
@@ -467,6 +481,7 @@ enum NotificationType {
   BOQ_APPROVED
   PO_APPROVAL_REQUIRED
   PO_DECISION
+  HR_DOCUMENT_DECISION
 
   @@schema("audit")
 }
@@ -549,5 +564,28 @@ model Notification {
   sender     User     @relation("NotificationSender", fields: [senderId], references: [id])
 
   @@map("notifications")
+  @@schema("audit")
+}
+
+model EmailDispatchLog {
+  id             String   @id @default(uuid())
+  projectId      String?
+  relatedType    String   @db.VarChar(40)
+  relatedId      String   @db.VarChar(100)
+  toEmail        String   @db.VarChar(191)
+  ccEmail        String?  @db.VarChar(191)
+  subject        String   @db.VarChar(255)
+  htmlBody       String   @db.Text
+  attachmentName String?  @db.VarChar(150)
+  deliveryMode   String   @db.VarChar(30)
+  status         String   @db.VarChar(20)
+  messageId      String?  @db.VarChar(255)
+  errorMessage   String?  @db.Text
+  sentById       String?
+  createdAt      DateTime @default(now())
+
+  sentBy User? @relation("EmailSentBy", fields: [sentById], references: [id])
+
+  @@map("email_dispatch_logs")
   @@schema("audit")
 }

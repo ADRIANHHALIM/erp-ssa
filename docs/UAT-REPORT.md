@@ -1,7 +1,7 @@
 # PT SSA EPC Portal — Full 10-Module E2E UAT Report
 
-- **Executed At:** 2026-12-01T14:21:08.219Z
-- **Target URL:** http://localhost:3000
+- **Executed At:** 2026-12-01T14:47:12.029Z
+- **Target URL:** http://127.0.0.1:3005
 - **Summary:** **21/21 PASS** (0 FAIL)
 
 ## 4-Site EPC Simulation Matrix
@@ -28,13 +28,13 @@
 | M3 Multi-Division BoQ | HR_ADMIN sends section reminder & creates target notification | **PASS** | Reminder dispatched and notification readable |
 | M3 Multi-Division BoQ | PRJ-003 AI Price Audit creates SSA BoQ Price Auditor task | **PASS** | BoQ AI audit triggered for PRJ-SSA-2026-003 |
 | M3 Multi-Division BoQ | PRJ-001 Master BoQ PDF export returns valid %PDF- bytes | **PASS** | Master BoQ PDF valid (13463 bytes) |
-| M5 Suppliers | PROCUREMENT registers a new EPC supplier | **PASS** | Registered SUP-UAT-66440 |
+| M5 Suppliers | PROCUREMENT registers a new EPC supplier | **PASS** | Registered SUP-UAT-31800 |
 | M4 Procurement & DOA | DOA Enforcement: >=500M requires DIRECTOR (HR_ADMIN gets 403), <500M allows HR_ADMIN | **PASS** | PR-101 (403 HR / 200 Director) & PR-102 (200 HR_ADMIN) verified |
 | M6 Attendance Monitor | RBAC: Non-HR (ENG_CIVIL) receives 403 on GET /api/attendance/monitor | **PASS** | HTTP 403 enforced for non-HR role |
 | M6 Attendance Monitor | HR_ADMIN fetches cross-division monitor across all 4 sites | **PASS** | 6/12 present across 8 divisions |
 | M7 Absence 4-Site GPS | All 4 sites validate geofence (wrong-site 422, low-liveness 422, valid 200) | **PASS** | 4/4 sites passed wrong-site 422, low-liveness 422, and valid check-in 201 |
 | M7 Absence 4-Site GPS | Expired HSE worker (Agus Pratama) triggers hseWarning & scope=self filters logs | **PASS** | HSE_EXPIRED warning triggered & scope=self strictly isolated |
-| M8 Employees & HSE | GET /api/hr/employees exposes VALID, EXPIRING_SOON, EXPIRED & submits PTW | **PASS** | HSE states (VALID/EXPIRED/EXPIRING_SOON) verified & PTW submitted |
+| M8 Employees & HSE | GET /api/hr/employees exposes VALID, EXPIRING_SOON, EXPIRED & HRD Doc -> Duplicate 409 -> Approve + PDF | **PASS** | HSE (VALID/EXPIRED/EXPIRING_SOON), dup 409, STG/SSA/2026/12/91A5, PDF (2696B), email=SIMULATED_LOCAL |
 | M9 Payroll & Slips | Payroll run 2026-12 generates deterministic payslips, valid PDF, and dispatches slips | **PASS** | 12 payslips generated, PDF valid (2108B), dispatched |
 | M10 Webhook & AI Audit | Callback rejects invalid HMAC (401) and stale timestamp (401) | **PASS** | Invalid HMAC (401) & stale >5m timestamp (401) rejected |
-| M10 Webhook & AI Audit | GET /api/audit lists AI tasks & HITL decision updates task | **PASS** | 28 AI tasks inspected & HITL decision verified |
+| M10 Webhook & AI Audit | GET /api/audit lists AI tasks, Email Dispatch Log & HITL decision updates task | **PASS** | 50 AI tasks & 28 email dispatch logs verified |

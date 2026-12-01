@@ -3,6 +3,8 @@ import { randomUUID } from 'crypto';
 import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
 import { enqueueOutboxEvent, dispatchOutboxById } from '@/lib/webhook';
+import { buildPayslipPdfBuffer } from '@/lib/payslipPdf';
+import { sendPortalEmail } from '@/lib/mailer';
 
 function formatBirthDatePassword(date: Date): string {
   const dd = String(date.getUTCDate()).padStart(2, '0');
@@ -85,9 +87,56 @@ export async function POST(
     dispatchResults.push(await dispatchOutboxById(id));
   }
 
+  const emailResults = [];
+  for (const slip of run.payslips) {
+    const toEmail =
+      slip.employee.email ?? `${slip.employee.nik.toLowerCase()}@ptssa.co.id`;
+    const grossSalary = Number(slip.grossSalary);
+    const bpjsKesehatan = Math.round(grossSalary * 0.01);
+    const bpjsTk = Math.round(grossSalary * 0.03);
+    const pph21Est = Math.round(Math.max(0, grossSalary - 4500000) * 0.05);
+    const deductions = Number(slip.deductions);
+    const netSalary = Number(slip.netSalary);
+
+    const pdfBuf = buildPayslipPdfBuffer({
+      period: run.period,
+      nik: slip.employee.nik,
+      fullName: slip.employee.fullName,
+      division: slip.employee.division,
+      jobTitle: slip.employee.jobTitle,
+      bankAccount: slip.employee.bankAccount,
+      grossSalary,
+      bpjsKesehatan,
+      bpjsTk,
+      pph21Est,
+      deductions,
+      netSalary,
+    });
+
+    const mailRes = await sendPortalEmail({
+      projectId: slip.employee.assignedProjectId,
+      relatedType: 'PAYSLIP',
+      relatedId: slip.id,
+      toEmail,
+      subject: `[PT SSA Payroll] Slip Gaji Periode ${run.period} - ${slip.employee.fullName}`,
+      htmlBody: `<p>Yth. <strong>${slip.employee.fullName}</strong> (${slip.employee.nik}),</p><p>Terlampir slip gaji elektronik Anda untuk periode <strong>${run.period}</strong> (Net Take-Home: <strong>Rp ${Math.round(netSalary).toLocaleString('id-ID')}</strong>).</p>`,
+      textBody: `Slip gaji PT SSA periode ${run.period} untuk ${slip.employee.fullName} (${slip.employee.nik}). Net: Rp ${Math.round(netSalary).toLocaleString('id-ID')}.`,
+      attachments: [
+        {
+          filename: `SSA-PAYSLIP-${run.period}-${slip.employee.nik}.pdf`,
+          content: pdfBuf,
+          contentType: 'application/pdf',
+        },
+      ],
+      sentById: auth.session.sub,
+    });
+    emailResults.push(mailRes);
+  }
+
   return NextResponse.json({
     payrollRunId: run.id,
     queuedCount: outboxIds.length,
     dispatchResults,
+    emailResults,
   });
 }

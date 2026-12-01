@@ -1186,6 +1186,145 @@ async function main() {
     }
   }
 
+  await prisma.leaveRequest.deleteMany({
+    where: {
+      reason: { contains: 'UAT' },
+    },
+  });
+
+  const directorId = usersByEmail.get('director@ptssa.co.id')!;
+  const presenterSimEmail = process.env.SMTP_OVERRIDE_TO?.trim() || 'adrianhalim05@gmail.com';
+
+  const simulatedDocs: Array<{
+    nik: string;
+    projectId: string;
+    leaveType: 'PERMIT_TO_WORK' | 'SITE_ASSIGNMENT' | 'HSE_CLEARANCE' | 'ANNUAL' | 'SICK';
+    status: 'PENDING' | 'APPROVED';
+    daysOffset: number;
+    durationDays: number;
+    reason: string;
+    recipientEmail: string;
+    documentNumber?: string;
+    verificationCode?: string;
+    reviewNotes?: string;
+    targetRole?: UserRole;
+  }> = [
+    {
+      nik: 'SSA-2023-028',
+      projectId: batangProjectId,
+      leaveType: 'SITE_ASSIGNMENT',
+      status: 'APPROVED',
+      daysOffset: 0,
+      durationDays: 14,
+      reason: 'Surat Tugas Lead Structural Engineer erection bay turbin PLTU Batang Unit 2',
+      recipientEmail: presenterSimEmail,
+      documentNumber: 'STG/SSA/2026/12/0001',
+      verificationCode: 'SSA-VER-9F3C10A4B821',
+      reviewNotes: 'Disetujui HRD. Surat tugas resmi siap digunakan di site Batang.',
+      targetRole: 'ENG_CIVIL',
+    },
+    {
+      nik: 'SSA-2023-055',
+      projectId: morowaliProjectId,
+      leaveType: 'HSE_CLEARANCE',
+      status: 'APPROVED',
+      daysOffset: 1,
+      durationDays: 30,
+      reason: 'HSE Clearance pekerjaan panel MCC & grounding substation smelter Morowali',
+      recipientEmail: 'electrical@ptssa.co.id',
+      documentNumber: 'HSE/SSA/2026/12/0002',
+      verificationCode: 'SSA-VER-7D2E41C903AB',
+      reviewNotes: 'Sertifikat AK3 Listrik valid. Diizinkan masuk area substation Morowali.',
+      targetRole: 'ENG_ELECTRICAL',
+    },
+    {
+      nik: 'SSA-2023-041',
+      projectId: balikpapanProjectId,
+      leaveType: 'PERMIT_TO_WORK',
+      status: 'PENDING',
+      daysOffset: 2,
+      durationDays: 5,
+      reason: 'Izin kerja pengelasan & tie-in pipe rack area Tank Farm Kilang Balikpapan',
+      recipientEmail: 'mechanical@ptssa.co.id',
+    },
+  ];
+
+  for (const docSpec of simulatedDocs) {
+    const emp = await prisma.employee.findUnique({
+      where: { nik: docSpec.nik },
+      select: { id: true, userId: true, fullName: true, nik: true },
+    });
+    if (!emp) continue;
+
+    const existing = await prisma.leaveRequest.findFirst({
+      where: docSpec.documentNumber
+        ? { documentNumber: docSpec.documentNumber }
+        : { employeeId: emp.id, leaveType: docSpec.leaveType, reason: docSpec.reason },
+    });
+
+    if (!existing) {
+      const startDate = new Date(todayStartUtc.getTime() + docSpec.daysOffset * 86400000);
+      const endDate = new Date(startDate.getTime() + docSpec.durationDays * 86400000);
+      const created = await prisma.leaveRequest.create({
+        data: {
+          employeeId: emp.id,
+          projectId: docSpec.projectId,
+          leaveType: docSpec.leaveType,
+          startDate,
+          endDate,
+          reason: docSpec.reason,
+          status: docSpec.status,
+          recipientEmail: docSpec.recipientEmail,
+          submittedById: hrAdminId,
+          ...(docSpec.status === 'APPROVED'
+            ? {
+                documentNumber: docSpec.documentNumber,
+                verificationCode: docSpec.verificationCode,
+                reviewedById: directorId,
+                reviewedAt: new Date(),
+                reviewNotes: docSpec.reviewNotes ?? null,
+                emailStatus: 'SIMULATED_LOCAL',
+                emailSentAt: new Date(),
+              }
+            : {}),
+        },
+      });
+
+      if (docSpec.status === 'APPROVED' && docSpec.documentNumber) {
+        await prisma.emailDispatchLog.create({
+          data: {
+            projectId: docSpec.projectId,
+            relatedType: 'HR_DOCUMENT',
+            relatedId: created.id,
+            toEmail: docSpec.recipientEmail,
+            subject: `[PT SSA HRD] ${docSpec.documentNumber} - ${docSpec.leaveType} (APPROVED)`,
+            htmlBody: `<p>Yth. <strong>${emp.fullName}</strong> (${emp.nik}), dokumen <strong>${docSpec.documentNumber}</strong> telah disetujui (${docSpec.verificationCode}).</p>`,
+            attachmentName: `${docSpec.documentNumber.replace(/\//g, '-')}.pdf`,
+            deliveryMode: 'SIMULATED_LOCAL',
+            status: 'SENT',
+            messageId: `sim-seed-${created.id.slice(0, 8)}`,
+            sentById: directorId,
+          },
+        });
+
+        if (emp.userId && docSpec.targetRole) {
+          await prisma.notification.create({
+            data: {
+              projectId: docSpec.projectId,
+              targetRole: docSpec.targetRole,
+              targetUserId: emp.userId,
+              senderId: directorId,
+              type: 'HR_DOCUMENT_DECISION',
+              title: `Dokumen ${docSpec.documentNumber} APPROVED`,
+              message: `Dokumen ${docSpec.leaveType} Anda telah disetujui dan dikirim ke ${docSpec.recipientEmail}. Klik untuk melihat PDF resmi.`,
+              actionUrl: `/dashboard/employees?tab=leaves&docId=${created.id}`,
+            },
+          });
+        }
+      }
+    }
+  }
+
   const fajarEmployee = await prisma.employee.findUnique({
     where: { nik: 'SSA-2024-093' },
     select: { id: true },

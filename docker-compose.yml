@@ -27,6 +27,15 @@ services:
     expose:
       - "8080"
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: ssa-mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+    expose:
+      - "1025"
+
   n8n:
     image: n8nio/n8n:latest
     container_name: ssa-n8n
@@ -66,6 +75,13 @@ services:
       STIRLING_PDF_URL: ${STIRLING_PDF_URL:-http://stirling-pdf:8080}
       BPS_API_KEY: ${BPS_API_KEY:-}
       BPS_IKK_VAR_ID: ${BPS_IKK_VAR_ID:-}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-PT SSA HRD System <hrd@ptssa.co.id>}
+      SMTP_OVERRIDE_TO: ${SMTP_OVERRIDE_TO:-}
       NODE_ENV: production
     expose:
       - "3000"
