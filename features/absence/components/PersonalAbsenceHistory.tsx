@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
-import { CheckCircle2, Clock, ShieldAlert } from 'lucide-react';
+import { Camera, CheckCircle2, Clock, ExternalLink, ShieldAlert } from 'lucide-react';
 import { Badge, Card, Modal } from '@/components/ui';
 
 export interface AbsenceLogRow {
@@ -28,6 +27,30 @@ export interface AbsenceLogRow {
   };
 }
 
+function AbsenceThumbnail({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <div className="w-24 h-18 flex items-center justify-center bg-[var(--ssa-amber-soft)] text-[var(--ssa-ink-muted)]">
+        <Camera size={18} aria-hidden="true" />
+      </div>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+      className="w-24 h-18 object-cover bg-[var(--ssa-ink)]"
+    />
+  );
+}
+
 interface PersonalAbsenceHistoryProps {
   logs: AbsenceLogRow[];
   loadingLogs: boolean;
@@ -40,6 +63,7 @@ export function PersonalAbsenceHistory({
   activeProjectCode,
 }: PersonalAbsenceHistoryProps) {
   const [previewLog, setPreviewLog] = useState<AbsenceLogRow | null>(null);
+  const [failedModalSrc, setFailedModalSrc] = useState<string | null>(null);
 
   return (
     <>
@@ -62,7 +86,8 @@ export function PersonalAbsenceHistory({
           </div>
         ) : logs.length === 0 ? (
           <div className="p-8 text-center text-sm text-[var(--ssa-ink-muted)]">
-            Belum ada catatan absensi Anda untuk proyek {activeProjectCode ?? 'ini'}. Lakukan check-in di panel sebelah kiri.
+            Belum ada catatan absensi Anda untuk proyek {activeProjectCode ?? 'ini'}. Lakukan
+            check-in di panel sebelah kiri.
           </div>
         ) : (
           <div className="divide-y divide-[var(--ssa-border)]">
@@ -78,17 +103,15 @@ export function PersonalAbsenceHistory({
                     aria-label={`Lihat foto ${log.employee.fullName}`}
                     className="shrink-0 rounded-lg overflow-hidden border border-[var(--ssa-border)] hover:border-[var(--ssa-orange)] cursor-pointer"
                   >
-                    <Image
+                    <AbsenceThumbnail
                       src={log.photoUrl}
                       alt={`${log.employee.fullName} check-in`}
-                      width={96}
-                      height={72}
-                      unoptimized
-                      className="w-24 h-18 object-cover bg-[var(--ssa-ink)]"
                     />
                   </button>
                 ) : (
-                  <div className="w-24 h-18 rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-amber-soft)] shrink-0" />
+                  <div className="w-24 h-18 rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-amber-soft)] shrink-0 flex items-center justify-center text-[var(--ssa-ink-muted)]">
+                    <Camera size={18} aria-hidden="true" />
+                  </div>
                 )}
 
                 <div className="flex-1 min-w-0">
@@ -139,14 +162,55 @@ export function PersonalAbsenceHistory({
         title={previewLog ? `Foto Absensi · ${previewLog.employee.fullName}` : 'Foto Absensi'}
       >
         {previewLog?.photoUrl && (
-          <Image
-            src={previewLog.photoUrl}
-            alt={`Foto absensi ${previewLog.employee.fullName}`}
-            width={560}
-            height={420}
-            unoptimized
-            className="w-full max-h-[70dvh] h-auto rounded-lg border border-[var(--ssa-border)] object-contain bg-[var(--ssa-ink)]"
-          />
+          <div className="space-y-4">
+            {failedModalSrc === previewLog.photoUrl ? (
+              <div className="w-full h-60 rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-subtle)] flex flex-col items-center justify-center gap-2 text-xs text-[var(--ssa-ink-muted)]">
+                <Camera size={24} aria-hidden="true" />
+                <span>Foto tidak tersedia di penyimpanan.</span>
+              </div>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={previewLog.photoUrl}
+                alt={`Foto absensi ${previewLog.employee.fullName}`}
+                loading="eager"
+                decoding="async"
+                onError={() => setFailedModalSrc(previewLog.photoUrl)}
+                className="w-full max-h-[65dvh] h-auto rounded-lg border border-[var(--ssa-border)] object-contain bg-[var(--ssa-ink)]"
+              />
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono bg-[var(--ssa-surface-subtle)] p-3 rounded-lg border border-[var(--ssa-border)] tabular-nums">
+              <div>
+                <span className="text-[var(--ssa-ink-muted)]">Jarak GPS:</span>{' '}
+                <strong className="text-[var(--ssa-ink)]">
+                  {Math.round(previewLog.distanceM)}m
+                </strong>
+              </div>
+              <div>
+                <span className="text-[var(--ssa-ink-muted)]">Liveness Score:</span>{' '}
+                <strong className="text-[var(--ssa-ink)]">
+                  {(previewLog.livenessScore * 100).toFixed(0)}%
+                </strong>
+              </div>
+              <div className="sm:col-span-2 truncate">
+                <span className="text-[var(--ssa-ink-muted)]">Storage URL:</span>{' '}
+                <strong className="text-[var(--ssa-ink)]">{previewLog.photoUrl}</strong>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <a
+                href={previewLog.photoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[44px] px-4 py-2 rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface)] hover:border-[var(--ssa-amber)] text-xs font-semibold text-[var(--ssa-ink)] inline-flex items-center gap-1.5"
+              >
+                <span>Buka di Tab Baru</span>
+                <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
         )}
       </Modal>
     </>

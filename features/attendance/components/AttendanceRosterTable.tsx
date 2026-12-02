@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Camera, CheckCircle2, Clock, ShieldAlert } from 'lucide-react';
 import { Badge, Table, TableContainer, Td, Th, Thead } from '@/components/ui';
 import type { RosterRow } from '../types';
@@ -14,6 +14,26 @@ function formatWibTime(isoString: string | null): string {
     minute: '2-digit',
     hour12: false,
   }).format(date);
+}
+
+function PhotoThumbnail({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return <Camera size={14} aria-hidden="true" />;
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+      className="w-8 h-8 rounded object-cover border border-[var(--ssa-border)] bg-[var(--ssa-ink)] shrink-0"
+    />
+  );
 }
 
 interface AttendanceRosterTableProps {
@@ -132,10 +152,13 @@ export function AttendanceRosterTable({
                     <button
                       type="button"
                       onClick={() => onPreviewPhoto(row)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] rounded-md border border-[var(--ssa-border)] bg-[var(--ssa-surface-subtle)] hover:bg-[var(--ssa-amber-soft)] text-xs font-mono font-semibold text-[var(--ssa-orange-text)] cursor-pointer"
+                      className="inline-flex items-center gap-2 px-2.5 py-1.5 min-h-[44px] rounded-md border border-[var(--ssa-border)] bg-[var(--ssa-surface-subtle)] hover:bg-[var(--ssa-amber-soft)] text-xs font-mono font-semibold text-[var(--ssa-orange-text)] cursor-pointer"
                       aria-label={`Lihat foto absensi ${row.fullName}`}
                     >
-                      <Camera size={14} aria-hidden="true" />
+                      <PhotoThumbnail
+                        src={row.latestLog.photoUrl}
+                        alt={`Thumbnail ${row.fullName}`}
+                      />
                       <span>Lihat</span>
                     </button>
                   ) : (

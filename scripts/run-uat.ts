@@ -97,9 +97,11 @@ function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
-// Dummy valid PNG data URL (> 20 chars) for check-in tests
+// Dummy valid PNG & JPEG data URLs (> 20 chars) for check-in tests
 const SAMPLE_PHOTO_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const SAMPLE_JPEG_DATA_URL =
+  'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
 
 async function main() {
   console.log(`=== PT SSA 10-Module E2E UAT Runner (${BASE_URL}) ===\n`);
@@ -505,6 +507,59 @@ async function main() {
     const list = (selfLogs.data.logs as Array<{ employee: { nik: string } }>) ?? [];
     assert(list.every((l) => l.employee.nik === 'SSA-2023-028'), 'scope=self returned non-self records');
     return 'HSE_EXPIRED warning triggered & scope=self strictly isolated';
+  });
+
+  await runCase('M7 Photo Storage & RBAC', 'Check-in offloads JPEG to /api/attendance/photos/... with 401/403/200 & traversal guard', async () => {
+    const tokRes = await apiCall('WORKER', 'POST', '/api/attendance/embed-token', { projectId: prj002.id });
+    assert(tokRes.status === 200, `Worker embed token failed: ${tokRes.status}`);
+    const token = tokRes.data.token as string;
+
+    const chk = await apiCall(
+      null,
+      'POST',
+      '/api/attendance/check-in',
+      {
+        type: 'CLOCK_IN',
+        lat: -6.9126,
+        lng: 109.7615,
+        livenessScore: 0.94,
+        photoDataUrl: SAMPLE_JPEG_DATA_URL,
+      },
+      { Authorization: `Bearer ${token}` }
+    );
+    assert(chk.status === 200 || chk.status === 201, `JPEG check-in failed: ${chk.status}`);
+    const att = chk.data.attendance as { photoUrl?: string } | undefined;
+    const photoUrl = att?.photoUrl ?? '';
+    assert(photoUrl.startsWith('/api/attendance/photos/'), `Expected /api/attendance/photos/ URL, got: ${photoUrl}`);
+    assert(!photoUrl.startsWith('data:image/'), 'photoUrl must not store inline Base64 data:image/');
+
+    const unauthRes = await apiCall(null, 'GET', photoUrl);
+    assert(unauthRes.status === 401, `Unauthenticated photo GET expected 401, got ${unauthRes.status}`);
+
+    const otherUserRes = await apiCall('ENG_CIVIL', 'GET', photoUrl);
+    assert(otherUserRes.status === 403, `Non-owner non-HR photo GET expected 403, got ${otherUserRes.status}`);
+
+    const hrRes = await apiCall('HR_ADMIN', 'GET', photoUrl);
+    assert(hrRes.status === 200, `HR_ADMIN photo GET expected 200, got ${hrRes.status}`);
+    assert(
+      hrRes.contentType.includes('image/jpeg'),
+      `Expected Content-Type image/jpeg, got ${hrRes.contentType}`
+    );
+    assert(
+      hrRes.bytes.length >= 3 &&
+        hrRes.bytes[0] === 0xff &&
+        hrRes.bytes[1] === 0xd8 &&
+        hrRes.bytes[2] === 0xff,
+      'Response bytes do not start with JPEG magic bytes FF D8 FF'
+    );
+
+    const traversalRes = await apiCall('HR_ADMIN', 'GET', '/api/attendance/photos/..%2F..%2F.env');
+    assert(
+      [400, 403, 404].includes(traversalRes.status),
+      `Path traversal attempt expected 400/403/404, got ${traversalRes.status}`
+    );
+
+    return `Stored at ${photoUrl}; 401/403/200 (FF D8 FF) & traversal ${traversalRes.status} verified`;
   });
 
   // 8 & 9. Employees, Leave/PTW & Payroll PDF

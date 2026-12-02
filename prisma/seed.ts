@@ -2,6 +2,12 @@ import 'dotenv/config';
 import bcrypt from 'bcryptjs';
 import { BoqDivision, DivisionSubmissionStatus, UserRole } from '@prisma/client';
 import prisma from '../lib/prisma';
+import { parseAndValidateImageDataUrl, saveAttendancePhoto } from '../lib/storage';
+
+const MINIMAL_SEED_JPEG = Buffer.from(
+  '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
+  'base64'
+);
 
 async function main() {
   const passwordHash = await bcrypt.hash('SsaDemo2026!', 10);
@@ -1154,7 +1160,7 @@ async function main() {
           in: [cikandeProjectId, batangProjectId, balikpapanProjectId, morowaliProjectId],
         },
       },
-      select: { id: true, siteLat: true, siteLng: true },
+      select: { id: true, code: true, siteLat: true, siteLng: true },
     });
     const projectMap = new Map(seededProjects.map((p) => [p.id, p]));
     const siteTelemetry: Record<string, { minuteOffset: number; distanceM: number }> = {
@@ -1169,6 +1175,12 @@ async function main() {
       const proj = projectMap.get(targetProjectId);
       const telemetry = siteTelemetry[emp.nik] ?? { minuteOffset: 480, distanceM: 25.0 };
       const checkInTime = new Date(todayStartUtc.getTime() + telemetry.minuteOffset * 60 * 1000);
+      const { photoUrl } = await saveAttendancePhoto({
+        projectCode: proj?.code ?? 'SSA-SITE',
+        employeeNik: emp.nik,
+        buffer: MINIMAL_SEED_JPEG,
+        ext: 'jpg',
+      });
       await prisma.attendanceLog.create({
         data: {
           employeeId: emp.id,
@@ -1180,10 +1192,47 @@ async function main() {
           withinGeofence: true,
           livenessScore: 0.96,
           hseWarning: false,
+          photoUrl,
           serverTimestamp: checkInTime,
         },
       });
     }
+  }
+
+  // Migrate any legacy inline Base64 data:image/ rows out of PostgreSQL into persistent storage
+  const legacyPhotoLogs = await prisma.attendanceLog.findMany({
+    where: {
+      photoUrl: { startsWith: 'data:image/' },
+    },
+    select: {
+      id: true,
+      photoUrl: true,
+      employee: { select: { nik: true } },
+      project: { select: { code: true } },
+    },
+  });
+
+  for (const legacy of legacyPhotoLogs) {
+    if (!legacy.photoUrl) continue;
+    let buffer: Buffer = MINIMAL_SEED_JPEG;
+    let ext: 'jpg' | 'png' = 'jpg';
+    try {
+      const parsed = parseAndValidateImageDataUrl(legacy.photoUrl);
+      buffer = parsed.buffer;
+      ext = parsed.ext;
+    } catch {
+      // Fallback to minimal valid JPEG if a legacy row had malformed base64
+    }
+    const { photoUrl } = await saveAttendancePhoto({
+      projectCode: legacy.project.code,
+      employeeNik: legacy.employee.nik,
+      buffer,
+      ext,
+    });
+    await prisma.attendanceLog.update({
+      where: { id: legacy.id },
+      data: { photoUrl },
+    });
   }
 
   await prisma.leaveRequest.deleteMany({

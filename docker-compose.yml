@@ -82,9 +82,28 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-PT SSA HRD System <hrd@ptssa.co.id>}
       SMTP_OVERRIDE_TO: ${SMTP_OVERRIDE_TO:-}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      STORAGE_LOCAL_DIR: ${STORAGE_LOCAL_DIR:-/app/storage/uploads}
       NODE_ENV: production
+    volumes:
+      - ssa_uploads:/app/storage/uploads
     expose:
       - "3000"
+
+  minio:
+    image: minio/minio:latest
+    container_name: ssa-minio
+    profiles: ["minio"]
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-ssa_minio_admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-ssa_minio_change_me}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
 
   attendance-app:
     build:
@@ -113,3 +132,5 @@ services:
 volumes:
   postgres_data:
   n8n_data:
+  ssa_uploads:
+  minio_data:

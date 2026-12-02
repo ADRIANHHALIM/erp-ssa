@@ -5,6 +5,11 @@ import prisma from '@/lib/prisma';
 import { getServerSession, verifyAttendanceEmbedToken } from '@/lib/auth';
 import { calculateHaversineDistanceM } from '@/lib/geofence';
 import { enqueueOutboxEvent, dispatchOutboxById } from '@/lib/webhook';
+import {
+  parseAndValidateImageDataUrl,
+  saveAttendancePhoto,
+  StorageValidationError,
+} from '@/lib/storage';
 
 const checkInSchema = z.object({
   type: z.enum(['CLOCK_IN', 'CLOCK_OUT']),
@@ -12,7 +17,7 @@ const checkInSchema = z.object({
   lng: z.number().min(-180).max(180),
   accuracyM: z.number().nonnegative().optional(),
   livenessScore: z.number().min(0).max(1),
-  photoDataUrl: z.string().min(20).max(2_000_000),
+  photoDataUrl: z.string().min(20).max(3_000_000),
   clientRecordedAt: z.string().optional(),
   isOfflineSync: z.boolean().optional(),
   projectId: z.string().uuid().optional(),
@@ -113,6 +118,23 @@ export async function POST(request: NextRequest) {
     employee.hseCertExpiry && employee.hseCertExpiry.getTime() < now.getTime()
   );
 
+  let validatedImage: { buffer: Buffer; ext: 'jpg' | 'png'; contentType: string };
+  try {
+    validatedImage = parseAndValidateImageDataUrl(parsed.data.photoDataUrl);
+  } catch (error) {
+    if (error instanceof StorageValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    return NextResponse.json({ error: 'Invalid image payload.' }, { status: 400 });
+  }
+
+  const { photoUrl } = await saveAttendancePhoto({
+    projectCode: project.code,
+    employeeNik: employee.nik,
+    buffer: validatedImage.buffer,
+    ext: validatedImage.ext,
+  });
+
   const { log, outboxId } = await prisma.$transaction(async (tx) => {
     const created = await tx.attendanceLog.create({
       data: {
@@ -125,7 +147,7 @@ export async function POST(request: NextRequest) {
         withinGeofence: true,
         livenessScore: parsed.data.livenessScore,
         hseWarning,
-        photoUrl: parsed.data.photoDataUrl,
+        photoUrl,
         serverTimestamp: now,
       },
       include: {
