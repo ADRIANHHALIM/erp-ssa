@@ -1,92 +1,108 @@
-# PT SSA — EPC & Construction Operations Portal
+# PT Sepuluh Sumber Anugerah (PT SSA) — EPC Operations Portal (PoC)
 
-An enterprise Proof-of-Concept (PoC) operations platform purpose-built for **PT Sepuluh Sumber Anugerah (PT SSA)**, an Indonesian **EPC & Steel Structure General Contractor**.
+Modular-monolith EPC Operations Portal + decoupled Field Attendance Micro-App for **PT Sepuluh Sumber Anugerah (EPC Grade 7)**, engineered for direct migration to isolated Proxmox VE VMs/databases per domain.
 
-Re-orchestrated from a generic template into a domain-focused construction & engineering platform with **PostgreSQL multi-schema isolation** (`public`, `epc`, `hr`, `audit`), **server-enforced RBAC**, a **deterministic Regional BoQ Pricing Engine**, **Procurement Handoff**, **HR Command Center with Stirling-PDF encrypted payslips**, and an **HMAC-SHA256 Webhook Outbox** ready for **n8n AI Agents**.
+![PT SSA PoC Architecture](docs/architecture-ssa-poc.svg)
 
----
-
-## Architecture Overview
-
-![PT SSA Architecture Schematic](./docs/architecture-ssa-poc.svg)
-
-| Layer | Technology |
-| :--- | :--- |
-| **Portal & APIs** | Next.js `16.2.4` (App Router, Turbopack, `output: "standalone"`), React `19.2.4`, TypeScript `5` |
-| **Styling** | Tailwind CSS `4` — 60/30/10 Industrial EPC Palette (`#F7F6F2` / `#FFFFFF` / `#1E242B` / `#C2410C`) |
-| **Database & ORM** | PostgreSQL `16` + Prisma `7.8.0` (`@prisma/adapter-pg`, schemas: `public`, `epc`, `hr`, `audit`) |
-| **Auth & Validation** | `jose` HS256 JWT in `HttpOnly` + `SameSite=Lax` cookie (`ssa_session`), `bcryptjs`, `zod` |
-| **Automation & PDF** | Dual-mode `AUTOMATION_MODE` (`local_simulator` \| `n8n`), `HMAC-SHA256` Outbox, `Stirling-PDF` |
-| **Ingress & Infra** | Docker Compose + NGINX Reverse Proxy (`:80` routing `/` and `/attendance/`) |
+- **Frontend Architecture**: [`docs/FOLDER-STRUCTURE.md`](docs/FOLDER-STRUCTURE.md) — 4-layer separation (`components/ui/`, `portals/` [8 division portals], `features/` [10 modular features with local `components/`], and thin `app/` route wrappers).
+- **Automated E2E UAT**: [`docs/UAT-REPORT.md`](docs/UAT-REPORT.md) — **22/22 PASS** across all 10 modules, 4 EPC sites, RBAC boundaries, PDF generation, and photo storage security.
 
 ---
 
-## Core EPC & HR Modules
+## Service Topology (`docker-compose.yml`)
 
-### 1. Global Project Context & Role-Based Portal Shell
-- Unified top-bar **Active Project Selector** (`PRJ-SSA-2026-001` Cikande Workshop, `PRJ-SSA-2026-002` PLTU Batang Unit 2).
-- Server-enforced RBAC across 5 EPC roles: `HR_ADMIN`, `ESTIMATOR`, `PROCUREMENT`, `ENGINEER`, and `WORKER`.
-- Next.js `proxy.ts` route protection on `/dashboard/**` and `/api/**`.
-
-### 2. BoQ Pekerjaan Struktur & Regional Pricing Engine (`/dashboard/boq`)
-- Deterministic server-side pricing (`lib/boqPricing.ts`):
-  $$\text{unitRateApplied} = \text{round}\big((\text{baseMaterialRate} \times \text{materialIndex}) + (\text{baseLaborRate} \times \text{laborIndex}) + \text{baseEquipmentRate}\big)$$
-- Instant **Regional Pricing Switcher** (`BANTEN-CIKANDE` base `1.00x`, `JATENG-BATANG`, `KALTIM-BALIKPAPAN`) recalculating direct costs, steel tonnage, mobilization from Cikande workshop, and variance vs. workshop base inside `prisma.$transaction`.
-- Workflow transitions: **Run AI Price Audit** → **Approve BoQ** (`boq.approved` outbox event) → **Convert to Purchase Request**.
-
-### 3. Procurement & Vendor Comparison Matrix (`/dashboard/procurement`)
-- Converts approved BoQs into `OPEN_BIDDING` Purchase Requests (`PR-SSA-2026-XXX`) with BoQ budget ceiling.
-- Side-by-side **Vendor Comparison Matrix** highlighting `LOWEST COST` and budget variance `%`.
-- **Award PO** transitions PR to `PO_ISSUED` and queues `procurement.po_issued` in `audit.webhook_outbox`.
-
-### 4. HR Command Center & Encrypted Payslips (`/dashboard/employees`, `/dashboard/payroll`)
-- **Manpower & HSE Registry**: Tracks site assignments and flags expiring/expired HSE certifications (e.g., expired `Welder 6G Migas/BNSP`).
-- **Leave & Permit-to-Work (PTW)**: Worker/HR submissions enqueue `hr.leave_submitted` with site headcount context for AI coverage advisory.
-- **Payroll & Stirling-PDF**: Deterministic BPJS Kesehatan (1%), BPJS TK (3%), and PPh21 deductions; **Download PDF** encrypts payslips via `Stirling-PDF` using the employee's `DDMMYYYY` birth date.
-
-### 5. Webhook Outbox & AI HITL Audit (`/dashboard/audit`)
-- **Dual-Mode Dispatcher (`AUTOMATION_MODE`)**:
-  - `local_simulator` (default for `localhost` demos): Mirrors n8n workflows locally, signs & self-verifies `HMAC-SHA256` callbacks, and populates **AI Approval Queue (HITL)** without requiring an active n8n container.
-  - `n8n`: Dispatches signed webhooks to `N8N_WEBHOOK_BASE_URL` using the 3 importable workflows in `infra/n8n/workflows/`.
+| Service | Role | Port / Exposure |
+|---|---|---|
+| `nginx` | Reverse proxy (`/` → portal, `/attendance` → micro-app) | `80:80` |
+| `portal` | Next.js 16 standalone ERP portal + REST APIs + `ssa_uploads` volume | `3000` (internal) |
+| `attendance-app` | Decoupled Vite/Node Field Attendance Micro-App (`iframe` + `postMessage`) | `3001` (internal) |
+| `postgres` | PostgreSQL 16 with 4 isolated schemas (`public`, `epc`, `hr`, `audit`) | `5432:5432` |
+| `stirling-pdf` | Multi-division Master BoQ PDF merger | `8080` (internal) |
+| `mailpit` | Local SMTP trap (`:1025`) & web inbox (`:8025`) for HRD/Payroll email testing | `8025:8025` |
+| `n8n` *(optional)* | `--profile n8n` — external AI Price Audit & webhook workflow engine | `5678:5678` |
+| `minio` *(optional)* | `--profile minio` — on-premise S3-compatible object storage for Proxmox | `9000:9000`, `9001:9001` |
 
 ---
 
-## Getting Started
+## 10 Implemented Business Modules
 
-### 1. Environment Setup
+| # | Module | Key Capabilities |
+|---|---|---|
+| 1 | **Overview (8 Dedicated Portals)** | Role-scoped command dashboards for HR Central, Director, Estimator, Procurement, Civil, Mechanical, Electrical, and Site Worker. |
+| 2 | **Projects** | 4-site EPC project registry with GPS coordinates, configurable geofence radii, and regional pricing anchor. |
+| 3 | **Multi-Division BoQ** | `Material \| Upah` worksheet, BPS IKK regional index sync, HITL manual-override lock, division submission/reminder flow, and Stirling-PDF merge. |
+| 4 | **Procurement & DOA** | PR/RFQ vendor comparison matrix and 2-stage Delegation of Authority (`< Rp 500M` HR/Proc vs `>= Rp 500M` Director). |
+| 5 | **Suppliers** | EPC vendor master registry with category, rating, and NPWP/compliance metadata. |
+| 6 | **Attendance** | HR cross-division live monitor across all 4 sites with division progress strip, filters, and on-demand photo preview. |
+| 7 | **Absence** | Decoupled iframe micro-app with GPS Haversine geofencing, face liveness gate (`>= 0.55`), HSE expiry warning, offline queue, and RBAC photo storage. |
+| 8 | **Employees & HRD Documents** | Manpower/HSE roster + 5 HRD document types (`ANNUAL_LEAVE`, `SICK_LEAVE`, `PERMIT_TO_WORK`, `SITE_TRANSFER`, `OFFICIAL_LETTER`), duplicate `409` guard, SHA-256 stamped PDF, and auto email dispatch. |
+| 9 | **Payroll & Slips** | Deterministic monthly payroll run with `DDMMYYYY` password-encrypted PDF payslips and batch dispatch. |
+| 10 | **Webhook & AI Audit** | HMAC-SHA256 `WebhookOutbox`, `local_simulator` / `n8n` switch, in-app Email Dispatch Log, and HITL decision queue. |
+
+---
+
+## Security & Storage Highlights
+
+- **Zero Base64 Blobs in PostgreSQL**: `lib/storage.ts` validates uploaded images (`<= 2 MB`, JPEG `FF D8 FF` / PNG `89 50 4E 47` magic bytes), writes binary files to `STORAGE_LOCAL_DIR` (S3/MinIO-ready via `STORAGE_DRIVER`), and stores only `/api/attendance/photos/...` in `hr.AttendanceLog.photoUrl`.
+- **RBAC Photo Streaming**: `GET /api/attendance/photos/[...key]` enforces `requireApiSession` (`401` unauthenticated, `403` non-owner non-HR/Director, `400` on path traversal / invalid segments) and streams with `X-Content-Type-Options: nosniff` and `Cache-Control: private, max-age=3600`.
+- **API & Webhook Hardening**: `requireApiSession` role checks on all routes, HMAC-SHA256 + 5-minute replay-window verification on `/api/callbacks/n8n`, and same-origin `postMessage` handshake for the attendance iframe.
+
+---
+
+## 4-Site EPC Simulation Matrix
+
+| Project Code | Site Name | Region Code | Geofence Radius |
+|---|---|---|---|
+| `PRJ-SSA-2026-001` | Workshop Fabrikasi Cikande | `BANTEN-CIKANDE` | `350 m` |
+| `PRJ-SSA-2026-002` | PLTU Batang Unit 2 | `JATENG-BATANG` | `800 m` |
+| `PRJ-SSA-2026-003` | Kilang Balikpapan RDMP | `KALTIM-BALIKPAPAN` | `600 m` |
+| `PRJ-SSA-2026-004` | Smelter Nikel Morowali | `SULTENG-MOROWALI` | `1200 m` |
+
+---
+
+## 8 Demo Portal Accounts
+
+Password for all demo accounts: `SsaDemo2026!`
+
+| Email | Role | Portal / Scope |
+|---|---|---|
+| `hr.admin@ptssa.co.id` | `HR_ADMIN` | HR Central Command, Attendance Monitor, Employees & HRD Docs, Payroll |
+| `director@ptssa.co.id` | `DIRECTOR` | Executive Overview, `>= Rp 500M` DOA Approval, Master BoQ |
+| `estimator@ptssa.co.id` | `ESTIMATOR` | Multi-Division BoQ, BPS IKK Sync, AI Price Audit |
+| `procurement@ptssa.co.id` | `PROCUREMENT` | Suppliers, RFQ Matrix, Purchase Requests & POs |
+| `civil@ptssa.co.id` | `ENG_CIVIL` | Civil & Structural BoQ Division + Self Absence |
+| `mechanical@ptssa.co.id` | `ENG_MECHANICAL` | Mechanical & Piping BoQ Division + Self Absence |
+| `electrical@ptssa.co.id` | `ENG_ELECTRICAL` | Electrical & Instrumentation BoQ Division + Self Absence |
+| `worker.welder@ptssa.co.id` | `WORKER` | Field GPS Absence Check-In, HSE Gate, Personal Payslips |
+
+---
+
+## Quick Start & Optional Integrations
+
+### Docker Compose (Recommended)
 ```bash
 cp .env.example .env
-npm install
-```
-
-### 2. Database & Seed (PostgreSQL)
-Start PostgreSQL (or run `docker compose up -d postgres stirling-pdf`), then push the multi-schema Prisma definitions and seed PT SSA data:
-```bash
-npx prisma generate
-npx prisma db push
-npx tsx prisma/seed.ts
-```
-
-### 3. Run Development Server
-```bash
-npm run dev
-```
-Open [http://localhost:3000/login](http://localhost:3000/login).
-
-### Demo Accounts (Password: `SsaDemo2026!`)
-| Role | Email | Scope |
-| :--- | :--- | :--- |
-| **HR_ADMIN** | `hr.admin@ptssa.co.id` | Full portal, HR, Payroll, Stirling-PDF, HITL |
-| **ESTIMATOR** | `estimator@ptssa.co.id` | Projects, Regional BoQ Engine, PR Conversion |
-| **PROCUREMENT** | `procurement@ptssa.co.id` | Purchase Requests, Vendor Quotes, PO Award |
-| **ENGINEER** | `engineer@ptssa.co.id` | Site Projects, BoQ Review, HSE & HITL |
-| **WORKER** | `worker.welder@ptssa.co.id` | Attendance, Leave/PTW, Personal Payslips |
-
-### Full Docker Stack
-```bash
-# Default stack (PostgreSQL + Stirling-PDF + Next.js Portal + NGINX)
 docker compose up -d --build
+npx prisma db push && npx tsx prisma/seed.ts
+```
+Open `http://localhost` (via Nginx) or `http://localhost:3000` (portal) and `http://localhost:8025` (Mailpit inbox).
 
-# Optional: include live n8n container
-docker compose --profile n8n up -d --build
+### Local Development
+```bash
+npm install
+npx prisma db push && npx tsx prisma/seed.ts
+npm run dev
+# In a second terminal:
+cd services/attendance-app && npm install && npm run dev
+```
+
+### Optional Integrations (`.env` / Compose Profiles)
+- **Live Email (Gmail SMTP)**: Set `SMTP_HOST="smtp.gmail.com"`, `SMTP_PORT="587"`, `SMTP_SECURE="false"`, `SMTP_USER`, `SMTP_PASS` (App Password), and optionally `SMTP_OVERRIDE_TO` for safe testing.
+- **Live BPS IKK API**: Set `BPS_API_KEY` and `BPS_IKK_VAR_ID` (falls back to `BPS_SNAPSHOT_FALLBACK` when unset).
+- **Live n8n Workflows**: Set `AUTOMATION_MODE="n8n"` and start with `docker compose --profile n8n up -d`.
+- **MinIO S3 Storage**: Start with `docker compose --profile minio up -d` (console on `:9001`).
+
+### Automated UAT Harness
+```bash
+UAT_BASE_URL=http://localhost:3000 npm run uat
 ```
