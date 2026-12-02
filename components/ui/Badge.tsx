@@ -9,13 +9,13 @@ export interface BadgeProps {
 }
 
 const BADGE_CLASSES: Record<NonNullable<BadgeProps['variant']>, string> = {
-  olive: 'bg-[var(--ssa-olive-deep)] text-[var(--ssa-cream)] border-[var(--ssa-olive-deep)]',
-  sage: 'bg-[var(--ssa-sage-soft)] text-[var(--ssa-ink)] border-[var(--ssa-sage)]',
-  lemon: 'bg-[var(--ssa-lemon)] text-[var(--ssa-ink)] border-[var(--ssa-olive)]',
-  neutral: 'bg-[var(--ssa-surface)] text-[var(--ssa-ink)] border-[var(--ssa-border)]',
-  success: 'bg-[#F0FDF4] text-[#166534] border-[#86EFAC]',
-  warning: 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]',
-  danger: 'bg-[#FEF2F2] text-[#991B1B] border-[#FCA5A5]',
+  olive: 'bg-[var(--ssa-orange-soft)] text-[var(--ssa-orange-text)] border-[var(--ssa-orange)]/40',
+  sage: 'bg-[var(--ssa-amber-soft)] text-[var(--ssa-amber-text)] border-[var(--ssa-amber-border)]',
+  lemon: 'bg-[var(--ssa-amber)] text-[var(--ssa-ink)] border-[var(--ssa-amber)] font-semibold',
+  neutral: 'bg-[var(--ssa-surface-subtle)] text-[var(--ssa-ink)] border-[var(--ssa-border)]',
+  success: 'bg-[#DCFCE7] text-[#166534] border-[#BBF7D0]',
+  warning: 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]',
+  danger: 'bg-[#FEE2E2] text-[#991B1B] border-[#FECACA]',
 };
 
 export function Badge({ variant = 'neutral', children, className = '' }: BadgeProps) {

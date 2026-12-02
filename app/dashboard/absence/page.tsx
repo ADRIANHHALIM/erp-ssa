@@ -248,7 +248,7 @@ export default function AbsencePage() {
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6 items-start">
         <Card className="xl:col-span-6 overflow-hidden">
-          <div className="px-4 py-3 bg-[var(--ssa-sage-soft)] border-b border-[var(--ssa-border)] flex items-center justify-between gap-2">
+          <div className="px-4 py-3 bg-[var(--ssa-amber-soft)] border-b border-[var(--ssa-border)] flex items-center justify-between gap-2">
             <span className="text-xs font-mono font-semibold text-[var(--ssa-ink)] truncate">
               GPS &amp; Liveness Terminal (/attendance/)
             </span>
@@ -256,7 +256,7 @@ export default function AbsencePage() {
               href="/attendance/"
               target="_blank"
               rel="noreferrer"
-              className="text-xs font-mono font-semibold text-[var(--ssa-olive-deep)] inline-flex items-center gap-1 hover:underline shrink-0 min-h-[32px]"
+              className="text-xs font-mono font-semibold text-[var(--ssa-orange-text)] inline-flex items-center gap-1 hover:underline shrink-0 min-h-[32px]"
             >
               <span>Open Tab</span>
               <ExternalLink size={12} aria-hidden="true" />
@@ -268,7 +268,7 @@ export default function AbsencePage() {
             title="PT SSA Personal Absence Check-In"
             allow="camera; geolocation"
             style={{ height: `${iframeHeight}px` }}
-            className="w-full border-0 bg-[var(--ssa-cream)] transition-[height] duration-150"
+            className="w-full border-0 bg-[var(--ssa-canvas)] transition-[height] duration-150"
           />
         </Card>
 
@@ -298,7 +298,7 @@ export default function AbsencePage() {
               {logs.map((log) => (
                 <div
                   key={log.id}
-                  className="p-4 flex items-start gap-4 hover:bg-[var(--ssa-sage-soft)]/40"
+                  className="p-4 flex items-start gap-4 hover:bg-[var(--ssa-amber-soft)]/40"
                 >
                   {log.photoUrl ? (
                     <Image
@@ -307,10 +307,10 @@ export default function AbsencePage() {
                       width={96}
                       height={72}
                       unoptimized
-                      className="w-24 h-18 object-cover rounded-lg border border-[var(--ssa-border)] shrink-0 bg-[var(--ssa-olive-deep)]"
+                      className="w-24 h-18 object-cover rounded-lg border border-[var(--ssa-border)] shrink-0 bg-[var(--ssa-ink)]"
                     />
                   ) : (
-                    <div className="w-24 h-18 rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-sage-soft)] shrink-0" />
+                    <div className="w-24 h-18 rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-amber-soft)] shrink-0" />
                   )}
 
                   <div className="flex-1 min-w-0">

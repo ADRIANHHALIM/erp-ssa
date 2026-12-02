@@ -255,7 +255,7 @@ export default function ProcurementPage() {
         <div className="flex items-center gap-2.5 text-[var(--ssa-ink)]">
           <ShieldCheck
             size={18}
-            className="text-[var(--ssa-olive-deep)] shrink-0"
+            className="text-[var(--ssa-orange-text)] shrink-0"
             aria-hidden="true"
           />
           <span>
@@ -323,7 +323,7 @@ export default function ProcurementPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
-                    <div className="bg-[var(--ssa-sage-soft)] border border-[var(--ssa-sage)] rounded-lg px-4 py-2 text-right">
+                    <div className="bg-[var(--ssa-amber-soft)] border border-[var(--ssa-amber-border)] rounded-lg px-4 py-2 text-right">
                       <span className="block text-[11px] font-medium text-[var(--ssa-ink-muted)]">
                         BoQ Budget Ceiling
                       </span>
@@ -342,9 +342,9 @@ export default function ProcurementPage() {
                 </div>
 
                 {pr.status === 'PENDING_APPROVAL' && selectedQuote && (
-                  <div className="px-5 py-4 bg-[var(--ssa-lemon)]/35 border-b border-[var(--ssa-olive)] flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="px-5 py-4 bg-[var(--ssa-amber)]/35 border-b border-[var(--ssa-amber)] flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                      <p className="text-xs font-mono font-bold uppercase text-[var(--ssa-olive-deep)]">
+                      <p className="text-xs font-mono font-bold uppercase text-[var(--ssa-orange-text)]">
                         Menunggu Persetujuan DOA · Diajukan oleh{' '}
                         {pr.requestedBy?.fullName ?? 'Procurement'}
                       </p>
@@ -403,7 +403,7 @@ export default function ProcurementPage() {
                 )}
 
                 {(pr.status === 'PO_ISSUED' || pr.status === 'REJECTED') && pr.approvedBy && (
-                  <div className="px-5 py-3 bg-[var(--ssa-sage-soft)] border-b border-[var(--ssa-border)] text-xs flex flex-wrap items-center justify-between gap-2">
+                  <div className="px-5 py-3 bg-[var(--ssa-amber-soft)] border-b border-[var(--ssa-border)] text-xs flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-[var(--ssa-ink)]">
                       {pr.status === 'PO_ISSUED' ? 'PO Approved by' : 'PO Rejected by'}{' '}
                       <strong>{pr.approvedBy.fullName}</strong> ({pr.approvedBy.role})
@@ -451,8 +451,8 @@ export default function ProcurementPage() {
                               key={q.id}
                               className={
                                 q.isSelected
-                                  ? 'bg-[var(--ssa-lemon)]/25'
-                                  : 'hover:bg-[var(--ssa-sage-soft)]/40'
+                                  ? 'bg-[var(--ssa-amber)]/25'
+                                  : 'hover:bg-[var(--ssa-amber-soft)]/40'
                               }
                             >
                               <Td>

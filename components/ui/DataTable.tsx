@@ -40,7 +40,7 @@ export function Thead({
 }) {
   return (
     <thead
-      className={`bg-[var(--ssa-sage-soft)] border-b border-[var(--ssa-border)] text-xs font-mono uppercase text-[var(--ssa-ink)] ${className}`}
+      className={`bg-[var(--ssa-amber-soft)] border-b border-[var(--ssa-border)] text-xs font-mono uppercase text-[var(--ssa-ink)] ${className}`}
     >
       {children}
     </thead>

@@ -13,7 +13,7 @@ export function Card({ children, className = '', highlighted = false }: CardProp
     <div
       className={`bg-[var(--ssa-surface)] rounded-xl border ${
         highlighted
-          ? 'border-2 border-[var(--ssa-olive-deep)]'
+          ? 'border-2 border-[var(--ssa-amber)]'
           : 'border-[var(--ssa-border)]'
       } ${className}`}
     >
@@ -67,7 +67,11 @@ export function StatCard({
     <Card highlighted={highlighted} className={`p-4 sm:p-5 min-w-0 ${className}`}>
       <div className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--ssa-ink-muted)] min-w-0">
         <span className="truncate">{title}</span>
-        {icon && <span className="text-[var(--ssa-olive-deep)] shrink-0">{icon}</span>}
+        {icon && (
+          <span className="w-7 h-7 rounded-lg bg-[var(--ssa-amber-soft)] text-[var(--ssa-orange-text)] flex items-center justify-center shrink-0">
+            {icon}
+          </span>
+        )}
       </div>
       <div className="text-lg sm:text-xl font-bold text-[var(--ssa-ink)] font-mono tabular-nums break-words mt-2">
         {value}

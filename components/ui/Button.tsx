@@ -12,16 +12,17 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const VARIANT_CLASSES: Record<NonNullable<ButtonProps['variant']>, string> = {
   primary:
-    'bg-[var(--ssa-olive-deep)] hover:bg-[#3A4A2E] text-[var(--ssa-cream)] border border-transparent',
+    'bg-[var(--ssa-orange)] hover:bg-[var(--ssa-orange-hover)] text-[var(--ssa-ink)] border border-transparent',
   secondary:
-    'bg-[var(--ssa-sage)] hover:bg-[#8AA674] text-[var(--ssa-ink)] border border-[var(--ssa-olive)]',
+    'bg-[var(--ssa-amber)] hover:bg-[#E88C00] text-[var(--ssa-ink)] border border-transparent',
   accent:
-    'bg-[var(--ssa-lemon)] hover:bg-[#E8E57D] text-[var(--ssa-ink)] border border-[var(--ssa-olive)]',
+    'bg-[var(--ssa-ink)] hover:bg-[#242A30] text-white border border-transparent',
   outline:
-    'bg-[var(--ssa-surface-pure)] hover:bg-[var(--ssa-sage-soft)] text-[var(--ssa-ink)] border border-[var(--ssa-border)] hover:border-[var(--ssa-olive)]',
+    'bg-[var(--ssa-surface)] hover:bg-[var(--ssa-amber-soft)] text-[var(--ssa-ink)] border border-[var(--ssa-border)] hover:border-[var(--ssa-amber)]',
   ghost:
-    'bg-transparent hover:bg-[var(--ssa-sage-soft)] text-[var(--ssa-ink)] border border-transparent',
-  danger: 'bg-[#991B1B] hover:bg-[#7F1D1D] text-white border border-transparent',
+    'bg-transparent hover:bg-[var(--ssa-surface-subtle)] text-[var(--ssa-ink)] border border-transparent',
+  danger:
+    'bg-[var(--ssa-danger-bg)] hover:bg-[#FECACA] text-[var(--ssa-danger)] border border-[#FECACA]',
 };
 
 const SIZE_CLASSES: Record<NonNullable<ButtonProps['size']>, string> = {

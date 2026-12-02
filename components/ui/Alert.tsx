@@ -15,22 +15,22 @@ const ALERT_STYLES: Record<
   { box: string; role: 'status' | 'alert'; Icon: React.ElementType }
 > = {
   info: {
-    box: 'bg-[var(--ssa-sage-soft)] border-[var(--ssa-sage)] text-[var(--ssa-ink)]',
+    box: 'bg-[var(--ssa-amber-soft)] border-[var(--ssa-amber-border)] text-[var(--ssa-ink)]',
     role: 'status',
     Icon: Info,
   },
   success: {
-    box: 'bg-[#F0FDF4] border-[#86EFAC] text-[#166534]',
+    box: 'bg-[#DCFCE7] border-[#BBF7D0] text-[#166534]',
     role: 'status',
     Icon: CheckCircle2,
   },
   warning: {
-    box: 'bg-[#FEF3C7] border-[#FCD34D] text-[#92400E]',
+    box: 'bg-[#FEF3C7] border-[#FDE68A] text-[#92400E]',
     role: 'status',
     Icon: AlertTriangle,
   },
   danger: {
-    box: 'bg-[#FEF2F2] border-[#FCA5A5] text-[#991B1B]',
+    box: 'bg-[#FEE2E2] border-[#FECACA] text-[#991B1B]',
     role: 'alert',
     Icon: AlertCircle,
   },

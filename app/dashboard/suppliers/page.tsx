@@ -167,7 +167,7 @@ export default function SuppliersPage() {
             </Thead>
             <tbody className="divide-y divide-[var(--ssa-border)]">
               {filtered.map((sup) => (
-                <tr key={sup.id} className="hover:bg-[var(--ssa-sage-soft)]/50">
+                <tr key={sup.id} className="hover:bg-[var(--ssa-amber-soft)]/50">
                   <Td className="font-mono text-xs font-semibold text-[var(--ssa-ink)]">
                     {sup.code}
                   </Td>
@@ -188,7 +188,7 @@ export default function SuppliersPage() {
                     <span className="inline-flex items-center gap-1 font-semibold text-[var(--ssa-ink)]">
                       <Star
                         size={13}
-                        className="text-[var(--ssa-olive-deep)] fill-[var(--ssa-lemon)]"
+                        className="text-[var(--ssa-orange-text)] fill-[var(--ssa-amber)]"
                         aria-hidden="true"
                       />
                       {sup.rating.toFixed(1)}

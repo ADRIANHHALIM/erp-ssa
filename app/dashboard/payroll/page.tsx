@@ -222,7 +222,7 @@ export default function PayrollPage() {
                   </Thead>
                   <tbody className="divide-y divide-[var(--ssa-border)]">
                     {run.payslips.map((slip) => (
-                      <tr key={slip.id} className="hover:bg-[var(--ssa-sage-soft)]/50">
+                      <tr key={slip.id} className="hover:bg-[var(--ssa-amber-soft)]/50">
                         <Td>
                           <span className="font-semibold text-[var(--ssa-ink)] block">
                             {slip.employee.fullName}
@@ -256,11 +256,11 @@ export default function PayrollPage() {
                         <Td numeric>
                           <a
                             href={`/api/hr/payslips/${slip.id}/pdf`}
-                            className="min-h-[44px] px-3 py-2 rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] hover:border-[var(--ssa-olive)] text-xs font-semibold text-[var(--ssa-ink)] inline-flex items-center gap-1.5"
+                            className="min-h-[44px] px-3 py-2 rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface)] hover:border-[var(--ssa-amber)] text-xs font-semibold text-[var(--ssa-ink)] inline-flex items-center gap-1.5"
                           >
                             <Download
                               size={14}
-                              className="text-[var(--ssa-olive-deep)]"
+                              className="text-[var(--ssa-orange-text)]"
                               aria-hidden="true"
                             />
                             <span>Download PDF</span>

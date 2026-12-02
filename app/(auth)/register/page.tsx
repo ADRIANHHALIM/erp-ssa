@@ -45,10 +45,10 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--ssa-cream)] text-[var(--ssa-ink)] flex items-center justify-center p-4 sm:p-6">
+    <div className="min-h-screen bg-[var(--ssa-canvas)] text-[var(--ssa-ink)] flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-lg space-y-5">
-        <div className="rounded-xl bg-[var(--ssa-olive)] border border-[var(--ssa-olive-deep)] px-5 py-4 flex items-center justify-between gap-3">
-          <BrandLogo size="lg" tone="olive" subtitle="Operator Onboarding" />
+        <div className="rounded-[20px] bg-[var(--ssa-amber)] border-0 shadow-[0_10px_28px_rgba(20,23,26,0.08)] px-5 py-4 flex items-center justify-between gap-3">
+          <BrandLogo size="lg" tone="amber" subtitle="Operator Onboarding" />
           <h1 className="text-base font-bold text-[var(--ssa-ink)]">PT SSA Portal</h1>
         </div>
 
@@ -132,7 +132,7 @@ export default function RegisterPage() {
 
           <p className="text-center text-sm text-[var(--ssa-ink-muted)] mt-5">
             Already have an account?{' '}
-            <Link href="/login" className="font-semibold text-[var(--ssa-olive-deep)] hover:underline">
+            <Link href="/login" className="font-semibold text-[var(--ssa-orange-text)] hover:underline">
               Sign in
             </Link>
           </p>

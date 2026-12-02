@@ -213,7 +213,7 @@ export default function AuditPage() {
         <Badge variant={automationMode === 'n8n' ? 'success' : 'sage'}>
           <span
             className={`w-2 h-2 rounded-full ${
-              automationMode === 'n8n' ? 'bg-[#166534]' : 'bg-[var(--ssa-olive-deep)]'
+              automationMode === 'n8n' ? 'bg-[#166534]' : 'bg-[var(--ssa-ink)]'
             }`}
             aria-hidden="true"
           />
@@ -318,7 +318,7 @@ export default function AuditPage() {
                   </div>
                 </div>
 
-                <pre className="max-w-full bg-[var(--ssa-sage-soft)] border border-[var(--ssa-border)] rounded-lg p-3 text-xs font-mono text-[var(--ssa-ink)] overflow-x-auto whitespace-pre-wrap break-all">
+                <pre className="max-w-full bg-[var(--ssa-amber-soft)] border border-[var(--ssa-border)] rounded-lg p-3 text-xs font-mono text-[var(--ssa-ink)] overflow-x-auto whitespace-pre-wrap break-all">
                   {JSON.stringify(task.recommendation, null, 2)}
                 </pre>
               </Card>
@@ -340,7 +340,7 @@ export default function AuditPage() {
             <tbody className="divide-y divide-[var(--ssa-border)]">
               {outboxEvents.map((ev) => (
                 <React.Fragment key={ev.id}>
-                  <tr className="hover:bg-[var(--ssa-sage-soft)]/50">
+                  <tr className="hover:bg-[var(--ssa-amber-soft)]/50">
                     <Td>
                       <span className="font-mono font-semibold text-[var(--ssa-ink)] block">
                         {ev.eventType}
@@ -389,7 +389,7 @@ export default function AuditPage() {
                   </tr>
                   {expandedOutboxId === ev.id && (
                     <tr>
-                      <td colSpan={5} className="bg-[var(--ssa-sage-soft)] px-4 py-3">
+                      <td colSpan={5} className="bg-[var(--ssa-amber-soft)] px-4 py-3">
                         <pre className="max-w-full text-xs font-mono text-[var(--ssa-ink)] overflow-x-auto whitespace-pre-wrap break-all">
                           {JSON.stringify(ev.payload, null, 2)}
                         </pre>
@@ -415,14 +415,14 @@ export default function AuditPage() {
             </Thead>
             <tbody className="divide-y divide-[var(--ssa-border)] font-mono text-xs">
               {auditLogs.map((log) => (
-                <tr key={log.id} className="hover:bg-[var(--ssa-sage-soft)]/50">
+                <tr key={log.id} className="hover:bg-[var(--ssa-amber-soft)]/50">
                   <Td className="text-[var(--ssa-ink-muted)] tabular-nums">
                     {log.createdAt.slice(0, 19).replace('T', ' ')}
                   </Td>
                   <Td className="font-sans font-medium text-[var(--ssa-ink)]">
                     {log.actor?.fullName ?? log.actorRole ?? 'SYSTEM'}
                   </Td>
-                  <Td className="font-semibold text-[var(--ssa-olive-deep)]">{log.action}</Td>
+                  <Td className="font-semibold text-[var(--ssa-orange-text)]">{log.action}</Td>
                   <Td className="text-[var(--ssa-ink)]">
                     {log.entityType} {log.entityId ? `(${log.entityId.slice(0, 8)})` : ''}
                   </Td>
@@ -461,7 +461,7 @@ export default function AuditPage() {
                   </tr>
                 ) : (
                   emailLogs.map((em) => (
-                    <tr key={em.id} className="hover:bg-[var(--ssa-sage-soft)]/50 align-top">
+                    <tr key={em.id} className="hover:bg-[var(--ssa-amber-soft)]/50 align-top">
                       <Td className="font-mono text-[var(--ssa-ink-muted)] tabular-nums">
                         {em.createdAt.slice(0, 19).replace('T', ' ')}
                       </Td>
@@ -526,7 +526,7 @@ export default function AuditPage() {
       >
         {previewEmail && (
           <div className="space-y-3 text-xs">
-            <div className="font-mono bg-[var(--ssa-surface-2)] p-3 rounded-lg border border-[var(--ssa-border)] space-y-1">
+            <div className="font-mono bg-[var(--ssa-surface-subtle)] p-3 rounded-lg border border-[var(--ssa-border)] space-y-1">
               <div>
                 <span className="text-[var(--ssa-ink-muted)]">Subject:</span>{' '}
                 <strong className="text-[var(--ssa-ink)]">{previewEmail.subject}</strong>

@@ -233,7 +233,7 @@ export default function AttendanceMonitorPage() {
               <button
                 type="button"
                 onClick={() => setDivision('ALL')}
-                className="text-xs font-semibold text-[var(--ssa-olive-deep)] hover:underline min-h-[32px] px-2"
+                className="text-xs font-semibold text-[var(--ssa-orange-text)] hover:underline min-h-[32px] px-2"
               >
                 Reset Filter Divisi
               </button>
@@ -250,8 +250,8 @@ export default function AttendanceMonitorPage() {
                   className={[
                     'text-left rounded-[var(--radius-md)] border px-3.5 py-2.5 min-h-[56px] transition-colors',
                     isSelected
-                      ? 'bg-[var(--ssa-lemon)] border-[var(--ssa-olive-deep)] text-[var(--ssa-ink)]'
-                      : 'bg-[var(--ssa-surface-2)] border-[var(--ssa-border)] text-[var(--ssa-ink)] hover:bg-[var(--ssa-sage-soft)]/50',
+                      ? 'bg-[var(--ssa-amber)] border-[var(--ssa-orange)] text-[var(--ssa-ink)]'
+                      : 'bg-[var(--ssa-surface-subtle)] border-[var(--ssa-border)] text-[var(--ssa-ink)] hover:bg-[var(--ssa-amber-soft)]/50',
                   ].join(' ')}
                 >
                   <div className="text-xs font-semibold truncate">{item.division}</div>
@@ -393,7 +393,7 @@ export default function AttendanceMonitorPage() {
               </tr>
             ) : (
               roster.map((row) => (
-                <tr key={row.employeeId} className="hover:bg-[var(--ssa-sage-soft)]/30">
+                <tr key={row.employeeId} className="hover:bg-[var(--ssa-amber-soft)]/30">
                   <Td>
                     <div className="font-semibold text-[var(--ssa-ink)]">{row.fullName}</div>
                     <div className="text-xs font-mono text-[var(--ssa-ink-muted)]">{row.nik}</div>
@@ -455,7 +455,7 @@ export default function AttendanceMonitorPage() {
                       <button
                         type="button"
                         onClick={() => setPreviewRow(row)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--ssa-border)] bg-[var(--ssa-surface-2)] hover:bg-[var(--ssa-sage-soft)] text-xs font-mono font-semibold text-[var(--ssa-olive-deep)]"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--ssa-border)] bg-[var(--ssa-surface-subtle)] hover:bg-[var(--ssa-amber-soft)] text-xs font-mono font-semibold text-[var(--ssa-orange-text)]"
                         aria-label={`Lihat foto absensi ${row.fullName}`}
                       >
                         <Camera size={14} aria-hidden="true" />
@@ -485,9 +485,9 @@ export default function AttendanceMonitorPage() {
               width={560}
               height={420}
               unoptimized
-              className="w-full max-h-[70dvh] h-auto rounded-[var(--radius-md)] border border-[var(--ssa-border)] object-contain bg-[var(--ssa-olive-deep)]"
+              className="w-full max-h-[70dvh] h-auto rounded-[var(--radius-md)] border border-[var(--ssa-border)] object-contain bg-[var(--ssa-ink)]"
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono bg-[var(--ssa-surface-2)] p-3 rounded-[var(--radius-md)] border border-[var(--ssa-border)] tabular-nums">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono bg-[var(--ssa-surface-subtle)] p-3 rounded-[var(--radius-md)] border border-[var(--ssa-border)] tabular-nums">
               <div>
                 <span className="text-[var(--ssa-ink-muted)]">NIK:</span>{' '}
                 <strong className="text-[var(--ssa-ink)]">{previewRow.nik}</strong>

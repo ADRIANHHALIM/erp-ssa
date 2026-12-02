@@ -45,7 +45,7 @@ export async function sendPortalEmail(
     : input.subject;
 
   const htmlBody = isRedirected
-    ? `<p style="font-family:monospace;font-size:12px;color:#4A5D3B;">[Demo Redirect: Original recipient ${input.toEmail}]</p>${input.htmlBody}`
+    ? `<p style="font-family:monospace;font-size:12px;color:#B83509;">[Demo Redirect: Original recipient ${input.toEmail}]</p>${input.htmlBody}`
     : input.htmlBody;
 
   const smtpHost = process.env.SMTP_HOST?.trim() || '';

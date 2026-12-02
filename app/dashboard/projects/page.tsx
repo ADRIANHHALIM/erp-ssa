@@ -170,7 +170,7 @@ export default function ProjectsPage() {
                   <span className="font-mono text-[var(--ssa-ink)] tabular-nums flex items-center gap-1 mt-0.5">
                     <MapPin
                       size={12}
-                      className="text-[var(--ssa-olive-deep)] shrink-0"
+                      className="text-[var(--ssa-orange-text)] shrink-0"
                       aria-hidden="true"
                     />
                     {Number(proj.siteLat).toFixed(4)}, {Number(proj.siteLng).toFixed(4)} (
@@ -181,7 +181,7 @@ export default function ProjectsPage() {
                   <div className="flex items-center gap-1.5 text-[var(--ssa-ink)] font-mono tabular-nums">
                     <Database
                       size={13}
-                      className="text-[var(--ssa-olive-deep)] shrink-0"
+                      className="text-[var(--ssa-orange-text)] shrink-0"
                       aria-hidden="true"
                     />
                     <span>

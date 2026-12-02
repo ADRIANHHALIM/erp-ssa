@@ -21,7 +21,7 @@ export function PageHeader({ kicker, title, subtitle, icon, actions }: PageHeade
           {icon && (
             <span
               aria-hidden="true"
-              className="w-8 h-8 rounded-lg bg-[var(--ssa-sage-soft)] border border-[var(--ssa-sage)] text-[var(--ssa-olive-deep)] flex items-center justify-center shrink-0"
+              className="w-8 h-8 rounded-lg bg-[var(--ssa-amber-soft)] border border-[var(--ssa-amber-border)] text-[var(--ssa-orange-text)] flex items-center justify-center shrink-0"
             >
               {icon}
             </span>

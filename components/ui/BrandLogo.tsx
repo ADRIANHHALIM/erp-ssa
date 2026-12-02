@@ -6,7 +6,7 @@ import Image from 'next/image';
 export interface BrandLogoProps {
   size?: 'sm' | 'md' | 'lg';
   showWordmark?: boolean;
-  tone?: 'light' | 'olive';
+  tone?: 'light' | 'olive' | 'amber';
   subtitle?: string;
   className?: string;
 }
@@ -24,13 +24,13 @@ export function BrandLogo({
   subtitle = 'EPC Operations Portal',
   className = '',
 }: BrandLogoProps) {
-  const titleColor = 'text-[#161F12]';
-  const subtitleColor = tone === 'olive' ? 'text-[#161F12]/85' : 'text-[#3F4D36]';
+  const titleColor = 'text-[#14171A]';
+  const subtitleColor = tone === 'light' ? 'text-[#4B555E]' : 'text-[#14171A]/85';
 
   return (
     <div className={`inline-flex items-center gap-3 min-w-0 ${className}`}>
       <div
-        className={`rounded-xl bg-white/95 border-0 shadow-[0_2px_8px_rgba(22,31,18,0.08)] flex items-center justify-center shrink-0 overflow-hidden ${SIZE_CLASSES[size]}`}
+        className={`rounded-xl bg-white border-0 shadow-[0_2px_8px_rgba(20,23,26,0.10)] flex items-center justify-center shrink-0 overflow-hidden ${SIZE_CLASSES[size]}`}
       >
         <Image
           src="/ssa-logo.jpeg"

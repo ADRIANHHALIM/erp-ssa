@@ -860,10 +860,10 @@ export default function BoqPage() {
                   <Badge variant={BOQ_STATUS_VARIANT[activeBoq.status]}>{activeBoq.status}</Badge>
                 </div>
 
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--ssa-sage-soft)] border border-[var(--ssa-sage)] text-xs text-[var(--ssa-ink)]">
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--ssa-amber-soft)] border border-[var(--ssa-amber-border)] text-xs text-[var(--ssa-ink)]">
                   <BookOpen
                     size={14}
-                    className="text-[var(--ssa-olive-deep)] shrink-0"
+                    className="text-[var(--ssa-orange-text)] shrink-0"
                     aria-hidden="true"
                   />
                   <span>
@@ -878,7 +878,7 @@ export default function BoqPage() {
                   const syncMeta = getBpsSyncSourceMeta(activeBoq.region.syncSource);
                   return (
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] font-mono tabular-nums text-[var(--ssa-ink)]">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[var(--ssa-border)] bg-[var(--ssa-surface)] font-mono tabular-nums text-[var(--ssa-ink)]">
                         IKK BPS:{' '}
                         <strong>
                           {activeBoq.region.ikkValue !== null &&
@@ -927,8 +927,8 @@ export default function BoqPage() {
                       onClick={() => handleRegionSwitch(reg.id)}
                       className={`min-h-[44px] px-3.5 py-2 rounded-lg border text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-80 ${
                         selected
-                          ? 'bg-[var(--ssa-olive-deep)] text-[var(--ssa-cream)] border-[var(--ssa-olive-deep)] shadow-[inset_0_-3px_0_0_var(--ssa-lemon)]'
-                          : 'bg-[var(--ssa-surface-pure)] text-[var(--ssa-ink)] border-[var(--ssa-border)] hover:border-[var(--ssa-olive)] hover:bg-[var(--ssa-sage-soft)]'
+                          ? 'bg-[var(--ssa-amber)] text-[var(--ssa-ink)] border-[var(--ssa-orange)] shadow-[inset_0_-3px_0_0_var(--ssa-amber)]'
+                          : 'bg-[var(--ssa-surface)] text-[var(--ssa-ink)] border-[var(--ssa-border)] hover:border-[var(--ssa-amber)] hover:bg-[var(--ssa-amber-soft)]'
                       }`}
                     >
                       <span className="flex items-center gap-1.5 text-xs font-mono font-semibold">
@@ -936,14 +936,14 @@ export default function BoqPage() {
                           size={13}
                           aria-hidden="true"
                           className={
-                            selected ? 'text-[var(--ssa-lemon)]' : 'text-[var(--ssa-olive-deep)]'
+                            selected ? 'text-[var(--ssa-amber)]' : 'text-[var(--ssa-orange-text)]'
                           }
                         />
                         {reg.code}
                       </span>
                       <span
                         className={`block text-[11px] tabular-nums mt-0.5 ${
-                          selected ? 'text-[var(--ssa-cream)]/90' : 'text-[var(--ssa-ink-muted)]'
+                          selected ? 'text-[var(--ssa-ink)]' : 'text-[var(--ssa-ink-muted)]'
                         }`}
                       >
                         Mat {Number(reg.materialIndex).toFixed(2)}x · Upah{' '}
@@ -957,7 +957,7 @@ export default function BoqPage() {
 
             <div role="status" aria-live="polite" aria-atomic="true">
               {bpsSyncResult && (
-                <div className="rounded-lg border border-[var(--ssa-sage)] bg-[var(--ssa-sage-soft)] p-4 space-y-3">
+                <div className="rounded-lg border border-[var(--ssa-amber-border)] bg-[var(--ssa-amber-soft)] p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -991,7 +991,7 @@ export default function BoqPage() {
                       type="button"
                       onClick={() => setBpsSyncResult(null)}
                       aria-label="Close BPS sync report"
-                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] text-[var(--ssa-ink)] hover:border-[var(--ssa-olive)] cursor-pointer"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface)] text-[var(--ssa-ink)] hover:border-[var(--ssa-amber)] cursor-pointer"
                     >
                       <X size={16} aria-hidden="true" />
                     </button>
@@ -1002,7 +1002,7 @@ export default function BoqPage() {
                       {bpsSyncResult.updates.map((upd) => (
                         <div
                           key={upd.code}
-                          className="rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] px-3 py-2.5 text-xs"
+                          className="rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface)] px-3 py-2.5 text-xs"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-mono font-bold text-[var(--ssa-ink)]">
@@ -1143,8 +1143,8 @@ export default function BoqPage() {
                     key={sec.id}
                     className={`rounded-xl border p-4 flex flex-col justify-between transition-colors ${
                       isSelected
-                        ? 'bg-[var(--ssa-surface-pure)] border-2 border-[var(--ssa-olive-deep)] shadow-[inset_0_4px_0_0_var(--ssa-lemon)]'
-                        : 'bg-[var(--ssa-sage-soft)]/50 border-[var(--ssa-border)] hover:border-[var(--ssa-olive)]'
+                        ? 'bg-[var(--ssa-surface)] border-2 border-[var(--ssa-orange)] shadow-[inset_0_4px_0_0_var(--ssa-amber)]'
+                        : 'bg-[var(--ssa-amber-soft)]/50 border-[var(--ssa-border)] hover:border-[var(--ssa-amber)]'
                     }`}
                   >
                     <div>
@@ -1256,7 +1256,7 @@ export default function BoqPage() {
 
                 {!canMutateActiveSection && (
                   <Badge variant="neutral" className="py-1.5">
-                    <Lock size={14} className="text-[var(--ssa-olive-deep)]" aria-hidden="true" />
+                    <Lock size={14} className="text-[var(--ssa-orange-text)]" aria-hidden="true" />
                     <span>
                       {['SUBMITTED', 'APPROVED'].includes(activeSection.status)
                         ? `Section locked (${activeSection.status})`
@@ -1273,7 +1273,7 @@ export default function BoqPage() {
                 className="border-0 rounded-none"
               >
                 <Table>
-                  <thead className="bg-[var(--ssa-sage-soft)] border-b border-[var(--ssa-border)] text-xs font-mono uppercase text-[var(--ssa-ink)]">
+                  <thead className="bg-[var(--ssa-amber-soft)] border-b border-[var(--ssa-border)] text-xs font-mono uppercase text-[var(--ssa-ink)]">
                     <tr>
                       <th
                         rowSpan={2}
@@ -1351,7 +1351,7 @@ export default function BoqPage() {
                       </tr>
                     ) : (
                       activeSection.items.map((item) => (
-                        <tr key={item.id} className="hover:bg-[var(--ssa-sage-soft)]/40 align-top">
+                        <tr key={item.id} className="hover:bg-[var(--ssa-amber-soft)]/40 align-top">
                           <td className="px-4 py-3.5 font-mono text-xs text-[var(--ssa-ink-muted)] tabular-nums">
                             {item.lineNo}
                           </td>
@@ -1399,7 +1399,7 @@ export default function BoqPage() {
                                   }
                                 }}
                                 aria-label={`Volume for ${item.itemName}`}
-                                className="w-24 min-h-[38px] text-right bg-[var(--ssa-surface-pure)] border border-[var(--ssa-border)] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[var(--ssa-olive-deep)] outline-none"
+                                className="w-24 min-h-[38px] text-right bg-[var(--ssa-surface)] border border-[var(--ssa-border)] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[var(--ssa-orange)] outline-none"
                               />
                             ) : (
                               <span className="font-mono">
@@ -1426,7 +1426,7 @@ export default function BoqPage() {
                                   }
                                 }}
                                 aria-label={`Harga Satuan Material for ${item.itemName}`}
-                                className="w-28 min-h-[38px] text-right bg-[var(--ssa-surface-pure)] border border-[var(--ssa-border)] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[var(--ssa-olive-deep)] outline-none"
+                                className="w-28 min-h-[38px] text-right bg-[var(--ssa-surface)] border border-[var(--ssa-border)] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[var(--ssa-orange)] outline-none"
                               />
                             ) : (
                               <span className="font-mono">{formatIdr(item.materialUnitRate)}</span>
@@ -1451,7 +1451,7 @@ export default function BoqPage() {
                                   }
                                 }}
                                 aria-label={`Harga Satuan Upah for ${item.itemName}`}
-                                className="w-28 min-h-[38px] text-right bg-[var(--ssa-surface-pure)] border border-[var(--ssa-border)] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[var(--ssa-olive-deep)] outline-none"
+                                className="w-28 min-h-[38px] text-right bg-[var(--ssa-surface)] border border-[var(--ssa-border)] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[var(--ssa-orange)] outline-none"
                               />
                             ) : (
                               <span className="font-mono">{formatIdr(item.laborUnitRate)}</span>
@@ -1470,7 +1470,7 @@ export default function BoqPage() {
                                     onClick={() => handleResetRate(item.id)}
                                     title="Reset ke Estimasi Regional"
                                     aria-label={`Reset rate for ${item.itemName} to regional estimate`}
-                                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[var(--ssa-ink-muted)] hover:text-[var(--ssa-olive-deep)] hover:bg-[var(--ssa-sage-soft)] cursor-pointer"
+                                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[var(--ssa-ink-muted)] hover:text-[var(--ssa-orange-text)] hover:bg-[var(--ssa-amber-soft)] cursor-pointer"
                                   >
                                     <RotateCcw size={15} aria-hidden="true" />
                                   </button>
@@ -1492,7 +1492,7 @@ export default function BoqPage() {
                     )}
                   </tbody>
 
-                  <tfoot className="bg-[var(--ssa-sage-soft)] border-t-2 border-[var(--ssa-border)]">
+                  <tfoot className="bg-[var(--ssa-amber-soft)] border-t-2 border-[var(--ssa-border)]">
                     <tr>
                       <td
                         colSpan={4}
@@ -1518,13 +1518,13 @@ export default function BoqPage() {
               {canMutateActiveSection && (
                 <form
                   onSubmit={handleAddLine}
-                  className="p-5 bg-[var(--ssa-sage-soft)] border-t border-[var(--ssa-border)] space-y-3"
+                  className="p-5 bg-[var(--ssa-amber-soft)] border-t border-[var(--ssa-border)] space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-mono font-bold uppercase text-[var(--ssa-ink)]">
                       Tambah Item Pekerjaan : {BOQ_DIVISION_MAP[activeSection.division].shortLabel}
                     </span>
-                    <div className="inline-flex rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] p-0.5">
+                    <div className="inline-flex rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface)] p-0.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -1533,7 +1533,7 @@ export default function BoqPage() {
                         }}
                         className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                           addMode === 'catalog'
-                            ? 'bg-[var(--ssa-olive-deep)] text-[var(--ssa-cream)]'
+                            ? 'bg-[var(--ssa-amber)] text-[var(--ssa-ink)]'
                             : 'text-[var(--ssa-ink-muted)] hover:text-[var(--ssa-ink)]'
                         }`}
                       >
@@ -1548,7 +1548,7 @@ export default function BoqPage() {
                         }}
                         className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                           addMode === 'custom'
-                            ? 'bg-[var(--ssa-olive-deep)] text-[var(--ssa-cream)]'
+                            ? 'bg-[var(--ssa-amber)] text-[var(--ssa-ink)]'
                             : 'text-[var(--ssa-ink-muted)] hover:text-[var(--ssa-ink)]'
                         }`}
                       >
@@ -1689,7 +1689,7 @@ export default function BoqPage() {
 
               {(isReviewer || canMutateActiveSection) && (
                 <Button variant="outline" disabled={busyAction !== null} onClick={handleRunAiAudit}>
-                  <Cpu size={16} className="text-[var(--ssa-olive-deep)]" aria-hidden="true" />
+                  <Cpu size={16} className="text-[var(--ssa-orange-text)]" aria-hidden="true" />
                   <span>
                     {busyAction === 'ai-audit' ? 'Dispatching...' : 'Run AI Price Audit (n8n)'}
                   </span>
@@ -1728,7 +1728,7 @@ export default function BoqPage() {
               {activeBoq.status === 'CONVERTED_TO_PR' && (
                 <Link
                   href="/dashboard/procurement"
-                  className="min-h-[44px] px-5 py-2.5 bg-[var(--ssa-olive-deep)] hover:bg-[#3A4A2E] text-[var(--ssa-cream)] font-semibold text-sm rounded-lg inline-flex items-center gap-2"
+                  className="min-h-[44px] px-5 py-2.5 bg-[var(--ssa-ink)] hover:bg-[#3A4A2E] text-[var(--ssa-ink)] font-semibold text-sm rounded-lg inline-flex items-center gap-2"
                 >
                   <span>View in Procurement</span>
                   <ArrowRight size={16} aria-hidden="true" />

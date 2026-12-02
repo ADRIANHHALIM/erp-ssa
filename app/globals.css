@@ -1,62 +1,63 @@
 @import "tailwindcss";
 
 :root {
-  /* 50% Dominant Canvas & Warm Ivory Surfaces */
-  --ssa-cream: #FBF9CA;
-  --ssa-surface: #FFFDF5;
-  --ssa-surface-pure: #FFFFFF;
+  /* 60% Main Dominant Canvas & Crisp Surfaces */
+  --ssa-canvas: #F3F6F4;
+  --ssa-surface: #FFFFFF;
+  --ssa-surface-subtle: #EAEFED;
+  --ssa-border: #D4DDD7;
 
-  /* 20% Secondary Structure (Sage) */
-  --ssa-sage: #9CB687;
-  --ssa-sage-soft: rgba(156, 182, 135, 0.22);
-  --ssa-border: #C3D0B4;
+  /* 30% Secondary Structural Brand (Industrial Amber) */
+  --ssa-amber: #FF9A00;
+  --ssa-amber-soft: rgba(255, 154, 0, 0.14);
+  --ssa-amber-border: rgba(255, 154, 0, 0.42);
+  --ssa-amber-text: #9A5500;
 
-  /* 20% Primary Brand & Controls (Olive) */
-  --ssa-olive: #7B9268;
-  --ssa-olive-deep: #4A5D3B;
+  /* 10% High-Emphasis Primary Accent (Signal Vermilion) */
+  --ssa-orange: #FF5A22;
+  --ssa-orange-hover: #E64914;
+  --ssa-orange-soft: rgba(255, 90, 34, 0.12);
+  --ssa-orange-text: #B83509;
 
-  /* 10% High-Emphasis Accent (Lemon) */
-  --ssa-lemon: #F2F098;
-
-  /* High-Contrast Botanical Ink (>= 4.5:1 WCAG AA) */
-  --ssa-ink: #161F12;
-  --ssa-ink-muted: #3F4D36;
+  /* High-Contrast Industrial Ink (>= 4.5:1 WCAG AA) */
+  --ssa-ink: #14171A;
+  --ssa-ink-muted: #4B555E;
 
   /* Restrained Semantic Alerts */
   --ssa-danger: #991B1B;
-  --ssa-danger-bg: #FEF2F2;
+  --ssa-danger-bg: #FEE2E2;
   --ssa-warning: #92400E;
   --ssa-warning-bg: #FEF3C7;
   --ssa-success: #166534;
-  --ssa-success-bg: #F0FDF4;
+  --ssa-success-bg: #DCFCE7;
 }
 
 @theme inline {
   --font-sans: "Plus Jakarta Sans", "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-ssa-cream: var(--ssa-cream);
+  --color-ssa-canvas: var(--ssa-canvas);
   --color-ssa-surface: var(--ssa-surface);
-  --color-ssa-surface-pure: var(--ssa-surface-pure);
-  --color-ssa-sage: var(--ssa-sage);
-  --color-ssa-olive: var(--ssa-olive);
-  --color-ssa-olive-deep: var(--ssa-olive-deep);
-  --color-ssa-lemon: var(--ssa-lemon);
+  --color-ssa-surface-subtle: var(--ssa-surface-subtle);
+  --color-ssa-border: var(--ssa-border);
+  --color-ssa-amber: var(--ssa-amber);
+  --color-ssa-amber-text: var(--ssa-amber-text);
+  --color-ssa-orange: var(--ssa-orange);
+  --color-ssa-orange-hover: var(--ssa-orange-hover);
+  --color-ssa-orange-text: var(--ssa-orange-text);
   --color-ssa-ink: var(--ssa-ink);
   --color-ssa-ink-muted: var(--ssa-ink-muted);
-  --color-ssa-border: var(--ssa-border);
 }
 
 body {
-  background-color: var(--ssa-cream);
+  background-color: var(--ssa-canvas);
   color: var(--ssa-ink);
   font-family: var(--font-sans);
 }
 
 :focus-visible {
-  outline: 2px solid var(--ssa-olive-deep);
+  outline: 2px solid var(--ssa-orange);
   outline-offset: 2px;
-  box-shadow: 0 0 0 4px var(--ssa-lemon);
 }
 
 .tabular-nums {

@@ -116,21 +116,21 @@ export function buildHrDocumentEmailHtml(params: {
   const statusLabel = params.status === 'APPROVED' ? 'DISETUJUI (APPROVED)' : 'DITOLAK (REJECTED)';
   const subject = `[PT SSA HRD] ${params.documentNumber} - ${title} (${params.status})`;
   const htmlBody = `
-    <div style="font-family:Arial,sans-serif;color:#161F12;max-width:620px;margin:0 auto;border:1px solid #9CB687;border-radius:12px;overflow:hidden;">
-      <div style="background:#7B9268;padding:16px 20px;color:#161F12;">
+    <div style="font-family:Arial,sans-serif;color:#14171A;max-width:620px;margin:0 auto;border:1px solid #FF9A00;border-radius:12px;overflow:hidden;">
+      <div style="background:#FF9A00;padding:16px 20px;color:#14171A;">
         <div style="font-size:11px;font-family:monospace;font-weight:bold;letter-spacing:1px;">PT SEPULUH SUMBER ANUGERAH · HRD &amp; EPC COMMAND</div>
         <h2 style="margin:6px 0 0;font-size:18px;">${title}</h2>
       </div>
-      <div style="padding:20px;background:#FFFDF5;">
+      <div style="padding:20px;background:#FFFFFF;">
         <p style="margin-top:0;">Yth. <strong>${params.employeeName}</strong> (${params.employeeNik}),</p>
         <p>Pengajuan dokumen Anda untuk proyek <strong>${params.projectCode} (${params.projectName})</strong> telah diproses dengan status: <strong>${statusLabel}</strong>.</p>
         <table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0;">
-          <tr><td style="padding:6px 0;color:#3F4D36;">Nomor Dokumen</td><td style="padding:6px 0;font-family:monospace;font-weight:bold;">${params.documentNumber}</td></tr>
-          <tr><td style="padding:6px 0;color:#3F4D36;">Periode Berlaku</td><td style="padding:6px 0;font-family:monospace;">${params.startDate.slice(0, 10)} s/d ${params.endDate.slice(0, 10)}</td></tr>
-          ${params.verificationCode ? `<tr><td style="padding:6px 0;color:#3F4D36;">Kode Verifikasi</td><td style="padding:6px 0;font-family:monospace;">${params.verificationCode}</td></tr>` : ''}
-          ${params.reviewNotes ? `<tr><td style="padding:6px 0;color:#3F4D36;">Catatan Approver</td><td style="padding:6px 0;">${params.reviewNotes}</td></tr>` : ''}
+          <tr><td style="padding:6px 0;color:#4B555E;">Nomor Dokumen</td><td style="padding:6px 0;font-family:monospace;font-weight:bold;">${params.documentNumber}</td></tr>
+          <tr><td style="padding:6px 0;color:#4B555E;">Periode Berlaku</td><td style="padding:6px 0;font-family:monospace;">${params.startDate.slice(0, 10)} s/d ${params.endDate.slice(0, 10)}</td></tr>
+          ${params.verificationCode ? `<tr><td style="padding:6px 0;color:#4B555E;">Kode Verifikasi</td><td style="padding:6px 0;font-family:monospace;">${params.verificationCode}</td></tr>` : ''}
+          ${params.reviewNotes ? `<tr><td style="padding:6px 0;color:#4B555E;">Catatan Approver</td><td style="padding:6px 0;">${params.reviewNotes}</td></tr>` : ''}
         </table>
-        <p style="font-size:12px;color:#3F4D36;margin-bottom:0;">
+        <p style="font-size:12px;color:#4B555E;margin-bottom:0;">
           ${params.status === 'APPROVED' ? 'Dokumen PDF resmi terlampir pada email ini dan dapat diunduh ulang melalui menu Employees & HSE.' : 'Silakan perbaiki pengajuan sesuai catatan approver di atas.'}
         </p>
       </div>

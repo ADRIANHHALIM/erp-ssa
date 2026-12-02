@@ -43,12 +43,12 @@ export function Modal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 bg-[#161F12]/55 flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 bg-[#14171A]/55 flex items-center justify-center p-3 sm:p-4"
     >
       <div
         className={`bg-[var(--ssa-surface)] border border-[var(--ssa-border)] rounded-xl w-[calc(100vw-24px)] sm:w-full ${maxWidthClass} max-h-[90dvh] flex flex-col overflow-hidden`}
       >
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--ssa-border)] bg-[var(--ssa-sage-soft)] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[var(--ssa-border)] bg-[var(--ssa-amber-soft)] flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <h3 id={titleId} className="text-base font-bold text-[var(--ssa-ink)] truncate">
               {title}
@@ -63,7 +63,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] text-[var(--ssa-ink)] hover:border-[var(--ssa-olive)] cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface)] text-[var(--ssa-ink)] hover:border-[var(--ssa-orange)] cursor-pointer shrink-0"
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -72,7 +72,7 @@ export function Modal({
         <div className="p-4 sm:p-6 overflow-y-auto flex-1">{children}</div>
 
         {footer && (
-          <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
+          <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-[var(--ssa-border)] bg-[var(--ssa-surface)] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
             {footer}
           </div>
         )}

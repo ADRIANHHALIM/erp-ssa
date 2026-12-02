@@ -10,11 +10,11 @@ export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[var(--ssa-cream)] text-[var(--ssa-ink)] flex items-center justify-center p-4 sm:p-6">
+    <div className="min-h-screen bg-[var(--ssa-canvas)] text-[var(--ssa-ink)] flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-md space-y-4">
         <Link
           href="/login"
-          className="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-[var(--ssa-olive-deep)] hover:underline"
+          className="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-[var(--ssa-orange-text)] hover:underline"
         >
           <ArrowLeft size={18} aria-hidden="true" />
           <span>Back to Sign In</span>

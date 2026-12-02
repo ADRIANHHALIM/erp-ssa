@@ -115,8 +115,8 @@ export default function DashboardPage() {
           </div>
 
           {activeProject && (
-            <div className="bg-[var(--ssa-sage-soft)] border border-[var(--ssa-sage)] rounded-lg px-4 py-3 text-sm shrink-0">
-              <div className="flex items-center gap-2 font-mono text-xs text-[var(--ssa-olive-deep)] font-bold tabular-nums">
+            <div className="bg-[var(--ssa-amber-soft)] border border-[var(--ssa-amber-border)] rounded-lg px-4 py-3 text-sm shrink-0">
+              <div className="flex items-center gap-2 font-mono text-xs text-[var(--ssa-orange-text)] font-bold tabular-nums">
                 <EpcSitePinIcon size={15} />
                 <span>{activeProject.code}</span>
               </div>
@@ -134,12 +134,12 @@ export default function DashboardPage() {
         <div
           role="region"
           aria-label="Unread notifications"
-          className="bg-[var(--ssa-lemon)]/65 border border-[var(--ssa-olive)] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          className="bg-[var(--ssa-amber)]/65 border border-[var(--ssa-amber)] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <div className="flex items-start gap-3">
             <EpcBeaconBellIcon
               size={20}
-              className="text-[var(--ssa-olive-deep)] shrink-0 mt-0.5"
+              className="text-[var(--ssa-orange-text)] shrink-0 mt-0.5"
             />
             <div>
               <p className="text-sm font-bold text-[var(--ssa-ink)]">
@@ -154,7 +154,7 @@ export default function DashboardPage() {
           <Link
             href={unreadNotifs[0].actionUrl}
             onClick={() => markNotificationRead(unreadNotifs[0].id)}
-            className="min-h-[44px] px-4 py-2 bg-[var(--ssa-olive-deep)] hover:bg-[#3A4A2E] text-[var(--ssa-cream)] text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shrink-0"
+            className="min-h-[44px] px-4 py-2 bg-[var(--ssa-ink)] hover:bg-[#3A4A2E] text-[var(--ssa-ink)] text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shrink-0"
           >
             <span>Tindak Lanjuti</span>
             <ArrowRight size={14} aria-hidden="true" />
@@ -165,7 +165,7 @@ export default function DashboardPage() {
       {myDivisionSection && (
         <Card highlighted className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-[var(--ssa-olive-deep)] font-semibold">
+            <p className="text-xs font-mono uppercase tracking-wider text-[var(--ssa-orange-text)] font-semibold">
               Tugas BoQ Divisi Anda · {BOQ_DIVISION_MAP[myDivisionSection.division].code}
             </p>
             <h3 className="text-lg font-bold text-[var(--ssa-ink)] mt-0.5">
@@ -184,7 +184,7 @@ export default function DashboardPage() {
           </div>
           <Link
             href="/dashboard/boq"
-            className="min-h-[44px] px-5 py-2.5 bg-[var(--ssa-olive-deep)] hover:bg-[#3A4A2E] text-[var(--ssa-cream)] font-semibold text-sm rounded-lg inline-flex items-center justify-center gap-2 transition-colors shrink-0"
+            className="min-h-[44px] px-5 py-2.5 bg-[var(--ssa-ink)] hover:bg-[#3A4A2E] text-[var(--ssa-ink)] font-semibold text-sm rounded-lg inline-flex items-center justify-center gap-2 transition-colors shrink-0"
           >
             <EpcBoqDraftingIcon size={16} />
             <span>Buka Lembar Kerja BoQ Divisi</span>
@@ -200,10 +200,10 @@ export default function DashboardPage() {
             <div className="flex items-start gap-3">
               <EpcRelayAuditIcon
                 size={22}
-                className="text-[var(--ssa-olive-deep)] shrink-0 mt-0.5"
+                className="text-[var(--ssa-orange-text)] shrink-0 mt-0.5"
               />
               <div>
-                <p className="text-xs font-mono uppercase tracking-wider text-[var(--ssa-olive-deep)] font-semibold">
+                <p className="text-xs font-mono uppercase tracking-wider text-[var(--ssa-orange-text)] font-semibold">
                   Delegation of Authority (DOA) Queue
                 </p>
                 <h3 className="text-base font-bold text-[var(--ssa-ink)] mt-0.5">
@@ -216,7 +216,7 @@ export default function DashboardPage() {
             </div>
             <Link
               href="/dashboard/procurement"
-              className="min-h-[44px] px-5 py-2.5 bg-[var(--ssa-olive-deep)] hover:bg-[#3A4A2E] text-[var(--ssa-cream)] font-semibold text-sm rounded-lg inline-flex items-center justify-center gap-2 shrink-0"
+              className="min-h-[44px] px-5 py-2.5 bg-[var(--ssa-ink)] hover:bg-[#3A4A2E] text-[var(--ssa-ink)] font-semibold text-sm rounded-lg inline-flex items-center justify-center gap-2 shrink-0"
             >
               <span>Review DOA Procurement</span>
               <ArrowRight size={16} aria-hidden="true" />
@@ -287,15 +287,15 @@ export default function DashboardPage() {
               <Link
                 key={mod.id}
                 href={mod.href}
-                className="bg-[var(--ssa-surface)] border border-[var(--ssa-border)] hover:border-[var(--ssa-olive-deep)] rounded-xl p-5 flex flex-col justify-between transition-colors group"
+                className="bg-[var(--ssa-surface)] border border-[var(--ssa-border)] hover:border-[var(--ssa-orange)] rounded-xl p-5 flex flex-col justify-between transition-colors group"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-8 h-8 rounded-lg bg-[var(--ssa-sage-soft)] text-[var(--ssa-olive-deep)] flex items-center justify-center shrink-0">
+                      <span className="w-8 h-8 rounded-lg bg-[var(--ssa-amber-soft)] text-[var(--ssa-orange-text)] flex items-center justify-center shrink-0">
                         <ModIcon size={18} />
                       </span>
-                      <h3 className="text-base font-semibold text-[var(--ssa-ink)] group-hover:text-[var(--ssa-olive-deep)] transition-colors truncate">
+                      <h3 className="text-base font-semibold text-[var(--ssa-ink)] group-hover:text-[var(--ssa-orange-text)] transition-colors truncate">
                         {mod.label}
                       </h3>
                     </div>
@@ -303,7 +303,7 @@ export default function DashboardPage() {
                   </div>
                   <p className="text-sm text-[var(--ssa-ink-muted)] mt-2.5">{mod.shortDesc}</p>
                 </div>
-                <div className="mt-4 pt-3 border-t border-[var(--ssa-border)] flex items-center justify-between text-xs font-semibold text-[var(--ssa-olive-deep)]">
+                <div className="mt-4 pt-3 border-t border-[var(--ssa-border)] flex items-center justify-between text-xs font-semibold text-[var(--ssa-orange-text)]">
                   <span>Open Module</span>
                   <ArrowRight size={14} aria-hidden="true" />
                 </div>

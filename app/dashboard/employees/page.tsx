@@ -382,7 +382,7 @@ export default function EmployeesPage() {
             </Thead>
             <tbody className="divide-y divide-[var(--ssa-border)]">
               {employees.map((emp) => (
-                <tr key={emp.id} className="hover:bg-[var(--ssa-sage-soft)]/50">
+                <tr key={emp.id} className="hover:bg-[var(--ssa-amber-soft)]/50">
                   <Td>
                     <span className="font-semibold text-[var(--ssa-ink)] block">{emp.fullName}</span>
                     <span className="font-mono text-xs text-[var(--ssa-ink-muted)] tabular-nums">
@@ -440,7 +440,7 @@ export default function EmployeesPage() {
             </Thead>
             <tbody className="divide-y divide-[var(--ssa-border)]">
               {leaves.map((lv) => (
-                <tr key={lv.id} className="hover:bg-[var(--ssa-sage-soft)]/50 align-top">
+                <tr key={lv.id} className="hover:bg-[var(--ssa-amber-soft)]/50 align-top">
                   <Td>
                     <span className="font-semibold text-[var(--ssa-ink)] block">
                       {lv.employee.fullName}
@@ -449,7 +449,7 @@ export default function EmployeesPage() {
                       {lv.employee.nik} · {lv.project.code}
                     </span>
                     {lv.documentNumber && (
-                      <span className="mt-1 inline-block text-[11px] font-mono font-semibold text-[var(--ssa-olive-deep)]">
+                      <span className="mt-1 inline-block text-[11px] font-mono font-semibold text-[var(--ssa-orange-text)]">
                         {lv.documentNumber}
                       </span>
                     )}
@@ -465,7 +465,7 @@ export default function EmployeesPage() {
                   <Td className="max-w-md">
                     <p className="text-xs text-[var(--ssa-ink)]">{lv.reason}</p>
                     {lv.aiRecommendation && (
-                      <p className="mt-1 text-xs font-mono text-[var(--ssa-olive-deep)] flex items-center gap-1">
+                      <p className="mt-1 text-xs font-mono text-[var(--ssa-orange-text)] flex items-center gap-1">
                         <Cpu size={12} aria-hidden="true" />
                         <span>n8n AI: {lv.aiRecommendation}</span>
                       </p>
@@ -548,7 +548,7 @@ export default function EmployeesPage() {
                             href={`/api/hr/leaves/${lv.id}/pdf`}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] text-xs font-semibold text-[var(--ssa-olive-deep)] hover:border-[var(--ssa-olive)]"
+                            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface)] text-xs font-semibold text-[var(--ssa-orange-text)] hover:border-[var(--ssa-amber)]"
                           >
                             <FileDown size={14} aria-hidden="true" />
                             <span>Unduh</span>
@@ -849,7 +849,7 @@ export default function EmployeesPage() {
       >
         {previewLeave && (
           <div className="space-y-3 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-[var(--ssa-surface-2)] p-3 rounded-lg border border-[var(--ssa-border)] font-mono">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-[var(--ssa-surface-subtle)] p-3 rounded-lg border border-[var(--ssa-border)] font-mono">
               <div>
                 <span className="text-[var(--ssa-ink-muted)]">Penerima:</span>{' '}
                 <strong className="text-[var(--ssa-ink)] break-all">
@@ -901,7 +901,7 @@ export default function EmployeesPage() {
                 href={`/api/hr/leaves/${pdfPreviewLeave.id}/pdf`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] rounded-lg bg-[var(--ssa-olive-deep)] text-[var(--ssa-cream)] text-sm font-semibold hover:opacity-95"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] rounded-lg bg-[var(--ssa-amber)] text-[var(--ssa-ink)] text-sm font-semibold hover:opacity-95"
               >
                 <FileDown size={15} aria-hidden="true" />
                 <span>Download PDF</span>
@@ -912,7 +912,7 @@ export default function EmployeesPage() {
       >
         {pdfPreviewLeave && (
           <div className="space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono bg-[var(--ssa-surface-2)] p-3 rounded-lg border border-[var(--ssa-border)]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono bg-[var(--ssa-surface-subtle)] p-3 rounded-lg border border-[var(--ssa-border)]">
               <div>
                 <span className="text-[var(--ssa-ink-muted)]">Status:</span>{' '}
                 <strong className="text-[var(--ssa-ink)]">{pdfPreviewLeave.status}</strong>

@@ -80,12 +80,12 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--ssa-cream)] text-[var(--ssa-ink)] flex items-center justify-center p-4 sm:p-6">
+    <div className="min-h-screen bg-[var(--ssa-canvas)] text-[var(--ssa-ink)] flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-2xl">
-        <div className="mb-5 rounded-xl bg-[var(--ssa-olive)] border border-[var(--ssa-olive-deep)] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="mb-5 rounded-[20px] bg-[var(--ssa-amber)] border-0 shadow-[0_10px_28px_rgba(20,23,26,0.08)] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <BrandLogo
             size="lg"
-            tone="olive"
+            tone="amber"
             subtitle="PT Sepuluh Sumber Anugerah"
           />
           <div className="sm:text-right">
@@ -175,13 +175,13 @@ export default function LoginPage() {
                       type="button"
                       disabled={loading}
                       onClick={() => handleAccountSelect(acct.email)}
-                      className="min-h-[44px] px-3 py-2.5 text-left rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-pure)] hover:border-[var(--ssa-olive-deep)] hover:bg-[var(--ssa-lemon)]/40 transition-colors cursor-pointer disabled:opacity-50"
+                      className="min-h-[44px] px-3 py-2.5 text-left rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface)] hover:border-[var(--ssa-orange)] hover:bg-[var(--ssa-amber-soft)] transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-[var(--ssa-ink)] truncate">
                           {acct.label}
                         </span>
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--ssa-sage-soft)] text-[var(--ssa-ink)] shrink-0">
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--ssa-amber-soft)] text-[var(--ssa-amber-text)] shrink-0">
                           {acct.code}
                         </span>
                       </div>

@@ -27,7 +27,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`flex flex-nowrap overflow-x-auto max-w-full overscroll-x-contain gap-2 border-b border-[var(--ssa-border)] pb-3 ${className}`}
+      className={`flex flex-nowrap overflow-x-auto max-w-full overscroll-x-contain gap-2 bg-[var(--ssa-surface-subtle)] p-1.5 rounded-xl border border-[var(--ssa-border)] ${className}`}
     >
       {items.map((item) => {
         const selected = item.id === activeId;
@@ -40,8 +40,8 @@ export function Tabs<T extends string>({
             onClick={() => onChange(item.id)}
             className={`min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-2 shrink-0 whitespace-nowrap transition-colors cursor-pointer border ${
               selected
-                ? 'bg-[var(--ssa-olive-deep)] text-[var(--ssa-cream)] border-[var(--ssa-olive-deep)] shadow-[inset_0_-3px_0_0_var(--ssa-lemon)]'
-                : 'bg-[var(--ssa-surface)] text-[var(--ssa-ink)] border-[var(--ssa-border)] hover:bg-[var(--ssa-sage-soft)] hover:border-[var(--ssa-olive)]'
+                ? 'bg-[var(--ssa-surface)] text-[var(--ssa-ink)] border-[var(--ssa-amber-border)] shadow-[inset_0_-3px_0_0_var(--ssa-orange)]'
+                : 'bg-transparent text-[var(--ssa-ink-muted)] border-transparent hover:bg-[var(--ssa-surface)]/70 hover:text-[var(--ssa-ink)]'
             }`}
           >
             {item.icon && <span aria-hidden="true">{item.icon}</span>}

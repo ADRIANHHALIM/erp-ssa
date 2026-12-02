@@ -3,7 +3,7 @@
 import React from 'react';
 
 const CONTROL_BASE =
-  'w-full min-h-[44px] bg-[var(--ssa-surface-pure)] border border-[var(--ssa-border)] rounded-lg px-3.5 py-2 text-sm text-[var(--ssa-ink)] placeholder:text-[var(--ssa-ink-muted)]/70 focus:border-[var(--ssa-olive-deep)] outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
+  'w-full min-h-[44px] bg-[var(--ssa-surface)] border border-[var(--ssa-border)] rounded-lg px-3.5 py-2 text-sm text-[var(--ssa-ink)] placeholder:text-[var(--ssa-ink-muted)]/70 focus:border-[var(--ssa-orange)] outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
 
 export interface FieldProps {
   id: string;
@@ -58,7 +58,7 @@ export function Textarea({
 }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea
-      className={`w-full bg-[var(--ssa-surface-pure)] border border-[var(--ssa-border)] rounded-lg p-3 text-sm text-[var(--ssa-ink)] placeholder:text-[var(--ssa-ink-muted)]/70 focus:border-[var(--ssa-olive-deep)] outline-none transition-colors disabled:opacity-60 ${className}`}
+      className={`w-full bg-[var(--ssa-surface)] border border-[var(--ssa-border)] rounded-lg p-3 text-sm text-[var(--ssa-ink)] placeholder:text-[var(--ssa-ink-muted)]/70 focus:border-[var(--ssa-orange)] outline-none transition-colors disabled:opacity-60 ${className}`}
       {...props}
     />
   );
