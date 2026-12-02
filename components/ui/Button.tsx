@@ -16,7 +16,7 @@ const VARIANT_CLASSES: Record<NonNullable<ButtonProps['variant']>, string> = {
   secondary:
     'bg-[var(--ssa-amber)] hover:bg-[#E88C00] text-[var(--ssa-ink)] border border-transparent',
   accent:
-    'bg-[var(--ssa-ink)] hover:bg-[#242A30] text-white border border-transparent',
+    'bg-[var(--ssa-amber)] hover:bg-[#E88C00] text-[var(--ssa-ink)] border border-transparent',
   outline:
     'bg-[var(--ssa-surface)] hover:bg-[var(--ssa-amber-soft)] text-[var(--ssa-ink)] border border-[var(--ssa-border)] hover:border-[var(--ssa-amber)]',
   ghost:

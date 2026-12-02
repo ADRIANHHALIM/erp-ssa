@@ -12,7 +12,10 @@
       "name": "Webhook: boq-audit",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [220, 300]
+      "position": [
+        220,
+        300
+      ]
     },
     {
       "parameters": {
@@ -22,7 +25,10 @@
       "name": "Audit BoQ Ratios & Sign Callback",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [520, 300]
+      "position": [
+        520,
+        300
+      ]
     },
     {
       "parameters": {
@@ -31,8 +37,14 @@
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            { "name": "X-SSA-Timestamp", "value": "={{ $json.ts }}" },
-            { "name": "X-SSA-Signature", "value": "={{ $json.signature }}" }
+            {
+              "name": "X-SSA-Timestamp",
+              "value": "={{ $json.ts }}"
+            },
+            {
+              "name": "X-SSA-Signature",
+              "value": "={{ $json.signature }}"
+            }
           ]
         },
         "sendBody": true,
@@ -43,17 +55,38 @@
       "name": "Callback Portal (/api/callbacks/n8n)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [820, 300]
+      "position": [
+        820,
+        300
+      ]
     }
   ],
   "connections": {
     "Webhook: boq-audit": {
-      "main": [[{ "node": "Audit BoQ Ratios & Sign Callback", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Audit BoQ Ratios & Sign Callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Audit BoQ Ratios & Sign Callback": {
-      "main": [[{ "node": "Callback Portal (/api/callbacks/n8n)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Callback Portal (/api/callbacks/n8n)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
-  "settings": { "executionOrder": "v1" }
+  "settings": {
+    "executionOrder": "v1"
+  }
 }
