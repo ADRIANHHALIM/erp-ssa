@@ -2,20 +2,11 @@
 
 import React from 'react';
 import { PortalOverviewShell, usePortalOverview } from '../shared/PortalOverviewShell';
-import { EngineeringDivisionHighlight } from '../shared/EngineeringDivisionHighlight';
+import { CivilBoqFocusCard } from './components/CivilBoqFocusCard';
 
 export function CivilEngineeringPortal() {
   const stats = usePortalOverview();
   return (
-    <PortalOverviewShell
-      stats={stats}
-      highlightSlot={
-        <EngineeringDivisionHighlight
-          stats={stats}
-          role="ENG_CIVIL"
-          divisionTitle="Civil & Structural Engineering Portal"
-        />
-      }
-    />
+    <PortalOverviewShell stats={stats} highlightSlot={<CivilBoqFocusCard stats={stats} />} />
   );
 }

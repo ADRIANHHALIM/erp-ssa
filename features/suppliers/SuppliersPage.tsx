@@ -1,34 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Truck, Plus, Star } from 'lucide-react';
+import { Truck, Plus } from 'lucide-react';
 import { useERP } from '@/lib/erpContext';
-import {
-  Alert,
-  Button,
-  Card,
-  Field,
-  Input,
-  Modal,
-  PageHeader,
-  Table,
-  TableContainer,
-  Td,
-  Th,
-  Thead,
-} from '@/components/ui';
-
-interface SupplierRow {
-  id: string;
-  code: string;
-  name: string;
-  category: string;
-  npwp: string | null;
-  email: string | null;
-  phone: string | null;
-  paymentTerms: string | null;
-  rating: number;
-}
+import { Button, Card, PageHeader } from '@/components/ui';
+import { SupplierRow, SupplierTable } from './components/SupplierTable';
+import { SupplierFormModal, SupplierFormValues } from './components/SupplierFormModal';
 
 export function SuppliersPage() {
   const { user, showToast } = useERP();
@@ -39,7 +16,7 @@ export function SuppliersPage() {
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<SupplierFormValues>({
     code: '',
     name: '',
     category: 'Structural Steel Mill',
@@ -153,148 +130,18 @@ export function SuppliersPage() {
           Loading suppliers...
         </Card>
       ) : (
-        <TableContainer label="EPC Suppliers Registry">
-          <Table>
-            <Thead>
-              <tr>
-                <Th>Code</Th>
-                <Th>Supplier Name</Th>
-                <Th>Category</Th>
-                <Th>NPWP</Th>
-                <Th>Payment Terms</Th>
-                <Th numeric>Rating</Th>
-              </tr>
-            </Thead>
-            <tbody className="divide-y divide-[var(--ssa-border)]">
-              {filtered.map((sup) => (
-                <tr key={sup.id} className="hover:bg-[var(--ssa-amber-soft)]/50">
-                  <Td className="font-mono text-xs font-semibold text-[var(--ssa-ink)]">
-                    {sup.code}
-                  </Td>
-                  <Td>
-                    <span className="font-semibold text-[var(--ssa-ink)] block">{sup.name}</span>
-                    <span className="text-xs text-[var(--ssa-ink-muted)]">
-                      {sup.email ?? '-'} {sup.phone ? `· ${sup.phone}` : ''}
-                    </span>
-                  </Td>
-                  <Td className="text-xs text-[var(--ssa-ink)]">{sup.category}</Td>
-                  <Td className="font-mono text-xs text-[var(--ssa-ink-muted)] tabular-nums">
-                    {sup.npwp ?? '-'}
-                  </Td>
-                  <Td className="font-mono text-xs text-[var(--ssa-ink)]">
-                    {sup.paymentTerms ?? 'NET 30'}
-                  </Td>
-                  <Td numeric>
-                    <span className="inline-flex items-center gap-1 font-semibold text-[var(--ssa-ink)]">
-                      <Star
-                        size={13}
-                        className="text-[var(--ssa-orange-text)] fill-[var(--ssa-amber)]"
-                        aria-hidden="true"
-                      />
-                      {sup.rating.toFixed(1)}
-                    </span>
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        </TableContainer>
+        <SupplierTable suppliers={filtered} />
       )}
 
-      <Modal
+      <SupplierFormModal
         open={modalOpen}
+        form={form}
+        busy={busy}
+        errorMsg={errorMsg}
         onClose={() => setModalOpen(false)}
-        title="Register EPC Supplier"
-        maxWidthClass="max-w-md"
-      >
-        {errorMsg && (
-          <Alert variant="danger" className="mb-4">
-            {errorMsg}
-          </Alert>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field id="sup-code" label="Code">
-              <Input
-                id="sup-code"
-                type="text"
-                value={form.code}
-                onChange={(e) => setForm({ ...form, code: e.target.value })}
-                className="font-mono"
-                required
-              />
-            </Field>
-            <Field id="sup-category" label="Category">
-              <Input
-                id="sup-category"
-                type="text"
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-                required
-              />
-            </Field>
-          </div>
-
-          <Field id="sup-name" label="Company Name">
-            <Input
-              id="sup-name"
-              type="text"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              required
-            />
-          </Field>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field id="sup-npwp" label="NPWP">
-              <Input
-                id="sup-npwp"
-                type="text"
-                value={form.npwp}
-                onChange={(e) => setForm({ ...form, npwp: e.target.value })}
-                className="font-mono"
-              />
-            </Field>
-            <Field id="sup-terms" label="Payment Terms">
-              <Input
-                id="sup-terms"
-                type="text"
-                value={form.paymentTerms}
-                onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })}
-              />
-            </Field>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field id="sup-email" label="Email">
-              <Input
-                id="sup-email"
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-              />
-            </Field>
-            <Field id="sup-phone" label="Phone">
-              <Input
-                id="sup-phone"
-                type="text"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              />
-            </Field>
-          </div>
-
-          <div className="pt-2 flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" loading={busy}>
-              {busy ? 'Saving...' : 'Save Supplier'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        onChange={setForm}
+        onSubmit={handleSubmit}
+      />
     </div>
   );
 }
