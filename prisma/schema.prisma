@@ -55,6 +55,7 @@ model User {
   aiTasksReviewed       AiApprovalTask[]       @relation("AiTaskReviewedBy")
   locationsCreated      AttendanceLocation[]   @relation("LocationCreatedBy")
   correctionsReviewed   AttendanceCorrection[] @relation("CorrectionReviewedBy")
+  expensesReviewed      ExpenseClaim[]         @relation("ExpenseReviewedBy")
   auditLogs             AuditLog[]           @relation("AuditActor")
   notificationsReceived Notification[]       @relation("NotificationTargetUser")
   notificationsSent     Notification[]       @relation("NotificationSender")
@@ -143,6 +144,7 @@ model Project {
   attendanceLogs        AttendanceLog[]
   attendanceLocations   AttendanceLocation[]
   attendanceCorrections AttendanceCorrection[]
+  expenseClaims         ExpenseClaim[]
   leaveRequests         LeaveRequest[]
   webhookOutboxes  WebhookOutbox[]
   aiApprovalTasks  AiApprovalTask[]
@@ -372,10 +374,38 @@ model Employee {
   assignedProject       Project?               @relation(fields: [assignedProjectId], references: [id])
   attendanceLogs        AttendanceLog[]
   attendanceCorrections AttendanceCorrection[]
+  expenseClaims         ExpenseClaim[]
   leaveRequests         LeaveRequest[]
   payslips              Payslip[]
 
   @@map("employees")
+  @@schema("hr")
+}
+
+model ExpenseClaim {
+  id           String    @id @default(cuid())
+  claimNumber  String    @unique @db.VarChar(80)
+  employeeId   String
+  projectId    String?
+  category     String    @db.VarChar(40)
+  period       String    @db.VarChar(10)
+  expenseDate  DateTime
+  amount       Decimal   @db.Decimal(14, 2)
+  description  String    @db.Text
+  receiptRef   String?   @db.VarChar(100)
+  status       String    @default("PENDING") @db.VarChar(20)
+  reviewedById String?
+  reviewedAt   DateTime?
+  reviewNotes  String?   @db.Text
+  paidAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  project    Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  reviewedBy User?    @relation("ExpenseReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([employeeId, period])
+  @@map("expense_claims")
   @@schema("hr")
 }
 

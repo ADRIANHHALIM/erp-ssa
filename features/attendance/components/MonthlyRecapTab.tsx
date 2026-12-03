@@ -14,6 +14,8 @@ import {
   StatCard,
   Table,
   TableContainer,
+  TablePaginationBar,
+  TableSearchToolbar,
   Td,
   Th,
   Thead,
@@ -36,6 +38,9 @@ export function MonthlyRecapTab({ divisions }: MonthlyRecapTabProps) {
   const [rows, setRows] = useState<MonthlyRecapRow[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const loadRecap = useCallback(async () => {
     setLoading(true);
@@ -79,6 +84,17 @@ export function MonthlyRecapTab({ divisions }: MonthlyRecapTabProps) {
   const csvUrl = `/api/attendance/recap?period=${encodeURIComponent(period)}${
     division !== 'ALL' ? `&division=${encodeURIComponent(division)}` : ''
   }&format=csv`;
+
+  const q = search.trim().toLowerCase();
+  const filteredRows = q
+    ? rows.filter(
+        (r) =>
+          r.fullName.toLowerCase().includes(q) ||
+          r.nik.toLowerCase().includes(q) ||
+          r.division.toLowerCase().includes(q)
+      )
+    : rows;
+  const pagedRows = filteredRows.slice((page - 1) * pageSize, page * pageSize);
 
   return (
     <div className="space-y-4">
@@ -153,6 +169,15 @@ export function MonthlyRecapTab({ divisions }: MonthlyRecapTabProps) {
       </div>
 
       <TableContainer label={`Rekap Absensi Bulanan ${period}`}>
+        <TableSearchToolbar
+          search={search}
+          onSearchChange={(val) => {
+            setSearch(val);
+            setPage(1);
+          }}
+          totalCount={rows.length}
+          filteredCount={filteredRows.length}
+        />
         <Table>
           <Thead>
             <tr>
@@ -173,14 +198,14 @@ export function MonthlyRecapTab({ divisions }: MonthlyRecapTabProps) {
                   Menghitung rekap absensi bulanan...
                 </Td>
               </tr>
-            ) : rows.length === 0 ? (
+            ) : pagedRows.length === 0 ? (
               <tr>
                 <Td colSpan={8} className="text-center py-8 text-[var(--ssa-ink-muted)]">
                   Tidak ada data rekap untuk filter saat ini.
                 </Td>
               </tr>
             ) : (
-              rows.map((r) => (
+              pagedRows.map((r) => (
                 <tr key={r.employeeId} className="hover:bg-[var(--ssa-amber-soft)]/30">
                   <Td>
                     <div className="font-semibold text-[var(--ssa-ink)]">{r.fullName}</div>
@@ -224,6 +249,13 @@ export function MonthlyRecapTab({ divisions }: MonthlyRecapTabProps) {
             )}
           </tbody>
         </Table>
+        <TablePaginationBar
+          totalItems={filteredRows.length}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       </TableContainer>
     </div>
   );

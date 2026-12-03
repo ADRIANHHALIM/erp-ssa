@@ -15,6 +15,7 @@ import {
   EpcBoqDraftingIcon,
   EpcCommandIcon,
   EpcCraneHookIcon,
+  EpcFinanceLedgerIcon,
   EpcHardHatIcon,
   EpcRelayAuditIcon,
   EpcSitePinIcon,
@@ -118,6 +119,15 @@ export function PortalOverviewShell({
             {portalMeta && (
               <p className="text-sm text-[var(--ssa-ink-muted)] mt-1">{portalMeta.focusSummary}</p>
             )}
+            <div className="mt-3">
+              <Link
+                href="/dashboard/finance"
+                className="min-h-[40px] px-3.5 py-2 rounded-lg border border-[var(--ssa-amber-border)] bg-[var(--ssa-amber-soft)] hover:bg-[var(--ssa-amber)] text-xs font-semibold text-[var(--ssa-ink)] inline-flex items-center gap-1.5"
+              >
+                <EpcFinanceLedgerIcon size={15} className="text-[var(--ssa-orange-text)]" />
+                <span>My Finance &amp; Slip Gaji (YTD)</span>
+              </Link>
+            </div>
           </div>
 
           {activeProject && (

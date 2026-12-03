@@ -361,6 +361,31 @@ export function EpcAttendanceRosterIcon({
   );
 }
 
+export function EpcFinanceLedgerIcon({
+  size = DEFAULT_SIZE,
+  className = '',
+  ...props
+}: EpcIconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.85}
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      aria-hidden="true"
+      className={className}
+      {...props}
+    >
+      <rect x="3" y="4" width="18" height="16" fill="currentColor" fillOpacity="0.16" />
+      <path d="M3 9h18M8 14h4M8 17h6M16 14h2" />
+    </svg>
+  );
+}
+
 export type EpcNavIconKey =
   | 'EpcCommandIcon'
   | 'EpcSteelFrameIcon'
@@ -371,6 +396,7 @@ export type EpcNavIconKey =
   | 'EpcSiteGateIcon'
   | 'EpcHardHatIcon'
   | 'EpcPayslipVaultIcon'
+  | 'EpcFinanceLedgerIcon'
   | 'EpcRelayAuditIcon';
 
 export const EPC_NAV_ICON_MAP: Record<EpcNavIconKey, React.ComponentType<EpcIconProps>> = {
@@ -383,5 +409,6 @@ export const EPC_NAV_ICON_MAP: Record<EpcNavIconKey, React.ComponentType<EpcIcon
   EpcSiteGateIcon,
   EpcHardHatIcon,
   EpcPayslipVaultIcon,
+  EpcFinanceLedgerIcon,
   EpcRelayAuditIcon,
 };

@@ -14,7 +14,7 @@ export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiSession(['HR_ADMIN', 'WORKER']);
+  const auth = await requireApiSession();
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
@@ -30,7 +30,7 @@ export async function GET(
     return NextResponse.json({ error: 'Payslip not found' }, { status: 404 });
   }
 
-  if (auth.session.role === 'WORKER' && slip.employee.userId !== auth.session.sub) {
+  if (auth.session.role !== 'HR_ADMIN' && slip.employee.userId !== auth.session.sub) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 

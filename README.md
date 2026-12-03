@@ -31,13 +31,14 @@ Modular-monolith EPC Operations Portal + decoupled Field Attendance Micro-App fo
 | 1 | **Overview (8 Dedicated Portals)** | Role-scoped command dashboards for HR Central, Director, Estimator, Procurement, Civil, Mechanical, Electrical, and Site Worker. |
 | 2 | **Projects** | 4-site EPC project registry with GPS coordinates, configurable geofence radii, and regional pricing anchor. |
 | 3 | **Multi-Division BoQ** | `Material \| Upah` worksheet, BPS IKK regional index sync, HITL manual-override lock, division submission/reminder flow, and Stirling-PDF merge. |
-| 4 | **Procurement & DOA** | PR/RFQ vendor comparison matrix and 2-stage Delegation of Authority (`< Rp 500M` HR/Proc vs `>= Rp 500M` Director). |
+| 4 | **Procurement & DOA** | PR/RFQ vendor comparison matrix and 2-stage Delegation of Authority (`< Rp 500M` HR Admin / Director vs `>= Rp 500M` Director). |
 | 5 | **Suppliers** | EPC vendor master registry with category, rating, and NPWP/compliance metadata. |
 | 6 | **Attendance** | HR cross-division live monitor across all 4 sites with division progress strip, filters, and on-demand photo preview. |
 | 7 | **Absence** | Decoupled iframe micro-app with GPS Haversine geofencing, face liveness gate (`>= 0.55`), HSE expiry warning, offline queue, and RBAC photo storage. |
-| 8 | **Employees & HRD Documents** | Manpower/HSE roster + 5 HRD document types (`ANNUAL_LEAVE`, `SICK_LEAVE`, `PERMIT_TO_WORK`, `SITE_TRANSFER`, `OFFICIAL_LETTER`), duplicate `409` guard, SHA-256 stamped PDF, and auto email dispatch. |
-| 9 | **Payroll & Slips** | Deterministic monthly payroll run with `DDMMYYYY` password-encrypted PDF payslips and batch dispatch. |
-| 10 | **Webhook & AI Audit** | HMAC-SHA256 `WebhookOutbox`, `local_simulator` / `n8n` switch, in-app Email Dispatch Log, and HITL decision queue. |
+| 8 | **Employees & HRD Documents** | 52-user manpower/HSE roster + 5 HRD document types (`ANNUAL`, `SICK`, `PERMIT_TO_WORK`, `SITE_ASSIGNMENT`, `HSE_CLEARANCE`), duplicate `409` guard, SHA-256 stamped PDF, and auto email dispatch. |
+| 9 | **Payroll & Slips** | Attendance-linked monthly payroll run with `DDMMYYYY` password-encrypted PDF payslips and batch dispatch. |
+| 10 | **My Finance (YTD)** | Personal 6-month income & attendance-projection dashboard, monthly slip PDFs, 1721-A1 tax summary, and expense/reimbursement claims for all 8 portals. |
+| 11 | **Webhook & AI Audit** | HMAC-SHA256 `WebhookOutbox`, `local_simulator` / `n8n` switch, in-app Email Dispatch Log, and HITL decision queue. |
 
 ---
 
@@ -85,7 +86,7 @@ cp .env.example .env
 docker compose up -d --build
 npx prisma db push && npx tsx prisma/seed.ts
 ```
-Open `http://localhost` (via Nginx) or `http://localhost:3000` (portal) and `http://localhost:8025` (Mailpit inbox).
+Open `http://localhost` (via Nginx) and `http://localhost:8025` (Mailpit inbox).
 
 ### Local Development
 ```bash

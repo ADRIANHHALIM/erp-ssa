@@ -9,6 +9,18 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const projectId = searchParams.get('projectId');
   const scope = searchParams.get('scope');
+  const rawPeriod = searchParams.get('period');
+  const period = rawPeriod && /^\d{4}-\d{2}$/.test(rawPeriod) ? rawPeriod : null;
+
+  let periodBounds: { gte: Date; lte: Date } | undefined;
+  if (period) {
+    const [y, m] = period.split('-').map(Number);
+    const lastDay = String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0');
+    periodBounds = {
+      gte: new Date(`${period}-01T00:00:00+07:00`),
+      lte: new Date(`${period}-${lastDay}T23:59:59.999+07:00`),
+    };
+  }
 
   try {
     let scopedEmployeeId: string | null = null;
@@ -27,9 +39,10 @@ export async function GET(request: NextRequest) {
       where: {
         ...(projectId ? { projectId } : {}),
         ...(scopedEmployeeId ? { employeeId: scopedEmployeeId } : {}),
+        ...(periodBounds ? { serverTimestamp: periodBounds } : {}),
       },
       orderBy: { serverTimestamp: 'desc' },
-      take: 40,
+      take: period ? 100 : 40,
       include: {
         employee: {
           select: {

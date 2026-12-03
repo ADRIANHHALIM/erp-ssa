@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Camera, CheckCircle2, Clock, ExternalLink, ShieldAlert } from 'lucide-react';
-import { Badge, Card, Modal } from '@/components/ui';
+import Link from 'next/link';
+import { ArrowRight, Camera, CheckCircle2, Clock, ExternalLink, ShieldAlert } from 'lucide-react';
+import { formatIdr } from '@/lib/format';
+import { Badge, Card, Modal, Select } from '@/components/ui';
 
 export interface AbsenceLogRow {
   id: string;
@@ -35,7 +37,12 @@ export interface PersonalRecapSummary {
   lateDays: number;
   overtimeHours: number;
   absentDays: number;
+  estimatedSiteAllowance: number;
+  estimatedOvertimePay: number;
+  estimatedDeduction: number;
 }
+
+const HISTORY_PERIODS = ['2026-12', '2026-11', '2026-10', '2026-09', '2026-08', '2026-07'];
 
 function AbsenceThumbnail({ src, alt }: { src: string; alt: string }) {
   const [failed, setFailed] = useState(false);
@@ -65,6 +72,8 @@ interface PersonalAbsenceHistoryProps {
   logs: AbsenceLogRow[];
   loadingLogs: boolean;
   activeProjectCode?: string;
+  selectedPeriod: string;
+  onPeriodChange: (period: string) => void;
   personalRecap?: PersonalRecapSummary | null;
 }
 
@@ -72,6 +81,8 @@ export function PersonalAbsenceHistory({
   logs,
   loadingLogs,
   activeProjectCode,
+  selectedPeriod,
+  onPeriodChange,
   personalRecap,
 }: PersonalAbsenceHistoryProps) {
   const [previewLog, setPreviewLog] = useState<AbsenceLogRow | null>(null);
@@ -80,37 +91,76 @@ export function PersonalAbsenceHistory({
   return (
     <>
       <Card className="xl:col-span-6 overflow-hidden">
-        <div className="px-5 py-4 border-b border-[var(--ssa-border)] flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-[var(--ssa-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-[var(--ssa-ink)]">
-              Riwayat Absence Pribadi
+              Riwayat Absence Pribadi (6 Bulan)
             </h3>
             <p className="text-xs text-[var(--ssa-ink-muted)]">
-              Catatan check-in &amp; check-out pribadi Anda pada proyek {activeProjectCode ?? 'aktif'}.
+              Catatan check-in &amp; check-out pribadi pada proyek {activeProjectCode ?? 'aktif'}.
             </p>
           </div>
-          <Badge variant="sage">{logs.length} records</Badge>
+          <div className="flex items-center gap-2">
+            <Select
+              aria-label="Pilih Bulan Riwayat"
+              value={selectedPeriod}
+              onChange={(e) => onPeriodChange(e.target.value)}
+              className="w-auto font-mono text-xs"
+            >
+              {HISTORY_PERIODS.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </Select>
+            <Badge variant="sage">{logs.length} logs</Badge>
+          </div>
         </div>
 
         {personalRecap && (
-          <div className="px-5 py-3 bg-[var(--ssa-surface-subtle)] border-b border-[var(--ssa-border)] grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono tabular-nums">
-            <div>
-              <span className="text-[var(--ssa-ink-muted)] block">Hadir Bulan Ini</span>
-              <strong className="text-[var(--ssa-ink)]">{personalRecap.presentDays} hari</strong>
+          <div className="px-5 py-3 bg-[var(--ssa-surface-subtle)] border-b border-[var(--ssa-border)] space-y-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono tabular-nums">
+              <div>
+                <span className="text-[var(--ssa-ink-muted)] block">Hadir ({selectedPeriod})</span>
+                <strong className="text-[var(--ssa-ink)]">{personalRecap.presentDays} hari</strong>
+              </div>
+              <div>
+                <span className="text-[var(--ssa-ink-muted)] block">Terlambat</span>
+                <strong className="text-[var(--ssa-ink)]">{personalRecap.lateDays} hari</strong>
+              </div>
+              <div>
+                <span className="text-[var(--ssa-ink-muted)] block">Lembur</span>
+                <strong className="text-[var(--ssa-ink)]">
+                  {personalRecap.overtimeHours.toFixed(1)} jam
+                </strong>
+              </div>
+              <div>
+                <span className="text-[var(--ssa-ink-muted)] block">Alpha</span>
+                <strong className="text-[var(--ssa-ink)]">{personalRecap.absentDays} hari</strong>
+              </div>
             </div>
-            <div>
-              <span className="text-[var(--ssa-ink-muted)] block">Terlambat</span>
-              <strong className="text-[var(--ssa-ink)]">{personalRecap.lateDays} hari</strong>
-            </div>
-            <div>
-              <span className="text-[var(--ssa-ink-muted)] block">Lembur</span>
-              <strong className="text-[var(--ssa-ink)]">
-                {personalRecap.overtimeHours.toFixed(1)} jam
-              </strong>
-            </div>
-            <div>
-              <span className="text-[var(--ssa-ink-muted)] block">Alpha</span>
-              <strong className="text-[var(--ssa-ink)]">{personalRecap.absentDays} hari</strong>
+
+            <div className="pt-2 border-t border-[var(--ssa-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-mono tabular-nums">
+              <div className="flex flex-wrap gap-3">
+                <span className="text-[#166534] font-semibold">
+                  Tunj. Site: +{formatIdr(personalRecap.estimatedSiteAllowance)}
+                </span>
+                <span className="text-[#166534] font-semibold">
+                  Lembur: +{formatIdr(personalRecap.estimatedOvertimePay)}
+                </span>
+                {personalRecap.estimatedDeduction > 0 && (
+                  <span className="text-[#991B1B] font-semibold">
+                    Potongan: -{formatIdr(personalRecap.estimatedDeduction)}
+                  </span>
+                )}
+              </div>
+              <Link
+                href="/dashboard/finance"
+                className="inline-flex items-center gap-1 font-sans font-semibold text-[var(--ssa-orange-text)] hover:underline shrink-0"
+              >
+                <span>Lihat Detail Keuangan &amp; Slip</span>
+                <ArrowRight size={13} aria-hidden="true" />
+              </Link>
             </div>
           </div>
         )}
@@ -121,11 +171,10 @@ export function PersonalAbsenceHistory({
           </div>
         ) : logs.length === 0 ? (
           <div className="p-8 text-center text-sm text-[var(--ssa-ink-muted)]">
-            Belum ada catatan absensi Anda untuk proyek {activeProjectCode ?? 'ini'}. Lakukan
-            check-in di panel sebelah kiri.
+            Belum ada catatan absensi Anda untuk periode {selectedPeriod}.
           </div>
         ) : (
-          <div className="divide-y divide-[var(--ssa-border)]">
+          <div className="divide-y divide-[var(--ssa-border)] max-h-[620px] overflow-y-auto">
             {logs.map((log) => (
               <div
                 key={log.id}

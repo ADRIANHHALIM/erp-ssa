@@ -19,21 +19,27 @@ export async function GET(
   const storageKey = key.join('/');
   const photoUrl = `/api/attendance/photos/${storageKey}`;
 
-  const log = await prisma.attendanceLog.findFirst({
+  const anyLog = await prisma.attendanceLog.findFirst({
     where: { photoUrl },
-    select: {
-      id: true,
-      employee: { select: { userId: true } },
-    },
+    select: { id: true },
   });
 
-  if (!log) {
+  if (!anyLog) {
     return NextResponse.json({ error: 'Attendance photo not found' }, { status: 404 });
   }
 
   const isPrivileged = session.role === 'HR_ADMIN' || session.role === 'DIRECTOR';
-  if (!isPrivileged && log.employee.userId !== session.sub) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  if (!isPrivileged) {
+    const ownedLog = await prisma.attendanceLog.findFirst({
+      where: {
+        photoUrl,
+        employee: { userId: session.sub },
+      },
+      select: { id: true },
+    });
+    if (!ownedLog) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
   }
 
   const stored = await readStoredPhoto(storageKey);

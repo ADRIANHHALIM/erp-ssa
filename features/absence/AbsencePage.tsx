@@ -33,6 +33,9 @@ export function AbsencePage() {
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
   const [logs, setLogs] = useState<AbsenceLogRow[]>([]);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>(() =>
+    new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 7)
+  );
   const [personalRecap, setPersonalRecap] = useState<PersonalRecapSummary | null>(null);
   const [loadingLogs, setLoadingLogs] = useState(true);
   const [logsError, setLogsError] = useState<string | null>(null);
@@ -49,13 +52,15 @@ export function AbsencePage() {
     setLoadingLogs(true);
     setLogsError(null);
     try {
-      const params = new URLSearchParams({ scope: 'self' });
+      const params = new URLSearchParams({ scope: 'self', period: selectedPeriod });
       if (activeProjectId) {
         params.set('projectId', activeProjectId);
       }
       const [logsRes, recapRes] = await Promise.all([
         fetch(`/api/attendance/logs?${params.toString()}`, { credentials: 'include' }),
-        fetch('/api/attendance/recap?scope=self', { credentials: 'include' }),
+        fetch(`/api/attendance/recap?scope=self&period=${encodeURIComponent(selectedPeriod)}`, {
+          credentials: 'include',
+        }),
       ]);
       if (!logsRes.ok) {
         const errBody = await logsRes.json().catch(() => ({}));
@@ -74,6 +79,9 @@ export function AbsencePage() {
             lateDays: firstRow.lateDays,
             overtimeHours: firstRow.overtimeHours,
             absentDays: firstRow.absentDays,
+            estimatedSiteAllowance: firstRow.estimatedSiteAllowance ?? 0,
+            estimatedOvertimePay: firstRow.estimatedOvertimePay ?? 0,
+            estimatedDeduction: firstRow.estimatedDeduction ?? 0,
           });
         }
       }
@@ -82,7 +90,7 @@ export function AbsencePage() {
     } finally {
       setLoadingLogs(false);
     }
-  }, [activeProjectId]);
+  }, [activeProjectId, selectedPeriod]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -247,6 +255,8 @@ export function AbsencePage() {
           logs={logs}
           loadingLogs={loadingLogs}
           activeProjectCode={activeProject?.code}
+          selectedPeriod={selectedPeriod}
+          onPeriodChange={setSelectedPeriod}
           personalRecap={personalRecap}
         />
       </div>

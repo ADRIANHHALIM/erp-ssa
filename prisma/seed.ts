@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { BoqDivision, DivisionSubmissionStatus, UserRole } from '@prisma/client';
 import prisma from '../lib/prisma';
 import { parseAndValidateImageDataUrl, saveAttendancePhoto } from '../lib/storage';
+import { seedBulkSimulation } from './seedBulkSimulation';
 
 const MINIMAL_SEED_JPEG = Buffer.from(
   '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
@@ -1614,8 +1615,17 @@ async function main() {
     }
   }
 
+  const hrReviewerId = usersByEmail.get('hr.admin@ptssa.co.id')!;
+  await seedBulkSimulation({
+    prisma,
+    organizationId: org.id,
+    passwordHash,
+    projectIds: [cikandeProjectId, batangProjectId, balikpapanProjectId, morowaliProjectId],
+    hrReviewerId,
+  });
+
   console.log(
-    'Seeded PT SSA 8 division portals, 4 regions, 4 projects (4-site GPS), 16 BoQ sections, 5 suppliers, 4 PRs, 12 employees, 4-site logs, and 1 pending PTW.'
+    'Seeded PT SSA 8 division portals, 52 users/employees, 4 regions, 4 projects (4-site GPS), 16 BoQ sections, 5 suppliers, 4 PRs, 6-month attendance, 5 historical payroll runs, and expense claims.'
   );
 }
 

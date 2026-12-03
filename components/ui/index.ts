@@ -22,7 +22,15 @@ export type { ModalProps } from './Modal';
 export { Alert } from './Alert';
 export type { AlertProps } from './Alert';
 
-export { TableContainer, Table, Thead, Th, Td } from './DataTable';
+export {
+  TableContainer,
+  Table,
+  Thead,
+  Th,
+  Td,
+  TableSearchToolbar,
+  TablePaginationBar,
+} from './DataTable';
 export type { TableContainerProps, ThProps, TdProps } from './DataTable';
 
 export { PageHeader } from './PageHeader';
@@ -38,6 +46,7 @@ export {
   EpcSiteGateIcon,
   EpcHardHatIcon,
   EpcPayslipVaultIcon,
+  EpcFinanceLedgerIcon,
   EpcRelayAuditIcon,
   EpcSitePinIcon,
   EpcBeaconBellIcon,

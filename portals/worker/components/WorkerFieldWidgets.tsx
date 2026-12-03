@@ -3,7 +3,13 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { Card, EpcHardHatIcon, EpcPayslipVaultIcon, EpcSiteGateIcon } from '@/components/ui';
+import {
+  Card,
+  EpcFinanceLedgerIcon,
+  EpcHardHatIcon,
+  EpcPayslipVaultIcon,
+  EpcSiteGateIcon,
+} from '@/components/ui';
 
 export function WorkerFieldWidgets() {
   return (
@@ -41,6 +47,13 @@ export function WorkerFieldWidgets() {
         >
           <EpcHardHatIcon size={16} />
           <span>HSE &amp; PTW</span>
+        </Link>
+        <Link
+          href="/dashboard/finance"
+          className="min-h-[44px] px-4 py-2.5 bg-[var(--ssa-amber)] hover:bg-[#E88C00] text-[var(--ssa-ink)] font-semibold text-sm rounded-lg inline-flex items-center gap-1.5"
+        >
+          <EpcFinanceLedgerIcon size={16} />
+          <span>My Finance</span>
         </Link>
         <Link
           href="/dashboard/payroll"

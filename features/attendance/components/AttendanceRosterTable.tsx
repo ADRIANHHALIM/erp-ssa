@@ -2,7 +2,16 @@
 
 import React, { useState } from 'react';
 import { Camera, CheckCircle2, Clock, ShieldAlert } from 'lucide-react';
-import { Badge, Table, TableContainer, Td, Th, Thead } from '@/components/ui';
+import {
+  Badge,
+  Table,
+  TableContainer,
+  TablePaginationBar,
+  TableSearchToolbar,
+  Td,
+  Th,
+  Thead,
+} from '@/components/ui';
 import type { RosterRow } from '../types';
 
 function formatWibTime(isoString: string | null): string {
@@ -49,6 +58,21 @@ export function AttendanceRosterTable({
   dateLabel,
   onPreviewPhoto,
 }: AttendanceRosterTableProps) {
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const q = search.trim().toLowerCase();
+  const filtered = q
+    ? roster.filter(
+        (r) =>
+          r.fullName.toLowerCase().includes(q) ||
+          r.nik.toLowerCase().includes(q) ||
+          r.division.toLowerCase().includes(q)
+      )
+    : roster;
+  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+
   return (
     <TableContainer label="Roster Kehadiran Lintas Divisi">
       <div className="px-5 py-3.5 border-b border-[var(--ssa-border)] flex items-center justify-between gap-2">
@@ -57,11 +81,20 @@ export function AttendanceRosterTable({
             Roster Kehadiran Lintas Divisi
           </h3>
           <p className="text-xs text-[var(--ssa-ink-muted)]">
-            Menampilkan {roster.length} karyawan untuk tanggal {dateLabel}
+            Menampilkan {filtered.length} karyawan untuk tanggal {dateLabel}
           </p>
         </div>
-        <Badge variant="sage">{roster.length} karyawan</Badge>
+        <Badge variant="sage">{filtered.length} karyawan</Badge>
       </div>
+      <TableSearchToolbar
+        search={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
+        totalCount={roster.length}
+        filteredCount={filtered.length}
+      />
       <Table>
         <Thead>
           <tr>
@@ -82,14 +115,14 @@ export function AttendanceRosterTable({
                 Memuat roster absensi...
               </Td>
             </tr>
-          ) : roster.length === 0 ? (
+          ) : paged.length === 0 ? (
             <tr>
               <Td colSpan={8} className="text-center py-8 text-[var(--ssa-ink-muted)]">
                 Tidak ada data karyawan yang sesuai dengan filter saat ini.
               </Td>
             </tr>
           ) : (
-            roster.map((row) => (
+            paged.map((row) => (
               <tr key={row.employeeId} className="hover:bg-[var(--ssa-amber-soft)]/30">
                 <Td>
                   <div className="font-semibold text-[var(--ssa-ink)]">{row.fullName}</div>
@@ -203,6 +236,13 @@ export function AttendanceRosterTable({
           )}
         </tbody>
       </Table>
+      <TablePaginationBar
+        totalItems={filtered.length}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+      />
     </TableContainer>
   );
 }

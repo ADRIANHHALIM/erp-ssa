@@ -1,9 +1,18 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { formatIdr } from '@/lib/format';
-import { Badge, Table, TableContainer, Td, Th, Thead } from '@/components/ui';
+import {
+  Badge,
+  Table,
+  TableContainer,
+  TablePaginationBar,
+  TableSearchToolbar,
+  Td,
+  Th,
+  Thead,
+} from '@/components/ui';
 import type { EmployeeRow } from '../types';
 
 const HSE_VARIANT: Record<EmployeeRow['hseStatus'], 'success' | 'warning' | 'danger' | 'neutral'> = {
@@ -18,8 +27,34 @@ interface ManpowerHseTabProps {
 }
 
 export function ManpowerHseTab({ employees }: ManpowerHseTabProps) {
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const q = search.trim().toLowerCase();
+  const filtered = q
+    ? employees.filter(
+        (e) =>
+          e.fullName.toLowerCase().includes(q) ||
+          e.nik.toLowerCase().includes(q) ||
+          e.division.toLowerCase().includes(q) ||
+          (e.assignedProject?.code ?? '').toLowerCase().includes(q)
+      )
+    : employees;
+  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+
   return (
     <TableContainer label="Manpower & HSE Registry">
+      <TableSearchToolbar
+        search={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
+        placeholder="Cari nama, NIK, divisi, atau site..."
+        totalCount={employees.length}
+        filteredCount={filtered.length}
+      />
       <Table>
         <Thead>
           <tr>
@@ -31,7 +66,7 @@ export function ManpowerHseTab({ employees }: ManpowerHseTabProps) {
           </tr>
         </Thead>
         <tbody className="divide-y divide-[var(--ssa-border)]">
-          {employees.map((emp) => (
+          {paged.map((emp) => (
             <tr key={emp.id} className="hover:bg-[var(--ssa-amber-soft)]/50">
               <Td>
                 <span className="font-semibold text-[var(--ssa-ink)] block">{emp.fullName}</span>
@@ -71,6 +106,13 @@ export function ManpowerHseTab({ employees }: ManpowerHseTabProps) {
           ))}
         </tbody>
       </Table>
+      <TablePaginationBar
+        totalItems={filtered.length}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+      />
     </TableContainer>
   );
 }

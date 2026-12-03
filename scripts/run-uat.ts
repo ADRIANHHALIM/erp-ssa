@@ -41,8 +41,8 @@ function extractCookies(res: Response): string {
     typeof headersObj.getSetCookie === 'function'
       ? headersObj.getSetCookie()
       : res.headers.get('set-cookie')
-      ? [res.headers.get('set-cookie')!]
-      : [];
+        ? [res.headers.get('set-cookie')!]
+        : [];
   return rawList.map((c) => c.split(';')[0]).join('; ');
 }
 
@@ -585,9 +585,9 @@ async function main() {
     );
     assert(
       hrRes.bytes.length >= 3 &&
-        hrRes.bytes[0] === 0xff &&
-        hrRes.bytes[1] === 0xd8 &&
-        hrRes.bytes[2] === 0xff,
+      hrRes.bytes[0] === 0xff &&
+      hrRes.bytes[1] === 0xd8 &&
+      hrRes.bytes[2] === 0xff,
       'Response bytes do not start with JPEG magic bytes FF D8 FF'
     );
 
@@ -713,6 +713,68 @@ async function main() {
     assert(new TextDecoder().decode(docPdf.bytes.slice(0, 5)) === '%PDF-', 'Invalid HR document PDF header');
 
     return `HSE (${Array.from(statuses).join('/')}), dup 409, ${approvedLeave.documentNumber}, PDF (${docPdf.bytes.byteLength}B), email=${approvedLeave.emailStatus}`;
+  });
+
+  await runCase('M12 52-User & Personal Finance', '52+ employees, 3-role my-summary YTD, expense RBAC (403/200), & Oct 2026 history photo RBAC', async () => {
+    const empRes = await apiCall('HR_ADMIN', 'GET', '/api/hr/employees');
+    assert(empRes.status === 200, `Employees failed: ${empRes.status}`);
+    const emps = (empRes.data.employees as Array<{ id: string }>) ?? [];
+    assert(emps.length >= 50, `Expected >= 50 employees, got ${emps.length}`);
+
+    for (const role of ['ENG_CIVIL', 'ENG_MECHANICAL', 'WORKER'] as const) {
+      const finRes = await apiCall(role, 'GET', '/api/finance/my-summary');
+      assert(finRes.status === 200, `my-summary failed for ${role}: ${finRes.status}`);
+      const hist = (finRes.data.monthlyHistory as Array<unknown>) ?? [];
+      const ytd = finRes.data.ytd as { totalNet: number } | undefined;
+      const mtd = finRes.data.currentMonthProjection as { period: string } | undefined;
+      assert(hist.length >= 5, `Expected >= 5 monthlyHistory rows for ${role}, got ${hist.length}`);
+      assert((ytd?.totalNet ?? 0) > 0, `Expected positive totalNet YTD for ${role}`);
+      assert(Boolean(mtd?.period), `Expected currentMonthProjection for ${role}`);
+    }
+
+    const expRes = await apiCall('ENG_CIVIL', 'POST', '/api/hr/expenses', {
+      category: 'SITE_TRANSPORT',
+      expenseDate: '2026-12-02',
+      amount: 325000,
+      description: 'UAT site inspection transport Batang',
+      receiptRef: 'INV-UAT-EXP-01',
+    });
+    assert(expRes.status === 201, `Expense submit failed: ${expRes.status}`);
+    const createdClaim = expRes.data.claim as { id: string };
+
+    const mechList = await apiCall('ENG_MECHANICAL', 'GET', '/api/hr/expenses');
+    const mechIds = new Set(((mechList.data.claims as Array<{ id: string }>) ?? []).map((c) => c.id));
+    assert(!mechIds.has(createdClaim.id), 'ENG_MECHANICAL must not see ENG_CIVIL expense claim');
+
+    const mechReview = await apiCall('ENG_MECHANICAL', 'PATCH', `/api/hr/expenses/${createdClaim.id}/review`, {
+      decision: 'APPROVED',
+    });
+    assert(mechReview.status === 403, `Expected 403 for non-HR expense review, got ${mechReview.status}`);
+
+    const hrPay = await apiCall('HR_ADMIN', 'PATCH', `/api/hr/expenses/${createdClaim.id}/review`, {
+      decision: 'PAID',
+      reviewNotes: 'UAT paid',
+    });
+    assert(hrPay.status === 200, `HR_ADMIN expense PAID failed: ${hrPay.status}`);
+
+    const civilFinAfter = await apiCall('ENG_CIVIL', 'GET', '/api/finance/my-summary');
+    const civilClaims = (civilFinAfter.data.expenseClaims as Array<{ id: string; status: string }>) ?? [];
+    const paidMatch = civilClaims.find((c) => c.id === createdClaim.id);
+    assert(paidMatch?.status === 'PAID', 'Paid claim not reflected in ENG_CIVIL finance summary');
+
+    const octLogs = await apiCall('ENG_CIVIL', 'GET', '/api/attendance/logs?scope=self&period=2026-10');
+    assert(octLogs.status === 200, `Oct 2026 logs failed: ${octLogs.status}`);
+    const octList = (octLogs.data.logs as Array<{ photoUrl: string | null }>) ?? [];
+    assert(octList.length > 0, 'Expected historical attendance rows for 2026-10');
+    const octPhotoUrl = octList.find((l) => l.photoUrl)?.photoUrl;
+    assert(Boolean(octPhotoUrl), 'Expected photoUrl on 2026-10 historical attendance log');
+
+    const ownerPhotoRes = await apiCall('ENG_CIVIL', 'GET', octPhotoUrl!);
+    assert(ownerPhotoRes.status === 200, `Owner photo GET expected 200, got ${ownerPhotoRes.status}`);
+    const otherPhotoRes = await apiCall('ENG_MECHANICAL', 'GET', octPhotoUrl!);
+    assert(otherPhotoRes.status === 403, `Non-owner photo GET expected 403, got ${otherPhotoRes.status}`);
+
+    return `${emps.length} employees, 3-role YTD finance, expense RBAC, & Oct 2026 photo 200/403 verified`;
   });
 
   await runCase('M9 Payroll & Slips', 'Payroll run generates attendance-linked payslips, valid PDF, and dispatches slips', async () => {

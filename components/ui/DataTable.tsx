@@ -79,3 +79,93 @@ export function Td({ numeric = false, className = '', children, ...props }: TdPr
     </td>
   );
 }
+
+export function TableSearchToolbar({
+  search,
+  onSearchChange,
+  placeholder = 'Cari nama, NIK, atau divisi...',
+  totalCount,
+  filteredCount,
+}: {
+  search: string;
+  onSearchChange: (val: string) => void;
+  placeholder?: string;
+  totalCount: number;
+  filteredCount: number;
+}) {
+  return (
+    <div className="px-4 py-3 border-b border-[var(--ssa-border)] bg-[var(--ssa-surface-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <input
+        type="search"
+        value={search}
+        onChange={(e) => onSearchChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="w-full sm:w-72 min-h-[40px] px-3 py-1.5 rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface)] text-xs text-[var(--ssa-ink)] placeholder:text-[var(--ssa-ink-muted)] focus:border-[var(--ssa-orange)] outline-none"
+      />
+      <span className="text-xs font-mono text-[var(--ssa-ink-muted)] tabular-nums">
+        Menampilkan {filteredCount} dari {totalCount} data
+      </span>
+    </div>
+  );
+}
+
+export function TablePaginationBar({
+  totalItems,
+  page,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+}: {
+  totalItems: number;
+  page: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (size: number) => void;
+}) {
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(page, totalPages);
+
+  return (
+    <div className="px-4 py-3 border-t border-[var(--ssa-border)] bg-[var(--ssa-surface-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+      <div className="flex items-center gap-2">
+        <span className="text-[var(--ssa-ink-muted)]">Baris per halaman:</span>
+        <select
+          aria-label="Baris per halaman"
+          value={pageSize}
+          onChange={(e) => {
+            onPageSizeChange(Number(e.target.value));
+            onPageChange(1);
+          }}
+          className="min-h-[36px] px-2 py-1 rounded border border-[var(--ssa-border)] bg-[var(--ssa-surface)] text-xs font-mono text-[var(--ssa-ink)]"
+        >
+          <option value={10}>10</option>
+          <option value={20}>20</option>
+          <option value={50}>50</option>
+        </select>
+      </div>
+
+      <div className="flex items-center gap-2 font-mono tabular-nums">
+        <span className="text-[var(--ssa-ink-muted)]">
+          Hal {safePage} / {totalPages}
+        </span>
+        <button
+          type="button"
+          disabled={safePage <= 1}
+          onClick={() => onPageChange(safePage - 1)}
+          className="min-h-[36px] px-3 py-1 rounded border border-[var(--ssa-border)] bg-[var(--ssa-surface)] text-[var(--ssa-ink)] font-semibold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+        >
+          Prev
+        </button>
+        <button
+          type="button"
+          disabled={safePage >= totalPages}
+          onClick={() => onPageChange(safePage + 1)}
+          className="min-h-[36px] px-3 py-1 rounded border border-[var(--ssa-border)] bg-[var(--ssa-surface)] text-[var(--ssa-ink)] font-semibold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  );
+}

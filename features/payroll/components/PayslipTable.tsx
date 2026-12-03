@@ -1,9 +1,20 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Download, Lock, Send } from 'lucide-react';
 import { formatIdr } from '@/lib/format';
-import { Badge, Button, Card, Table, TableContainer, Td, Th, Thead } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Table,
+  TableContainer,
+  TablePaginationBar,
+  TableSearchToolbar,
+  Td,
+  Th,
+  Thead,
+} from '@/components/ui';
 
 export interface PayslipRow {
   id: string;
@@ -53,6 +64,21 @@ export function PayslipTable({
   busyAction,
   onDispatchRun,
 }: PayslipTableProps) {
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const q = search.trim().toLowerCase();
+  const filteredSlips = q
+    ? run.payslips.filter(
+        (s) =>
+          s.employee.fullName.toLowerCase().includes(q) ||
+          s.employee.nik.toLowerCase().includes(q) ||
+          s.employee.division.toLowerCase().includes(q)
+      )
+    : run.payslips;
+  const pagedSlips = filteredSlips.slice((page - 1) * pageSize, page * pageSize);
+
   return (
     <Card className="overflow-hidden">
       <div className="p-5 border-b border-[var(--ssa-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -87,6 +113,17 @@ export function PayslipTable({
       </div>
 
       <TableContainer label={`Payslips for ${run.period}`} className="border-0 rounded-none">
+        {run.payslips.length > 5 && (
+          <TableSearchToolbar
+            search={search}
+            onSearchChange={(val) => {
+              setSearch(val);
+              setPage(1);
+            }}
+            totalCount={run.payslips.length}
+            filteredCount={filteredSlips.length}
+          />
+        )}
         <Table>
           <Thead>
             <tr>
@@ -101,7 +138,7 @@ export function PayslipTable({
             </tr>
           </Thead>
           <tbody className="divide-y divide-[var(--ssa-border)]">
-            {run.payslips.map((slip) => (
+            {pagedSlips.map((slip) => (
               <tr key={slip.id} className="hover:bg-[var(--ssa-amber-soft)]/50">
                 <Td>
                   <span className="font-semibold text-[var(--ssa-ink)] block">
@@ -160,6 +197,15 @@ export function PayslipTable({
             ))}
           </tbody>
         </Table>
+        {filteredSlips.length > 5 && (
+          <TablePaginationBar
+            totalItems={filteredSlips.length}
+            page={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
+        )}
       </TableContainer>
     </Card>
   );
