@@ -14,7 +14,10 @@ import {
   Tabs,
 } from '@/components/ui';
 import type { MonitorResponse, RosterRow } from './types';
-import { DivisionProgressStrip } from './components/DivisionProgressStrip';
+import {
+  DivisionProgressStrip,
+  type CanonicalDivisionBucket,
+} from './components/DivisionProgressStrip';
 import { AttendanceFilterBar } from './components/AttendanceFilterBar';
 import { AttendanceRosterTable } from './components/AttendanceRosterTable';
 import { PhotoPreviewModal } from './components/PhotoPreviewModal';
@@ -34,6 +37,7 @@ export function AttendanceMonitorPage() {
   const [activeTab, setActiveTab] = useState<MonitorTab>('TODAY');
   const [date, setDate] = useState<string>(getJakartaDateInputDefault);
   const [division, setDivision] = useState<string>('ALL');
+  const [chartDivisionFilter, setChartDivisionFilter] = useState<CanonicalDivisionBucket | null>(null);
   const [status, setStatus] = useState<string>('ALL');
   const [projectId, setProjectId] = useState<string>('ALL');
   const [data, setData] = useState<MonitorResponse | null>(null);
@@ -182,7 +186,21 @@ export function AttendanceMonitorPage() {
           <DivisionProgressStrip
             byDivision={byDivision}
             selectedDivision={division}
-            onSelectDivision={setDivision}
+            selectedChartGroup={chartDivisionFilter?.canonicalKey ?? null}
+            onSelectDivision={(div) => {
+              setChartDivisionFilter(null);
+              setDivision(div);
+            }}
+            onSelectChartGroup={(bucket) => {
+              setChartDivisionFilter(bucket);
+              if (!bucket) {
+                setDivision('ALL');
+              } else if (bucket.rawDivisions.length === 1) {
+                setDivision(bucket.rawDivisions[0]);
+              } else {
+                setDivision('ALL');
+              }
+            }}
           />
 
           <AttendanceFilterBar
@@ -194,13 +212,20 @@ export function AttendanceMonitorPage() {
             byDivision={byDivision}
             projects={projects}
             onDateChange={setDate}
-            onDivisionChange={setDivision}
+            onDivisionChange={(div) => {
+              setChartDivisionFilter(null);
+              setDivision(div);
+            }}
             onStatusChange={setStatus}
             onProjectChange={setProjectId}
           />
 
           <AttendanceRosterTable
-            roster={roster}
+            roster={
+              chartDivisionFilter && chartDivisionFilter.rawDivisions.length > 1
+                ? roster.filter((r) => chartDivisionFilter.rawDivisions.includes(r.division))
+                : roster
+            }
             loading={loading}
             dateLabel={summary?.date ?? date}
             onPreviewPhoto={setPreviewRow}
