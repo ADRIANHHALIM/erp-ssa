@@ -101,11 +101,13 @@ export async function PATCH(
           },
           regionParams
         );
+        const eqRate = Math.round(Number(catalog.baseEquipmentRate) || 0);
         const calc = calculateBoqItemLine(
           payload.quantity,
           defaults.defaultMaterialRate,
           defaults.defaultLaborRate,
-          Number(catalog.weightKgPerUnit)
+          Number(catalog.weightKgPerUnit),
+          eqRate
         );
 
         await tx.boqItem.create({
@@ -120,6 +122,8 @@ export async function PATCH(
             defaultLaborRate: defaults.defaultLaborRate,
             materialUnitRate: calc.materialUnitRate,
             laborUnitRate: calc.laborUnitRate,
+            equipmentUnitRate: calc.equipmentUnitRate,
+            equipmentTotal: calc.equipmentTotal,
             isManuallyEdited: false,
             unitRateApplied: calc.unitRateApplied,
             totalCost: calc.totalCost,

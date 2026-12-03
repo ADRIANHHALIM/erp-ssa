@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
         select: { id: true, code: true, name: true },
       },
       boqHeader: {
-        select: { id: true, title: true, version: true, grandTotal: true },
+        select: { id: true, title: true, version: true, grandTotal: true, grandTotalWithTax: true },
       },
       requestedBy: {
         select: { id: true, fullName: true, role: true },
@@ -41,6 +41,7 @@ export async function GET(request: NextRequest) {
       ? {
           ...pr.boqHeader,
           grandTotal: Number(pr.boqHeader.grandTotal),
+          grandTotalWithTax: Number(pr.boqHeader.grandTotalWithTax),
         }
       : null,
     vendorQuotes: pr.vendorQuotes.map((q) => ({

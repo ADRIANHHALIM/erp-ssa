@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { BOQ_REVIEWER_ROLES, requireApiSession } from '@/lib/auth';
 import { BOQ_DIVISION_MAP } from '@/lib/businessModules';
 import { BOQ_FULL_INCLUDE, serializeBoqHeader } from '@/lib/boqSerializer';
+import { createBoqRevisionSnapshotInTx } from '@/lib/boqService';
 
 const reviewSchema = z.object({
   decision: z.enum(['APPROVED', 'REVISION_REQUESTED']),
@@ -73,6 +74,17 @@ export async function POST(
         reviewNotes: notesText,
       },
     });
+
+    if (!isApproved) {
+      await createBoqRevisionSnapshotInTx(tx, {
+        boqId: section.boqHeaderId,
+        sectionId: section.id,
+        division: section.division,
+        createdById: auth.session.sub,
+        labelPrefix: 'Revision Requested',
+        reviewNotes: notesText,
+      });
+    }
 
     await tx.notification.create({
       data: {

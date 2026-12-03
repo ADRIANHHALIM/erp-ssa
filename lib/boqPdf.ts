@@ -44,6 +44,14 @@ export interface BoqPdfDocumentInput {
   subtotalDirect: number;
   mobilizationTotal: number;
   grandTotal: number;
+  ohpPercent?: number;
+  ohpAmount?: number;
+  contingencyPercent?: number;
+  contingencyAmount?: number;
+  ppnPercent?: number;
+  ppnAmount?: number;
+  equipmentTotal?: number;
+  grandTotalWithTax?: number;
   totalWeightTon: number;
   generatedBy: string;
   isDraftPreview: boolean;
@@ -239,13 +247,37 @@ function buildCoverPageStream(doc: BoqPdfDocumentInput): string {
   ops.push(hLineOp(y, 1.0));
   y -= 18;
 
-  ops.push(textOp(40, y, 11, 'GRAND TOTAL MASTER BoQ (EXC. PPN 11%)', true));
-  ops.push(textOp(658, y, 11, `Rp ${fmtNum(doc.grandTotal)}`.padStart(22), true));
-  y -= 12;
+  ops.push(textOp(40, y, 10, 'SUBTOTAL RAB SEBELUM OHP & PAJAK', true));
+  ops.push(textOp(658, y, 10, `Rp ${fmtNum(doc.grandTotal)}`.padStart(22), true));
+  y -= 15;
+
+  if (doc.equipmentTotal !== undefined && doc.equipmentTotal > 0) {
+    ops.push(textOp(40, y, 8.5, `   (Termasuk Komponen Sewa Alat / Equipment: Rp ${fmtNum(doc.equipmentTotal)})`));
+    y -= 14;
+  }
+
+  if (doc.ohpAmount !== undefined && doc.contingencyAmount !== undefined && doc.ppnAmount !== undefined) {
+    ops.push(textOp(40, y, 9, `Overhead & Profit (OHP ${doc.ohpPercent ?? 10}%)`));
+    ops.push(textOp(672, y, 9, fmtNum(doc.ohpAmount).padStart(19)));
+    y -= 14;
+    ops.push(textOp(40, y, 9, `Contingency (${doc.contingencyPercent ?? 5}%)`));
+    ops.push(textOp(672, y, 9, fmtNum(doc.contingencyAmount).padStart(19)));
+    y -= 14;
+    ops.push(textOp(40, y, 9, `PPN (${doc.ppnPercent ?? 11}%)`));
+    ops.push(textOp(672, y, 9, fmtNum(doc.ppnAmount).padStart(19)));
+    y -= 10;
+    ops.push(hLineOp(y, 1.0));
+    y -= 16;
+    ops.push(textOp(40, y, 11, `GRAND TOTAL MASTER BoQ (INC. PPN ${doc.ppnPercent ?? 11}%)`, true));
+    ops.push(textOp(658, y, 11, `Rp ${fmtNum(doc.grandTotalWithTax ?? doc.grandTotal)}`.padStart(22), true));
+    y -= 12;
+  } else {
+    y -= 2;
+  }
   ops.push(hLineOp(y, 1.2));
 
   // Sign-off Block
-  y -= 36;
+  y -= 26;
   ops.push(textOp(40, y, 9, 'DISUSUN / DIKOORDINASIKAN OLEH:', true));
   ops.push(textOp(310, y, 9, 'DIVERIFIKASI ESTIMATOR & HR ADMIN:', true));
   ops.push(textOp(580, y, 9, 'DISETUJUI PROJECT DIRECTOR:', true));

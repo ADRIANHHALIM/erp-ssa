@@ -307,3 +307,60 @@ export async function syncBoqRatesForBpsRegionInTx(
     preservedOverrideItemsCount,
   };
 }
+
+/**
+ * Captures an immutable JSONB snapshot of a division section's items for revision diffing.
+ */
+export async function createBoqRevisionSnapshotInTx(
+  tx: Prisma.TransactionClient,
+  params: {
+    boqId: string;
+    sectionId: string;
+    division: BoqDivision;
+    createdById: string;
+    labelPrefix: string;
+    reviewNotes?: string | null;
+  }
+) {
+  const [items, lastSnapshot] = await Promise.all([
+    tx.boqItem.findMany({
+      where: { sectionId: params.sectionId },
+      orderBy: [{ lineNo: 'asc' }, { itemName: 'asc' }],
+    }),
+    tx.boqRevisionSnapshot.findFirst({
+      where: { boqId: params.boqId, sectionId: params.sectionId },
+      orderBy: { revisionNumber: 'desc' },
+      select: { revisionNumber: true, totalAfter: true },
+    }),
+  ]);
+
+  const revisionNumber = lastSnapshot ? lastSnapshot.revisionNumber + 1 : 0;
+  const totalAfter = items.reduce((sum, it) => sum + Math.round(Number(it.totalCost)), 0);
+  const totalBefore = lastSnapshot ? Number(lastSnapshot.totalAfter) : totalAfter;
+
+  return tx.boqRevisionSnapshot.create({
+    data: {
+      boqId: params.boqId,
+      sectionId: params.sectionId,
+      division: params.division,
+      revisionNumber,
+      label: `Rev.${revisionNumber} (${params.labelPrefix})`,
+      snapshotItems: items.map((it) => ({
+        id: it.id,
+        lineNo: it.lineNo,
+        itemName: it.itemName,
+        unit: it.unit,
+        quantity: Number(it.quantity),
+        materialUnitRate: Number(it.materialUnitRate),
+        laborUnitRate: Number(it.laborUnitRate),
+        equipmentUnitRate: Number(it.equipmentUnitRate),
+        unitRateApplied: Number(it.unitRateApplied),
+        totalCost: Number(it.totalCost),
+      })),
+      totalBefore,
+      totalAfter,
+      reviewNotes: params.reviewNotes ?? null,
+      createdById: params.createdById,
+    },
+  });
+}

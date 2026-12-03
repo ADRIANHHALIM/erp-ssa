@@ -5,6 +5,7 @@ import { requireApiSession } from '@/lib/auth';
 import { BOQ_DIVISION_MAP } from '@/lib/businessModules';
 import { enqueueOutboxEvent, dispatchOutboxById } from '@/lib/webhook';
 import { BOQ_FULL_INCLUDE, serializeBoqHeader } from '@/lib/boqSerializer';
+import { createBoqRevisionSnapshotInTx } from '@/lib/boqService';
 
 export async function POST(
   _request: NextRequest,
@@ -87,6 +88,14 @@ export async function POST(
         submittedById: auth.session.sub,
         submittedAt: new Date(),
       },
+    });
+
+    await createBoqRevisionSnapshotInTx(tx, {
+      boqId: section.boqHeaderId,
+      sectionId: section.id,
+      division: section.division,
+      createdById: auth.session.sub,
+      labelPrefix: 'Submitted',
     });
 
     await tx.notification.createMany({

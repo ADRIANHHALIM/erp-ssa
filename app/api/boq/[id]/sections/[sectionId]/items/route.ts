@@ -15,6 +15,7 @@ const sectionMutationSchema = z.discriminatedUnion('action', [
     quantity: z.number().positive(),
     materialUnitRate: z.number().min(0).optional(),
     laborUnitRate: z.number().min(0).optional(),
+    equipmentUnitRate: z.number().min(0).optional(),
     overrideReason: z.string().max(255).optional(),
     notes: z.string().max(500).optional(),
   }),
@@ -26,6 +27,7 @@ const sectionMutationSchema = z.discriminatedUnion('action', [
     quantity: z.number().positive().optional(),
     materialUnitRate: z.number().min(0).optional(),
     laborUnitRate: z.number().min(0).optional(),
+    equipmentUnitRate: z.number().min(0).optional(),
     overrideReason: z.string().max(255).optional().nullable(),
     notes: z.string().max(500).optional().nullable(),
   }),
@@ -118,6 +120,7 @@ export async function PATCH(
         let defaultLab = Math.round(payload.laborUnitRate ?? 0);
         let matRate = defaultMat;
         let labRate = defaultLab;
+        let eqRate = Math.round(payload.equipmentUnitRate ?? 0);
         let isManuallyEdited = false;
         let weightKg = 0;
 
@@ -140,9 +143,11 @@ export async function PATCH(
           );
           defaultMat = defaults.defaultMaterialRate;
           defaultLab = defaults.defaultLaborRate;
+          const defaultEq = Math.round(Number(catalog.baseEquipmentRate) || 0);
           matRate = payload.materialUnitRate !== undefined ? Math.round(payload.materialUnitRate) : defaultMat;
           labRate = payload.laborUnitRate !== undefined ? Math.round(payload.laborUnitRate) : defaultLab;
-          isManuallyEdited = matRate !== defaultMat || labRate !== defaultLab;
+          eqRate = payload.equipmentUnitRate !== undefined ? Math.round(payload.equipmentUnitRate) : defaultEq;
+          isManuallyEdited = matRate !== defaultMat || labRate !== defaultLab || eqRate !== defaultEq;
         } else if (!itemName || !unit) {
           throw new Error('CUSTOM_ITEM_FIELDS_REQUIRED');
         }
@@ -150,7 +155,7 @@ export async function PATCH(
         const existingCount = await tx.boqItem.count({
           where: { sectionId: section.id },
         });
-        const calc = calculateBoqItemLine(payload.quantity, matRate, labRate, weightKg);
+        const calc = calculateBoqItemLine(payload.quantity, matRate, labRate, weightKg, eqRate);
 
         await tx.boqItem.create({
           data: {
@@ -163,6 +168,8 @@ export async function PATCH(
             quantity: payload.quantity,
             materialUnitRate: calc.materialUnitRate,
             laborUnitRate: calc.laborUnitRate,
+            equipmentUnitRate: calc.equipmentUnitRate,
+            equipmentTotal: calc.equipmentTotal,
             defaultMaterialRate: defaultMat,
             defaultLaborRate: defaultLab,
             isManuallyEdited,
@@ -203,10 +210,15 @@ export async function PATCH(
           payload.laborUnitRate !== undefined
             ? Math.round(payload.laborUnitRate)
             : Number(existing.laborUnitRate);
+        const nextEq =
+          payload.equipmentUnitRate !== undefined
+            ? Math.round(payload.equipmentUnitRate)
+            : Number(existing.equipmentUnitRate);
+        const defaultEq = existing.catalog ? Math.round(Number(existing.catalog.baseEquipmentRate) || 0) : 0;
 
-        const isManuallyEdited = nextMat !== defaultMat || nextLab !== defaultLab;
+        const isManuallyEdited = nextMat !== defaultMat || nextLab !== defaultLab || nextEq !== defaultEq;
         const weightKg = existing.catalog ? Number(existing.catalog.weightKgPerUnit) : 0;
-        const calc = calculateBoqItemLine(nextQty, nextMat, nextLab, weightKg);
+        const calc = calculateBoqItemLine(nextQty, nextMat, nextLab, weightKg, nextEq);
 
         await tx.boqItem.update({
           where: { id: existing.id },
@@ -218,6 +230,8 @@ export async function PATCH(
             defaultLaborRate: defaultLab,
             materialUnitRate: calc.materialUnitRate,
             laborUnitRate: calc.laborUnitRate,
+            equipmentUnitRate: calc.equipmentUnitRate,
+            equipmentTotal: calc.equipmentTotal,
             isManuallyEdited,
             ...(payload.overrideReason !== undefined
               ? { overrideReason: payload.overrideReason }
@@ -250,11 +264,13 @@ export async function PATCH(
         }
 
         const weightKg = existing.catalog ? Number(existing.catalog.weightKgPerUnit) : 0;
+        const defaultEq = existing.catalog ? Math.round(Number(existing.catalog.baseEquipmentRate) || 0) : 0;
         const calc = calculateBoqItemLine(
           Number(existing.quantity),
           defaultMat,
           defaultLab,
-          weightKg
+          weightKg,
+          defaultEq
         );
 
         await tx.boqItem.update({
@@ -264,6 +280,8 @@ export async function PATCH(
             defaultLaborRate: defaultLab,
             materialUnitRate: calc.materialUnitRate,
             laborUnitRate: calc.laborUnitRate,
+            equipmentUnitRate: calc.equipmentUnitRate,
+            equipmentTotal: calc.equipmentTotal,
             isManuallyEdited: false,
             overrideReason: null,
             unitRateApplied: calc.unitRateApplied,
