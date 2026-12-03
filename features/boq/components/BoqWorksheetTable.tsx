@@ -1,8 +1,8 @@
 'use client';
 
-import React from 'react';
-import { Lock, RotateCcw, Trash2 } from 'lucide-react';
-import { Badge, Card, Table, TableContainer } from '@/components/ui';
+import React, { useMemo, useState } from 'react';
+import { Lock, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Badge, Card, Input, Table, TableContainer } from '@/components/ui';
 import { BOQ_DIVISION_MAP } from '@/lib/businessModules';
 import { formatIdr } from '@/lib/format';
 import {
@@ -18,7 +18,12 @@ interface BoqWorksheetTableProps {
   busyAction: string | null;
   onUpdateLineField: (
     item: BoqItemRow,
-    patch: { quantity?: number; materialUnitRate?: number; laborUnitRate?: number }
+    patch: {
+      quantity?: number;
+      materialUnitRate?: number;
+      laborUnitRate?: number;
+      equipmentUnitRate?: number;
+    }
   ) => void;
   onResetRate: (itemId: string) => void;
   onDeleteItem: (itemId: string) => void;
@@ -35,6 +40,28 @@ export function BoqWorksheetTable({
   onDeleteItem,
   children,
 }: BoqWorksheetTableProps) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterMode, setFilterMode] = useState<'all' | 'edited' | 'unprocured'>('all');
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return activeSection.items.filter((item) => {
+      if (filterMode === 'edited' && !item.isManuallyEdited) return false;
+      if (filterMode === 'unprocured' && item.procuredQuantity >= item.quantity) return false;
+      if (!q) return true;
+      return (
+        item.itemName.toLowerCase().includes(q) ||
+        (item.catalog?.code?.toLowerCase().includes(q) ?? false) ||
+        (item.notes?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [activeSection.items, searchQuery, filterMode]);
+
+  const subtotalEquipment = useMemo(
+    () => activeSection.items.reduce((sum, it) => sum + it.equipmentTotal, 0),
+    [activeSection.items]
+  );
+
   return (
     <Card className="overflow-hidden">
       <div className="p-5 border-b border-[var(--ssa-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -51,7 +78,7 @@ export function BoqWorksheetTable({
           <p className="text-xs text-[var(--ssa-ink-muted)] mt-1">
             PIC Role:{' '}
             <span className="font-mono font-semibold">{activeSection.assignedRole}</span> · Rumus
-            backend: Jumlah Harga = Volume x (Harga Satuan Material + Harga Satuan Upah)
+            backend: Jumlah Harga = Volume x (Material + Upah + Equipment)
           </p>
         </div>
 
@@ -67,6 +94,52 @@ export function BoqWorksheetTable({
             </span>
           </Badge>
         )}
+      </div>
+
+      <div className="px-5 py-3 border-b border-[var(--ssa-border)] bg-[var(--ssa-canvas)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search
+            size={15}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ssa-ink-muted)]"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari uraian, kode AHSP, atau catatan..."
+            aria-label="Filter item pekerjaan"
+            className="pl-9"
+          />
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {(
+            [
+              { id: 'all', label: `Semua (${activeSection.items.length})` },
+              {
+                id: 'edited',
+                label: `Edited (${activeSection.items.filter((i) => i.isManuallyEdited).length})`,
+              },
+              {
+                id: 'unprocured',
+                label: `Sisa MTO (${activeSection.items.filter((i) => i.procuredQuantity < i.quantity).length})`,
+              },
+            ] as const
+          ).map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={() => setFilterMode(pill.id)}
+              className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-mono font-semibold border cursor-pointer ${
+                filterMode === pill.id
+                  ? 'bg-[var(--ssa-amber)] text-[var(--ssa-ink)] border-[var(--ssa-amber)]'
+                  : 'bg-[var(--ssa-surface)] text-[var(--ssa-ink-muted)] border-[var(--ssa-border)] hover:text-[var(--ssa-ink)]'
+              }`}
+            >
+              {pill.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <TableContainer
@@ -105,7 +178,7 @@ export function BoqWorksheetTable({
                 Volume
               </th>
               <th
-                colSpan={2}
+                colSpan={3}
                 scope="colgroup"
                 className="px-4 py-2 border-r border-b border-[var(--ssa-border)] text-center text-[var(--ssa-ink)] font-bold"
               >
@@ -133,26 +206,33 @@ export function BoqWorksheetTable({
               </th>
               <th
                 scope="col"
-                className="px-4 py-2 border-r border-[var(--ssa-border)] text-right w-36"
+                className="px-4 py-2 border-r border-[var(--ssa-border)] text-right w-32"
               >
                 UPAH
+              </th>
+              <th
+                scope="col"
+                className="px-4 py-2 border-r border-[var(--ssa-border)] text-right w-32"
+              >
+                EQUIPMENT
               </th>
             </tr>
           </thead>
 
           <tbody className="divide-y divide-[var(--ssa-border)]">
-            {activeSection.items.length === 0 ? (
+            {filteredItems.length === 0 ? (
               <tr>
                 <td
-                  colSpan={canMutateActiveSection ? 8 : 7}
+                  colSpan={canMutateActiveSection ? 9 : 8}
                   className="px-6 py-8 text-center text-sm text-[var(--ssa-ink-muted)]"
                 >
-                  Belum ada item pekerjaan pada divisi ini. Gunakan panel di bawah untuk
-                  menambahkan pekerjaan dari katalog regional atau input manual.
+                  {activeSection.items.length === 0
+                    ? 'Belum ada item pekerjaan pada divisi ini. Gunakan panel di bawah untuk menambahkan pekerjaan dari katalog regional atau input manual.'
+                    : 'Tidak ada item yang cocok dengan filter pencarian.'}
                 </td>
               </tr>
             ) : (
-              activeSection.items.map((item) => (
+              filteredItems.map((item) => (
                 <tr key={item.id} className="hover:bg-[var(--ssa-amber-soft)]/40 align-top">
                   <td className="px-4 py-3.5 font-mono text-xs text-[var(--ssa-ink-muted)] tabular-nums">
                     {item.lineNo}
@@ -161,6 +241,12 @@ export function BoqWorksheetTable({
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-[var(--ssa-ink)]">{item.itemName}</span>
                       {item.isManuallyEdited && <Badge variant="lemon">Edited by Engineer</Badge>}
+                      {item.procuredQuantity > 0 && (
+                        <Badge variant={item.procuredQuantity >= item.quantity ? 'olive' : 'warning'}>
+                          Procured: {item.procuredQuantity.toLocaleString('id-ID')} /{' '}
+                          {item.quantity.toLocaleString('id-ID')} {item.unit}
+                        </Badge>
+                      )}
                     </div>
                     <span className="block text-xs font-mono text-[var(--ssa-ink-muted)] mt-0.5">
                       {item.catalog?.code ?? 'CUSTOM LINE'}
@@ -243,10 +329,35 @@ export function BoqWorksheetTable({
                           }
                         }}
                         aria-label={`Harga Satuan Upah for ${item.itemName}`}
-                        className="w-28 min-h-[38px] text-right bg-[var(--ssa-surface)] border border-[var(--ssa-border)] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[var(--ssa-orange)] outline-none"
+                        className="w-24 min-h-[38px] text-right bg-[var(--ssa-surface)] border border-[var(--ssa-border)] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[var(--ssa-orange)] outline-none"
                       />
                     ) : (
                       <span className="font-mono">{formatIdr(item.laborUnitRate)}</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3.5 text-right tabular-nums">
+                    {canMutateActiveSection ? (
+                      <input
+                        key={`${item.id}-eq-${item.equipmentUnitRate}`}
+                        type="number"
+                        step="100"
+                        min="0"
+                        defaultValue={item.equipmentUnitRate}
+                        onBlur={(e) => {
+                          const val = Number(e.target.value);
+                          if (
+                            Number.isFinite(val) &&
+                            val >= 0 &&
+                            val !== item.equipmentUnitRate
+                          ) {
+                            onUpdateLineField(item, { equipmentUnitRate: val });
+                          }
+                        }}
+                        aria-label={`Harga Satuan Equipment for ${item.itemName}`}
+                        className="w-24 min-h-[38px] text-right bg-[var(--ssa-surface)] border border-[var(--ssa-border)] rounded px-2 py-1 text-sm font-mono tabular-nums focus:border-[var(--ssa-orange)] outline-none"
+                      />
+                    ) : (
+                      <span className="font-mono">{formatIdr(item.equipmentUnitRate)}</span>
                     )}
                   </td>
                   <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-[var(--ssa-ink)]">
@@ -297,6 +408,9 @@ export function BoqWorksheetTable({
               </td>
               <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums text-[var(--ssa-ink-muted)]">
                 {formatIdr(activeSection.subtotalLabor)}
+              </td>
+              <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums text-[var(--ssa-ink-muted)]">
+                {formatIdr(subtotalEquipment)}
               </td>
               <td className="px-4 py-3 text-right font-mono text-sm font-bold tabular-nums text-[var(--ssa-ink)]">
                 {formatIdr(activeSection.sectionTotal)}

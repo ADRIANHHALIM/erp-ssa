@@ -23,12 +23,15 @@ export interface BoqItemRow {
   quantity: number;
   materialUnitRate: number;
   laborUnitRate: number;
+  equipmentUnitRate: number;
+  equipmentTotal: number;
   defaultMaterialRate: number;
   defaultLaborRate: number;
   isManuallyEdited: boolean;
   overrideReason: string | null;
   unitRateApplied: number;
   totalCost: number;
+  procuredQuantity: number;
   weightTon: number;
   aiFlag: string | null;
   notes: string | null;
@@ -63,6 +66,14 @@ export interface BoqRecord {
   subtotalDirect: number;
   mobilizationTotal: number;
   grandTotal: number;
+  ohpPercent: number;
+  contingencyPercent: number;
+  ppnPercent: number;
+  directCostTotal: number;
+  indirectCostTotal: number;
+  equipmentTotal: number;
+  grandTotalWithTax: number;
+  rabSummary: BoqRabSummary;
   totalWeightTon: number;
   approvedSectionsCount: number;
   submittedSectionsCount: number;
@@ -87,6 +98,52 @@ export interface BoqRecord {
   } | null;
   sections: BoqSectionRecord[];
   items: BoqItemRow[];
+}
+
+export interface BoqRabSummary {
+  directCostTotal: number;
+  indirectCostTotal: number;
+  equipmentTotal: number;
+  subtotalMaterial: number;
+  subtotalLabor: number;
+  mobilizationTotal: number;
+  subtotalBeforeOverhead: number;
+  ohpPercent: number;
+  ohpAmount: number;
+  contingencyPercent: number;
+  contingencyAmount: number;
+  dppTotal: number;
+  ppnPercent: number;
+  ppnAmount: number;
+  grandTotalWithTax: number;
+}
+
+export interface BoqRevisionSnapshotItem {
+  id: string;
+  lineNo: number;
+  itemName: string;
+  unit: string;
+  quantity: number;
+  materialUnitRate: number;
+  laborUnitRate: number;
+  equipmentUnitRate: number;
+  unitRateApplied: number;
+  totalCost: number;
+}
+
+export interface BoqRevisionSnapshotRecord {
+  id: string;
+  boqId: string;
+  sectionId: string | null;
+  division: BoqDivision | null;
+  revisionNumber: number;
+  label: string;
+  totalBefore: number;
+  totalAfter: number;
+  reviewNotes: string | null;
+  createdAt: string;
+  createdBy: { id: string; fullName: string; role: string } | null;
+  snapshotItems: BoqRevisionSnapshotItem[];
 }
 
 export interface BpsSyncRegionDelta {

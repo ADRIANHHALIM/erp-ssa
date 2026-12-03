@@ -16,6 +16,7 @@ interface BoqItemFormProps {
   addQty: string;
   addMatRate: string;
   addLabRate: string;
+  addEqRate?: string;
   catalogDropdownPool: CatalogItem[];
   busyAction: string | null;
   onSwitchToCatalog: () => void;
@@ -26,6 +27,7 @@ interface BoqItemFormProps {
   onQtyChange: (val: string) => void;
   onMatRateChange: (val: string) => void;
   onLabRateChange: (val: string) => void;
+  onEqRateChange?: (val: string) => void;
   onSubmit: (e: React.FormEvent) => void;
 }
 
@@ -38,6 +40,7 @@ export function BoqItemForm({
   addQty,
   addMatRate,
   addLabRate,
+  addEqRate = '0',
   catalogDropdownPool,
   busyAction,
   onSwitchToCatalog,
@@ -48,6 +51,7 @@ export function BoqItemForm({
   onQtyChange,
   onMatRateChange,
   onLabRateChange,
+  onEqRateChange,
   onSubmit,
 }: BoqItemFormProps) {
   return (
@@ -147,7 +151,7 @@ export function BoqItemForm({
           </Field>
         </div>
 
-        <div className="md:col-span-2">
+        <div className="md:col-span-3">
           <Field id="add-mat-rate" label="Material (Rp)">
             <Input
               id="add-mat-rate"
@@ -162,7 +166,7 @@ export function BoqItemForm({
           </Field>
         </div>
 
-        <div className="md:col-span-2">
+        <div className="md:col-span-3">
           <Field id="add-lab-rate" label="Upah (Rp)">
             <Input
               id="add-lab-rate"
@@ -177,7 +181,22 @@ export function BoqItemForm({
           </Field>
         </div>
 
-        <div className="md:col-span-2">
+        <div className="md:col-span-3">
+          <Field id="add-eq-rate" label="Equipment (Rp)">
+            <Input
+              id="add-eq-rate"
+              type="number"
+              min="0"
+              step="100"
+              value={addEqRate}
+              onChange={(e) => onEqRateChange?.(e.target.value)}
+              className="font-mono tabular-nums"
+              required
+            />
+          </Field>
+        </div>
+
+        <div className="md:col-span-3">
           <Button
             type="submit"
             variant="primary"
