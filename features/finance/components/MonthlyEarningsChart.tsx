@@ -1,8 +1,7 @@
 'use client';
 
 import React from 'react';
-import { formatIdr } from '@/lib/format';
-import { Badge, Card } from '@/components/ui';
+import { ExecutiveComboChart } from '@/components/ui';
 import type { CurrentMonthProjection, MonthlyFinanceRow } from '../types';
 
 interface MonthlyEarningsChartProps {
@@ -11,92 +10,100 @@ interface MonthlyEarningsChartProps {
   baseSalary: number;
 }
 
+const MONTH_SHORT_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+function formatPeriodLabel(period: string, isMtd = false): string {
+  const [yr, mo] = period.split('-');
+  const monthIdx = Number(mo) - 1;
+  const label =
+    monthIdx >= 0 && monthIdx < 12 ? `${MONTH_SHORT_ID[monthIdx]} ${yr}` : period;
+  return isMtd ? `${label} (MTD)` : label;
+}
+
 export function MonthlyEarningsChart({
   history,
   mtd,
   baseSalary,
 }: MonthlyEarningsChartProps) {
-  const closedAsc = [...history].sort((a, b) => a.period.localeCompare(b.period));
-  const bars = [
-    ...closedAsc.map((h) => ({
-      period: h.period,
-      base: h.baseSalary,
-      variable: h.attendanceAllowance + h.overtimePay + h.reimbursementsPaid,
-      total: h.grossSalary + h.reimbursementsPaid,
-      isProjected: false,
-    })),
-    {
-      period: `${mtd.period}*`,
-      base: baseSalary,
-      variable: mtd.projectedSiteAllowance + mtd.projectedOvertimePay,
-      total: mtd.projectedGross,
-      isProjected: true,
-    },
+  // Exclude any closed row matching mtd.period so Des 2026 (MTD) appears once at the end
+  const closedAsc = [...history]
+    .filter((h) => h.period !== mtd.period)
+    .sort((a, b) => a.period.localeCompare(b.period));
+
+  const points = [
+    ...closedAsc.map((h) => {
+      const gross = Math.max(h.grossSalary, 1);
+      const allowanceAndOt = h.attendanceAllowance + h.overtimePay;
+      const taxAndBpjs = h.pph21 + h.bpjsKesehatan + h.bpjsTk;
+      return {
+        label: formatPeriodLabel(h.period, false),
+        baseMillion: Number((h.baseSalary / 1_000_000).toFixed(2)),
+        takeHomeMillion: Number((h.netSalary / 1_000_000).toFixed(2)),
+        allowancePct: Number(((allowanceAndOt / gross) * 100).toFixed(1)),
+        deductionPct: Number(((taxAndBpjs / gross) * 100).toFixed(1)),
+      };
+    }),
+    (() => {
+      const gross = Math.max(mtd.projectedGross, 1);
+      const allowanceAndOt = mtd.projectedSiteAllowance + mtd.projectedOvertimePay;
+      return {
+        label: formatPeriodLabel(mtd.period, true),
+        baseMillion: Number((baseSalary / 1_000_000).toFixed(2)),
+        takeHomeMillion: Number((mtd.projectedNetSalary / 1_000_000).toFixed(2)),
+        allowancePct: Number(((allowanceAndOt / gross) * 100).toFixed(1)),
+        deductionPct: Number(((mtd.projectedDeduction / gross) * 100).toFixed(1)),
+      };
+    })(),
   ];
 
-  const maxTotal = Math.max(1, ...bars.map((b) => b.total));
-
   return (
-    <Card className="p-5 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h3 className="text-base font-bold text-[var(--ssa-ink)]">
-            Tren Pendapatan 6 Bulan &amp; Proyeksi MTD
-          </h3>
-          <p className="text-xs text-[var(--ssa-ink-muted)]">
-            Perbandingan Gaji Pokok vs Tunjangan Site, Lembur &amp; Reimburse (* proyeksi MTD).
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
-          <span className="inline-flex items-center gap-1.5 text-[var(--ssa-ink)]">
-            <span className="w-3 h-3 rounded-sm bg-[#FF9A00] inline-block" aria-hidden="true" />
-            Gaji Pokok
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-[var(--ssa-ink)]">
-            <span className="w-3 h-3 rounded-sm bg-[#FF5A22] inline-block" aria-hidden="true" />
-            Tunj. Site, Lembur &amp; Reimburse
-          </span>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 items-end pt-2">
-        {bars.map((bar) => {
-          const baseH = Math.round((bar.base / maxTotal) * 120);
-          const varH = Math.round((bar.variable / maxTotal) * 120);
-          return (
-            <div
-              key={bar.period}
-              className="rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface-subtle)] p-3 flex flex-col justify-end gap-2"
-            >
-              <div className="h-[130px] flex flex-col justify-end items-center">
-                <div
-                  style={{ height: `${Math.max(4, varH)}px` }}
-                  className={`w-10 rounded-t bg-[#FF5A22] ${bar.isProjected ? 'opacity-75' : ''}`}
-                  title={`Variabel: ${formatIdr(bar.variable)}`}
-                />
-                <div
-                  style={{ height: `${Math.max(12, baseH)}px` }}
-                  className={`w-10 rounded-b bg-[#FF9A00] ${bar.isProjected ? 'opacity-75' : ''}`}
-                  title={`Pokok: ${formatIdr(bar.base)}`}
-                />
-              </div>
-              <div className="text-center">
-                <div className="text-xs font-mono font-bold text-[var(--ssa-ink)]">
-                  {bar.period}
-                </div>
-                <div className="text-[11px] font-mono text-[var(--ssa-ink-muted)] tabular-nums">
-                  {formatIdr(bar.total)}
-                </div>
-                {bar.isProjected && (
-                  <Badge variant="lemon" className="mt-1">
-                    MTD Live
-                  </Badge>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </Card>
+    <ExecutiveComboChart
+      title="Tren Pendapatan 6 Bulan & Proyeksi MTD"
+      subtitle="Perbandingan Gaji Pokok vs Take-Home Pay (Rp Juta) dengan rasio Tunjangan Site/Lembur & PPh 21/BPJS (%)."
+      leftAxisUnit="Rp Juta"
+      rightAxisUnit="%"
+      categories={points.map((p) => p.label)}
+      bars={[
+        {
+          name: 'Gaji Pokok',
+          values: points.map((p) => p.baseMillion),
+          color: '#1E293B',
+          strokeColor: '#0F172A',
+        },
+        {
+          name: 'Take-Home Pay',
+          values: points.map((p) => p.takeHomeMillion),
+          color: '#FF9A00',
+          strokeColor: '#D97706',
+        },
+      ]}
+      lines={[
+        {
+          name: 'Tunj. Site & Lembur (%)',
+          values: points.map((p) => p.allowancePct),
+          color: '#FF5A22',
+        },
+        {
+          name: 'PPh 21 & BPJS (%)',
+          values: points.map((p) => p.deductionPct),
+          color: '#0F766E',
+        },
+      ]}
+      formatLeftValue={(v) => `Rp ${v.toFixed(2)} Jt`}
+      formatRightValue={(v) => `${v.toFixed(1)}%`}
+    />
   );
 }
