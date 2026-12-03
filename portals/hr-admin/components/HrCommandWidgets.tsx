@@ -11,6 +11,7 @@ import {
   EpcSiteGateIcon,
 } from '@/components/ui';
 import type { OverviewStats } from '../../shared/PortalOverviewShell';
+import { ProjectBudgetAbsorptionChart } from '../../shared/ProjectBudgetAbsorptionChart';
 
 interface HrCommandWidgetsProps {
   stats: OverviewStats | null;
@@ -22,7 +23,8 @@ export function HrCommandWidgets({ stats }: HrCommandWidgetsProps) {
     : 0;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <Card highlighted className="p-5 flex flex-col justify-between gap-4">
         <div className="flex items-start gap-3">
           <EpcAttendanceRosterIcon
@@ -102,6 +104,8 @@ export function HrCommandWidgets({ stats }: HrCommandWidgetsProps) {
           </Link>
         </div>
       </Card>
+      </div>
+      <ProjectBudgetAbsorptionChart />
     </div>
   );
 }
