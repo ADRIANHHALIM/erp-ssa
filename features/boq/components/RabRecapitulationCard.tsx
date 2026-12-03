@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Calculator, Save } from 'lucide-react';
-import { Badge, Button, Card, Input } from '@/components/ui';
+import { Badge, Button, Card, ExecutiveComboChart, Input } from '@/components/ui';
+import { BOQ_DIVISION_MAP } from '@/lib/businessModules';
 import { formatIdr } from '@/lib/format';
 import type { BoqRecord } from '../types';
 
@@ -35,8 +36,27 @@ export function RabRecapitulationCard({
 
   const isLocked = boq.status === 'APPROVED' || boq.status === 'CONVERTED_TO_PR';
 
+  const divisionChartData = useMemo(() => {
+    const totalAllSections = Math.max(
+      boq.sections.reduce((sum, sec) => sum + sec.sectionTotal, 0),
+      1
+    );
+    return boq.sections.map((sec) => {
+      const meta = BOQ_DIVISION_MAP[sec.division];
+      const eqTotal = sec.items.reduce((sum, it) => sum + it.equipmentTotal, 0);
+      const laborAndEq = sec.subtotalLabor + eqTotal;
+      return {
+        label: `${meta.code} (${meta.shortLabel})`,
+        materialMillion: Number((sec.subtotalMaterial / 1_000_000).toFixed(2)),
+        laborEqMillion: Number((laborAndEq / 1_000_000).toFixed(2)),
+        sharePct: Number(((sec.sectionTotal / totalAllSections) * 100).toFixed(1)),
+      };
+    });
+  }, [boq.sections]);
+
   return (
-    <Card className="p-5 border-[var(--ssa-border)] bg-[var(--ssa-surface)]">
+    <div className="space-y-4">
+      <Card className="p-5 border-[var(--ssa-border)] bg-[var(--ssa-surface)]">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--ssa-border)]">
         <div className="flex items-center gap-2.5 flex-wrap">
           <div className="w-9 h-9 rounded-lg bg-[var(--ssa-amber-soft)] border border-[var(--ssa-border)] flex items-center justify-center">
@@ -220,6 +240,39 @@ export function RabRecapitulationCard({
           )}
         </div>
       </div>
-    </Card>
+      </Card>
+
+      <ExecutiveComboChart
+        title="Analisis Biaya & Proporsi Divisi BoQ"
+        subtitle="Perbandingan Material Direct vs Upah & Equipment (Rp Juta) serta kontribusi biaya (%) per divisi EPC."
+        leftAxisUnit="Rp Juta"
+        rightAxisUnit="%"
+        defaultOpen={false}
+        categories={divisionChartData.map((d) => d.label)}
+        bars={[
+          {
+            name: 'Material Direct',
+            values: divisionChartData.map((d) => d.materialMillion),
+            color: '#1E293B',
+            strokeColor: '#0F172A',
+          },
+          {
+            name: 'Upah & Equipment',
+            values: divisionChartData.map((d) => d.laborEqMillion),
+            color: '#FF9A00',
+            strokeColor: '#D97706',
+          },
+        ]}
+        lines={[
+          {
+            name: 'Kontribusi Biaya (%)',
+            values: divisionChartData.map((d) => d.sharePct),
+            color: '#FF5A22',
+          },
+        ]}
+        formatLeftValue={(v) => `Rp ${v.toFixed(2)} Jt`}
+        formatRightValue={(v) => `${v.toFixed(1)}%`}
+      />
+    </div>
   );
 }
