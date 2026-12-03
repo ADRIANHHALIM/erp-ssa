@@ -180,20 +180,28 @@ model BoqHeader {
   title             String    @db.VarChar(255)
   status            BoqStatus @default(DRAFT)
   regionId          String
-  subtotalDirect    Decimal   @default(0) @db.Decimal(16, 2)
-  mobilizationTotal Decimal   @default(0) @db.Decimal(16, 2)
-  grandTotal        Decimal   @default(0) @db.Decimal(16, 2)
-  createdById       String
-  approvedById      String?
-  createdAt         DateTime  @default(now())
+  subtotalDirect     Decimal   @default(0) @db.Decimal(16, 2)
+  mobilizationTotal  Decimal   @default(0) @db.Decimal(16, 2)
+  grandTotal         Decimal   @default(0) @db.Decimal(16, 2)
+  ohpPercent         Decimal   @default(10.00) @db.Decimal(5, 2)
+  contingencyPercent Decimal   @default(5.00) @db.Decimal(5, 2)
+  ppnPercent         Decimal   @default(11.00) @db.Decimal(5, 2)
+  directCostTotal    Decimal   @default(0) @db.Decimal(16, 2)
+  indirectCostTotal  Decimal   @default(0) @db.Decimal(16, 2)
+  equipmentTotal     Decimal   @default(0) @db.Decimal(16, 2)
+  grandTotalWithTax  Decimal   @default(0) @db.Decimal(16, 2)
+  createdById        String
+  approvedById       String?
+  createdAt          DateTime  @default(now())
 
-  project          Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  region           Region               @relation(fields: [regionId], references: [id])
-  createdBy        User                 @relation("BoqCreatedBy", fields: [createdById], references: [id])
-  approvedBy       User?                @relation("BoqApprovedBy", fields: [approvedById], references: [id])
-  sections         BoqDivisionSection[]
-  items            BoqItem[]
-  purchaseRequests PurchaseRequest[]
+  project           Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  region            Region                @relation(fields: [regionId], references: [id])
+  createdBy         User                  @relation("BoqCreatedBy", fields: [createdById], references: [id])
+  approvedBy        User?                 @relation("BoqApprovedBy", fields: [approvedById], references: [id])
+  sections          BoqDivisionSection[]
+  items             BoqItem[]
+  purchaseRequests  PurchaseRequest[]
+  revisionSnapshots BoqRevisionSnapshot[]
 
   @@map("boq_headers")
   @@schema("epc")
@@ -237,6 +245,9 @@ model BoqItem {
   quantity            Decimal @db.Decimal(14, 3)
   materialUnitRate    Decimal @default(0) @db.Decimal(14, 2)
   laborUnitRate       Decimal @default(0) @db.Decimal(14, 2)
+  equipmentUnitRate   Decimal @default(0) @db.Decimal(14, 2)
+  equipmentTotal      Decimal @default(0) @db.Decimal(16, 2)
+  procuredQuantity    Decimal @default(0) @db.Decimal(14, 3)
   defaultMaterialRate Decimal @default(0) @db.Decimal(14, 2)
   defaultLaborRate    Decimal @default(0) @db.Decimal(14, 2)
   isManuallyEdited    Boolean @default(false)
@@ -251,6 +262,27 @@ model BoqItem {
   catalog   MaterialCatalog?    @relation(fields: [catalogId], references: [id])
 
   @@map("boq_items")
+  @@schema("epc")
+}
+
+model BoqRevisionSnapshot {
+  id             String   @id @default(cuid())
+  boqId          String
+  sectionId      String?
+  division       String?  @db.VarChar(60)
+  revisionNumber Int
+  label          String   @db.VarChar(200)
+  snapshotItems  Json
+  totalBefore    Decimal  @db.Decimal(16, 2)
+  totalAfter     Decimal  @db.Decimal(16, 2)
+  reviewNotes    String?  @db.Text
+  createdById    String?
+  createdAt      DateTime @default(now())
+
+  boq BoqHeader @relation(fields: [boqId], references: [id], onDelete: Cascade)
+
+  @@index([boqId, sectionId])
+  @@map("boq_revision_snapshots")
   @@schema("epc")
 }
 
