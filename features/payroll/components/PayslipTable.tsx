@@ -10,6 +10,14 @@ export interface PayslipRow {
   grossSalary: number;
   deductions: number;
   netSalary: number;
+  presentDays?: number;
+  lateDays?: number;
+  absentDays?: number;
+  approvedLeaveDays?: number;
+  overtimeHours?: number;
+  attendanceAllowance?: number;
+  overtimePay?: number;
+  attendanceDeduction?: number;
   dispatchStatus: 'PENDING' | 'SENT' | 'FAILED';
   dispatchedAt: string | null;
   employee: {
@@ -83,9 +91,11 @@ export function PayslipTable({
           <Thead>
             <tr>
               <Th>Employee</Th>
-              <Th numeric>Gross Salary</Th>
-              <Th numeric>BPJS &amp; PPh21</Th>
-              <Th numeric>Net Take-Home</Th>
+              <Th numeric>Hadir / Alpha</Th>
+              <Th numeric>Lembur</Th>
+              <Th numeric>Tunj. Site &amp; Lembur</Th>
+              <Th numeric>Potongan</Th>
+              <Th numeric>Take Home Pay</Th>
               <Th>Dispatch</Th>
               <Th numeric>Encrypted PDF</Th>
             </tr>
@@ -101,8 +111,14 @@ export function PayslipTable({
                     {slip.employee.nik} · {slip.employee.bankAccount ?? 'N/A'}
                   </span>
                 </Td>
-                <Td numeric className="text-[var(--ssa-ink)]">
-                  {formatIdr(slip.grossSalary)}
+                <Td numeric className="font-mono text-xs text-[var(--ssa-ink)]">
+                  {slip.presentDays ?? 0}d / {slip.absentDays ?? 0}d
+                </Td>
+                <Td numeric className="font-mono text-xs text-[var(--ssa-ink)]">
+                  {(slip.overtimeHours ?? 0).toFixed(1)}h
+                </Td>
+                <Td numeric className="text-[#166534]">
+                  +{formatIdr((slip.attendanceAllowance ?? 0) + (slip.overtimePay ?? 0))}
                 </Td>
                 <Td numeric className="text-[var(--ssa-ink-muted)]">
                   -{formatIdr(slip.deductions)}

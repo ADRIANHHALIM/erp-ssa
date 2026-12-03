@@ -10,6 +10,9 @@ export interface AbsenceLogRow {
   distanceM: number;
   withinGeofence: boolean;
   livenessScore: number;
+  shiftStatus?: string;
+  lateMinutes?: number;
+  overtimeMinutes?: number;
   hseWarning: boolean;
   photoUrl: string | null;
   serverTimestamp: string;
@@ -25,6 +28,13 @@ export interface AbsenceLogRow {
     code: string;
     name: string;
   };
+}
+
+export interface PersonalRecapSummary {
+  presentDays: number;
+  lateDays: number;
+  overtimeHours: number;
+  absentDays: number;
 }
 
 function AbsenceThumbnail({ src, alt }: { src: string; alt: string }) {
@@ -55,12 +65,14 @@ interface PersonalAbsenceHistoryProps {
   logs: AbsenceLogRow[];
   loadingLogs: boolean;
   activeProjectCode?: string;
+  personalRecap?: PersonalRecapSummary | null;
 }
 
 export function PersonalAbsenceHistory({
   logs,
   loadingLogs,
   activeProjectCode,
+  personalRecap,
 }: PersonalAbsenceHistoryProps) {
   const [previewLog, setPreviewLog] = useState<AbsenceLogRow | null>(null);
   const [failedModalSrc, setFailedModalSrc] = useState<string | null>(null);
@@ -79,6 +91,29 @@ export function PersonalAbsenceHistory({
           </div>
           <Badge variant="sage">{logs.length} records</Badge>
         </div>
+
+        {personalRecap && (
+          <div className="px-5 py-3 bg-[var(--ssa-surface-subtle)] border-b border-[var(--ssa-border)] grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono tabular-nums">
+            <div>
+              <span className="text-[var(--ssa-ink-muted)] block">Hadir Bulan Ini</span>
+              <strong className="text-[var(--ssa-ink)]">{personalRecap.presentDays} hari</strong>
+            </div>
+            <div>
+              <span className="text-[var(--ssa-ink-muted)] block">Terlambat</span>
+              <strong className="text-[var(--ssa-ink)]">{personalRecap.lateDays} hari</strong>
+            </div>
+            <div>
+              <span className="text-[var(--ssa-ink-muted)] block">Lembur</span>
+              <strong className="text-[var(--ssa-ink)]">
+                {personalRecap.overtimeHours.toFixed(1)} jam
+              </strong>
+            </div>
+            <div>
+              <span className="text-[var(--ssa-ink-muted)] block">Alpha</span>
+              <strong className="text-[var(--ssa-ink)]">{personalRecap.absentDays} hari</strong>
+            </div>
+          </div>
+        )}
 
         {loadingLogs ? (
           <div className="p-8 text-center text-sm text-[var(--ssa-ink-muted)]">
@@ -142,6 +177,23 @@ export function PersonalAbsenceHistory({
                     <Badge variant="success">
                       <CheckCircle2 size={11} aria-hidden="true" /> GEOFENCE VERIFIED
                     </Badge>
+                    {log.shiftStatus && (
+                      <Badge
+                        variant={
+                          log.shiftStatus === 'LATE' || log.shiftStatus === 'EARLY_OUT'
+                            ? 'warning'
+                            : log.shiftStatus === 'OVERTIME'
+                            ? 'lemon'
+                            : 'sage'
+                        }
+                      >
+                        {log.shiftStatus === 'LATE'
+                          ? `LATE (${log.lateMinutes ?? 0}m)`
+                          : log.shiftStatus === 'OVERTIME'
+                          ? `OVERTIME (${log.overtimeMinutes ?? 0}m)`
+                          : log.shiftStatus}
+                      </Badge>
+                    )}
                     {log.hseWarning && (
                       <Badge variant="danger">
                         <ShieldAlert size={11} aria-hidden="true" /> HSE_EXPIRED (

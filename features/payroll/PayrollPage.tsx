@@ -11,7 +11,13 @@ export function PayrollPage() {
   const { user, showToast } = useERP();
   const [runs, setRuns] = useState<PayrollRunRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [period, setPeriod] = useState('2026-11');
+  const [period, setPeriod] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const q = new URLSearchParams(window.location.search).get('period');
+      if (q && /^\d{4}-\d{2}$/.test(q)) return q;
+    }
+    return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 7);
+  });
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 

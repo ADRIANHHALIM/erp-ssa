@@ -61,6 +61,41 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const jakartaNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
+    const jakartaDateStr = jakartaNow.toISOString().slice(0, 10);
+    const todayStartUtc = new Date(`${jakartaDateStr}T00:00:00+07:00`);
+    const todayEndUtc = new Date(`${jakartaDateStr}T23:59:59.999+07:00`);
+
+    const [locations, todayLogs] = await Promise.all([
+      prisma.attendanceLocation.findMany({
+        where: { isActive: true },
+        orderBy: { code: 'asc' },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          projectId: true,
+          latitude: true,
+          longitude: true,
+          radiusM: true,
+          shiftStart: true,
+          shiftEnd: true,
+          lateToleranceM: true,
+        },
+      }),
+      prisma.attendanceLog.findMany({
+        where: {
+          employeeId: employee.id,
+          serverTimestamp: { gte: todayStartUtc, lte: todayEndUtc },
+        },
+        orderBy: { serverTimestamp: 'asc' },
+        select: { type: true, serverTimestamp: true },
+      }),
+    ]);
+
+    const clockInLog = todayLogs.find((l) => l.type === 'CLOCK_IN');
+    const clockOutLog = todayLogs.find((l) => l.type === 'CLOCK_OUT');
+
     const contextPayload = {
       sub: auth.session.sub,
       employeeId: employee.id,
@@ -73,7 +108,14 @@ export async function POST(request: NextRequest) {
       geofence: {
         lat: Number(project.siteLat),
         lng: Number(project.siteLng),
-        radiusM: project.geofenceRadiusM,
+        radiusM: Math.max(100, project.geofenceRadiusM),
+      },
+      locations,
+      todayStatus: {
+        hasClockIn: Boolean(clockInLog),
+        clockInAt: clockInLog ? clockInLog.serverTimestamp.toISOString() : null,
+        hasClockOut: Boolean(clockOutLog),
+        clockOutAt: clockOutLog ? clockOutLog.serverTimestamp.toISOString() : null,
       },
       hseCertName: employee.hseCertName,
       hseCertExpiry: employee.hseCertExpiry ? employee.hseCertExpiry.toISOString() : null,

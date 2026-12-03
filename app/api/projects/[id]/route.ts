@@ -11,7 +11,12 @@ const updateProjectSchema = z.object({
   siteAddress: z.string().min(5).optional(),
   siteLat: z.number().min(-90).max(90).optional(),
   siteLng: z.number().min(-180).max(180).optional(),
-  geofenceRadiusM: z.number().int().min(10).max(5000).optional(),
+  geofenceRadiusM: z
+    .number()
+    .int()
+    .min(100, 'Radius geofence minimal adalah 100 meter')
+    .max(5000)
+    .optional(),
   status: z.enum(['ACTIVE', 'PLANNING', 'COMPLETED']).optional(),
 });
 

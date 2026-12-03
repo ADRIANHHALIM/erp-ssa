@@ -1135,6 +1135,94 @@ async function main() {
     });
   }
 
+  const locationSeeds = [
+    {
+      code: 'LOC-HQ-JKT',
+      name: 'Kantor Pusat PT SSA (Jakarta Selatan)',
+      address: 'Jl. TB Simatupang Kav. 18, Jakarta Selatan',
+      projectId: null,
+      latitude: -6.2924,
+      longitude: 106.8122,
+      radiusM: 150,
+      shiftStart: '08:00',
+      shiftEnd: '17:00',
+      lateToleranceM: 15,
+      isActive: true,
+    },
+    {
+      code: 'LOC-SITE-CIKANDE',
+      name: 'Workshop Fabrikasi Cikande (Site 01)',
+      address: 'Kawasan Industri Modern Cikande, Serang, Banten',
+      projectId: cikandeProjectId,
+      latitude: -6.2146,
+      longitude: 106.3827,
+      radiusM: 350,
+      shiftStart: '08:00',
+      shiftEnd: '17:00',
+      lateToleranceM: 15,
+      isActive: true,
+    },
+    {
+      code: 'LOC-SITE-BATANG',
+      name: 'PLTU Batang Unit 2 (Site 02)',
+      address: 'Kawasan Industri Terpadu Batang, Jawa Tengah',
+      projectId: batangProjectId,
+      latitude: -6.9126,
+      longitude: 109.7615,
+      radiusM: 800,
+      shiftStart: '08:00',
+      shiftEnd: '17:00',
+      lateToleranceM: 15,
+      isActive: true,
+    },
+    {
+      code: 'LOC-SITE-BALIKPAPAN',
+      name: 'Kilang Balikpapan RDMP (Site 03)',
+      address: 'Area RDMP Kilang Pertamina, Balikpapan, Kaltim',
+      projectId: balikpapanProjectId,
+      latitude: -1.2494,
+      longitude: 116.8278,
+      radiusM: 600,
+      shiftStart: '08:00',
+      shiftEnd: '17:00',
+      lateToleranceM: 15,
+      isActive: true,
+    },
+    {
+      code: 'LOC-SITE-MOROWALI',
+      name: 'Smelter Nikel Morowali (Site 04)',
+      address: 'Kawasan IMIP Bahodopi, Morowali, Sulteng',
+      projectId: morowaliProjectId,
+      latitude: -2.8169,
+      longitude: 122.1597,
+      radiusM: 1200,
+      shiftStart: '08:00',
+      shiftEnd: '17:00',
+      lateToleranceM: 15,
+      isActive: true,
+    },
+  ];
+
+  const locationByProjectId = new Map<string, { id: string; name: string }>();
+  for (const loc of locationSeeds) {
+    const savedLoc = await prisma.attendanceLocation.upsert({
+      where: { code: loc.code },
+      update: loc,
+      create: loc,
+    });
+    if (savedLoc.projectId) {
+      locationByProjectId.set(savedLoc.projectId, { id: savedLoc.id, name: savedLoc.name });
+    }
+  }
+
+  const defaultLivenessDirections = {
+    up: { passed: true, angle: -0.24, at: 900 },
+    down: { passed: true, angle: 0.22, at: 1850 },
+    left: { passed: true, angle: -0.29, at: 2700 },
+    right: { passed: true, angle: 0.31, at: 3550 },
+    completedMs: 3550,
+  };
+
   const nowJakarta = new Date(Date.now() + 7 * 60 * 60 * 1000);
   const jakartaDateStr = nowJakarta.toISOString().slice(0, 10);
   const todayStartUtc = new Date(`${jakartaDateStr}T00:00:00+07:00`);
@@ -1167,14 +1255,16 @@ async function main() {
       'SSA-2024-091': { minuteOffset: 462, distanceM: 18.4 }, // Cikande 07:42 WIB
       'SSA-2023-028': { minuteOffset: 475, distanceM: 42.1 }, // Batang 07:55 WIB
       'SSA-2022-019': { minuteOffset: 484, distanceM: 67.5 }, // Balikpapan 08:04 WIB
-      'SSA-2023-055': { minuteOffset: 491, distanceM: 112.0 }, // Morowali 08:11 WIB
+      'SSA-2023-055': { minuteOffset: 508, distanceM: 112.0 }, // Morowali 08:28 WIB (LATE)
     };
 
     for (const emp of seededEmployees) {
       const targetProjectId = emp.assignedProjectId ?? cikandeProjectId;
       const proj = projectMap.get(targetProjectId);
+      const locMeta = locationByProjectId.get(targetProjectId);
       const telemetry = siteTelemetry[emp.nik] ?? { minuteOffset: 480, distanceM: 25.0 };
       const checkInTime = new Date(todayStartUtc.getTime() + telemetry.minuteOffset * 60 * 1000);
+      const lateMinutes = Math.max(0, telemetry.minuteOffset - (8 * 60 + 15));
       const { photoUrl } = await saveAttendancePhoto({
         projectCode: proj?.code ?? 'SSA-SITE',
         employeeNik: emp.nik,
@@ -1185,15 +1275,137 @@ async function main() {
         data: {
           employeeId: emp.id,
           projectId: targetProjectId,
+          locationId: locMeta?.id ?? null,
+          locationName: locMeta?.name ?? proj?.code ?? 'EPC Site',
           type: 'CLOCK_IN',
           lat: proj?.siteLat ?? -6.2146,
           lng: proj?.siteLng ?? 106.3827,
           distanceM: telemetry.distanceM,
+          gpsAccuracyM: 12.5,
           withinGeofence: true,
           livenessScore: 0.96,
+          livenessDirections: defaultLivenessDirections,
+          shiftStatus: lateMinutes > 0 ? 'LATE' : 'ON_TIME',
+          lateMinutes,
+          overtimeMinutes: 0,
           hseWarning: false,
           photoUrl,
           serverTimestamp: checkInTime,
+        },
+      });
+    }
+  }
+
+  // Seed a historical paired CLOCK_IN + OVERTIME CLOCK_OUT in the current month for Monthly Recap & Payroll
+  const monthPrefix = jakartaDateStr.slice(0, 7);
+  const firstDayOfMonth = new Date(`${monthPrefix}-01T00:00:00+07:00`);
+  const prevDayStart = new Date(todayStartUtc.getTime() - 24 * 60 * 60 * 1000);
+  if (prevDayStart >= firstDayOfMonth) {
+    const prevDayStr = new Date(prevDayStart.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const prevStartUtc = new Date(`${prevDayStr}T00:00:00+07:00`);
+    const prevEndUtc = new Date(`${prevDayStr}T23:59:59.999+07:00`);
+    const prevLogsCount = await prisma.attendanceLog.count({
+      where: { serverTimestamp: { gte: prevStartUtc, lte: prevEndUtc } },
+    });
+    if (prevLogsCount === 0) {
+      const civilEmp = await prisma.employee.findUnique({
+        where: { nik: 'SSA-2023-028' },
+        select: { id: true, nik: true, assignedProjectId: true },
+      });
+      const welderEmp = await prisma.employee.findUnique({
+        where: { nik: 'SSA-2024-089' },
+        select: { id: true, nik: true, assignedProjectId: true },
+      });
+      for (const emp of [civilEmp, welderEmp].filter(Boolean) as Array<{
+        id: string;
+        nik: string;
+        assignedProjectId: string | null;
+      }>) {
+        const projId = emp.assignedProjectId ?? batangProjectId;
+        const locMeta = locationByProjectId.get(projId);
+        const isLate = emp.nik === 'SSA-2024-089';
+        const { photoUrl: inPhoto } = await saveAttendancePhoto({
+          projectCode: 'PRJ-SSA-2026-002',
+          employeeNik: emp.nik,
+          buffer: MINIMAL_SEED_JPEG,
+          ext: 'jpg',
+        });
+        const { photoUrl: outPhoto } = await saveAttendancePhoto({
+          projectCode: 'PRJ-SSA-2026-002',
+          employeeNik: emp.nik,
+          buffer: MINIMAL_SEED_JPEG,
+          ext: 'jpg',
+        });
+        await prisma.attendanceLog.createMany({
+          data: [
+            {
+              employeeId: emp.id,
+              projectId: projId,
+              locationId: locMeta?.id ?? null,
+              locationName: locMeta?.name ?? 'PLTU Batang Unit 2',
+              type: 'CLOCK_IN',
+              lat: -6.9126,
+              lng: 109.7615,
+              distanceM: 22.0,
+              gpsAccuracyM: 10.0,
+              withinGeofence: true,
+              livenessScore: 0.95,
+              livenessDirections: defaultLivenessDirections,
+              shiftStatus: isLate ? 'LATE' : 'ON_TIME',
+              lateMinutes: isLate ? 25 : 0,
+              overtimeMinutes: 0,
+              hseWarning: false,
+              photoUrl: inPhoto,
+              serverTimestamp: new Date(prevStartUtc.getTime() + (isLate ? 505 : 472) * 60 * 1000),
+            },
+            {
+              employeeId: emp.id,
+              projectId: projId,
+              locationId: locMeta?.id ?? null,
+              locationName: locMeta?.name ?? 'PLTU Batang Unit 2',
+              type: 'CLOCK_OUT',
+              lat: -6.9126,
+              lng: 109.7615,
+              distanceM: 19.5,
+              gpsAccuracyM: 11.2,
+              withinGeofence: true,
+              livenessScore: 0.94,
+              livenessDirections: defaultLivenessDirections,
+              shiftStatus: 'OVERTIME',
+              lateMinutes: 0,
+              overtimeMinutes: 120,
+              hseWarning: false,
+              photoUrl: outPhoto,
+              serverTimestamp: new Date(prevStartUtc.getTime() + 19 * 60 * 60 * 1000),
+            },
+          ],
+        });
+      }
+    }
+  }
+
+  // Seed 1 PENDING AttendanceCorrection so HR sees the exception queue immediately
+  const welderForCorrection = await prisma.employee.findUnique({
+    where: { nik: 'SSA-2024-089' },
+    select: { id: true, assignedProjectId: true },
+  });
+  if (welderForCorrection) {
+    const existingCorr = await prisma.attendanceCorrection.count({
+      where: { employeeId: welderForCorrection.id, status: 'PENDING' },
+    });
+    if (existingCorr === 0) {
+      const targetProjId = welderForCorrection.assignedProjectId ?? batangProjectId;
+      const locMeta = locationByProjectId.get(targetProjId);
+      await prisma.attendanceCorrection.create({
+        data: {
+          employeeId: welderForCorrection.id,
+          projectId: targetProjId,
+          locationId: locMeta?.id ?? null,
+          workDate: prevDayStart >= firstDayOfMonth ? prevDayStart : todayStartUtc,
+          correctionType: 'OVERTIME_CLAIM',
+          requestedOvertimeMinutes: 120,
+          reason: 'Pengelasan header pipa 6G shift malam (lembur 2 jam sesuai SPK lapangan).',
+          status: 'PENDING',
         },
       });
     }

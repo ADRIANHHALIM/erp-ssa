@@ -47,6 +47,9 @@ export async function GET() {
         grossSalary: Number(p.grossSalary),
         deductions: Number(p.deductions),
         netSalary: Number(p.netSalary),
+        attendanceAllowance: Number(p.attendanceAllowance),
+        overtimePay: Number(p.overtimePay),
+        attendanceDeduction: Number(p.attendanceDeduction),
       })),
     })),
   });

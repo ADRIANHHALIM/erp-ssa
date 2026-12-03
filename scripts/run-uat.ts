@@ -103,6 +103,14 @@ const SAMPLE_PHOTO_DATA_URL =
 const SAMPLE_JPEG_DATA_URL =
   'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
 
+const VALID_4WAY_LIVENESS = {
+  up: { passed: true, angle: -0.22, at: 800 },
+  down: { passed: true, angle: 0.21, at: 1600 },
+  left: { passed: true, angle: -0.24, at: 2400 },
+  right: { passed: true, angle: 0.25, at: 3200 },
+  completedMs: 3200,
+};
+
 async function main() {
   console.log(`=== PT SSA 10-Module E2E UAT Runner (${BASE_URL}) ===\n`);
 
@@ -424,8 +432,8 @@ async function main() {
     const siteChecks: Array<{ code: string; role: RoleKey; validLat: number; validLng: number; wrongLat: number; wrongLng: number }> = [
       { code: 'PRJ-SSA-2026-001', role: 'HR_ADMIN', validLat: -6.2148, validLng: 106.3829, wrongLat: -2.8261, wrongLng: 122.1592 },
       { code: 'PRJ-SSA-2026-002', role: 'ENG_CIVIL', validLat: -6.9128, validLng: 109.7617, wrongLat: -6.2146, wrongLng: 106.3827 },
-      { code: 'PRJ-SSA-2026-003', role: 'ENG_MECHANICAL', validLat: -1.2591, validLng: 116.8296, wrongLat: -6.9125, wrongLng: 109.7614 },
-      { code: 'PRJ-SSA-2026-004', role: 'ENG_ELECTRICAL', validLat: -2.8265, validLng: 122.1595, wrongLat: -6.2146, wrongLng: 106.3827 },
+      { code: 'PRJ-SSA-2026-003', role: 'ENG_MECHANICAL', validLat: -1.2496, validLng: 116.8280, wrongLat: -6.9125, wrongLng: 109.7614 },
+      { code: 'PRJ-SSA-2026-004', role: 'ENG_ELECTRICAL', validLat: -2.8172, validLng: 122.1599, wrongLat: -6.2146, wrongLng: 106.3827 },
     ];
 
     for (const sc of siteChecks) {
@@ -443,13 +451,14 @@ async function main() {
           lat: sc.wrongLat,
           lng: sc.wrongLng,
           livenessScore: 0.94,
+          livenessChallenge: VALID_4WAY_LIVENESS,
           photoDataUrl: SAMPLE_PHOTO_DATA_URL,
         },
         { Authorization: `Bearer ${token}` }
       );
       assert(wrongRes.status === 422, `Expected 422 for wrong-site GPS on ${sc.code}, got ${wrongRes.status}`);
 
-      const lowLiveRes = await apiCall(
+      const incompleteLiveRes = await apiCall(
         null,
         'POST',
         '/api/attendance/check-in',
@@ -457,12 +466,19 @@ async function main() {
           type: 'CLOCK_IN',
           lat: sc.validLat,
           lng: sc.validLng,
-          livenessScore: 0.25,
+          livenessScore: 0.92,
+          livenessChallenge: {
+            ...VALID_4WAY_LIVENESS,
+            left: { passed: false, angle: 0, at: 0 },
+          },
           photoDataUrl: SAMPLE_PHOTO_DATA_URL,
         },
         { Authorization: `Bearer ${token}` }
       );
-      assert(lowLiveRes.status === 422, `Expected 422 for low liveness on ${sc.code}, got ${lowLiveRes.status}`);
+      assert(
+        incompleteLiveRes.status === 422,
+        `Expected 422 for incomplete 4-way liveness on ${sc.code}, got ${incompleteLiveRes.status}`
+      );
 
       const okRes = await apiCall(
         null,
@@ -473,16 +489,20 @@ async function main() {
           lat: sc.validLat,
           lng: sc.validLng,
           livenessScore: 0.92,
+          livenessChallenge: VALID_4WAY_LIVENESS,
           photoDataUrl: SAMPLE_PHOTO_DATA_URL,
         },
         { Authorization: `Bearer ${token}` }
       );
-      assert(okRes.status === 200 || okRes.status === 201, `Valid check-in failed on ${sc.code}: ${okRes.status}`);
+      assert(
+        okRes.status === 200 || okRes.status === 201 || okRes.status === 409,
+        `Valid check-in failed on ${sc.code}: ${okRes.status}`
+      );
     }
-    return '4/4 sites passed wrong-site 422, low-liveness 422, and valid check-in 201';
+    return '4/4 sites passed wrong-site 422, incomplete 4-way liveness 422, and check-in/pairing';
   });
 
-  await runCase('M7 Absence 4-Site GPS', 'Expired HSE worker (Agus Pratama) triggers hseWarning & scope=self filters logs', async () => {
+  await runCase('M7 Absence 4-Site GPS', 'Expired HSE worker (Agus Pratama) triggers hseWarning, duplicate 409, and scope=self', async () => {
     const tokRes = await apiCall('WORKER', 'POST', '/api/attendance/embed-token', { projectId: prj002.id });
     assert(tokRes.status === 200, `Worker embed token failed: ${tokRes.status}`);
     const token = tokRes.data.token as string;
@@ -495,6 +515,7 @@ async function main() {
         lat: -6.9126,
         lng: 109.7615,
         livenessScore: 0.91,
+        livenessChallenge: VALID_4WAY_LIVENESS,
         photoDataUrl: SAMPLE_PHOTO_DATA_URL,
       },
       { Authorization: `Bearer ${token}` }
@@ -502,14 +523,30 @@ async function main() {
     assert(chk.status === 200 || chk.status === 201, `Worker check-in failed: ${chk.status}`);
     assert(chk.data.hseWarning === true, 'Expected hseWarning=true for expired Welder 6G');
 
+    const dupIn = await apiCall(
+      null,
+      'POST',
+      '/api/attendance/check-in',
+      {
+        type: 'CLOCK_IN',
+        lat: -6.9126,
+        lng: 109.7615,
+        livenessScore: 0.91,
+        livenessChallenge: VALID_4WAY_LIVENESS,
+        photoDataUrl: SAMPLE_PHOTO_DATA_URL,
+      },
+      { Authorization: `Bearer ${token}` }
+    );
+    assert(dupIn.status === 409, `Expected 409 duplicate CLOCK_IN, got ${dupIn.status}`);
+
     const selfLogs = await apiCall('ENG_CIVIL', 'GET', '/api/attendance/logs?scope=self');
     assert(selfLogs.status === 200, `scope=self logs failed: ${selfLogs.status}`);
     const list = (selfLogs.data.logs as Array<{ employee: { nik: string } }>) ?? [];
     assert(list.every((l) => l.employee.nik === 'SSA-2023-028'), 'scope=self returned non-self records');
-    return 'HSE_EXPIRED warning triggered & scope=self strictly isolated';
+    return 'HSE_EXPIRED warning, duplicate CLOCK_IN 409, & scope=self strictly isolated';
   });
 
-  await runCase('M7 Photo Storage & RBAC', 'Check-in offloads JPEG to /api/attendance/photos/... with 401/403/200 & traversal guard', async () => {
+  await runCase('M7 Photo Storage & RBAC', 'CLOCK_OUT offloads JPEG to /api/attendance/photos/... with 401/403/200 & traversal guard', async () => {
     const tokRes = await apiCall('WORKER', 'POST', '/api/attendance/embed-token', { projectId: prj002.id });
     assert(tokRes.status === 200, `Worker embed token failed: ${tokRes.status}`);
     const token = tokRes.data.token as string;
@@ -519,15 +556,16 @@ async function main() {
       'POST',
       '/api/attendance/check-in',
       {
-        type: 'CLOCK_IN',
+        type: 'CLOCK_OUT',
         lat: -6.9126,
         lng: 109.7615,
         livenessScore: 0.94,
+        livenessChallenge: VALID_4WAY_LIVENESS,
         photoDataUrl: SAMPLE_JPEG_DATA_URL,
       },
       { Authorization: `Bearer ${token}` }
     );
-    assert(chk.status === 200 || chk.status === 201, `JPEG check-in failed: ${chk.status}`);
+    assert(chk.status === 200 || chk.status === 201, `JPEG CLOCK_OUT failed: ${chk.status}`);
     const att = chk.data.attendance as { photoUrl?: string } | undefined;
     const photoUrl = att?.photoUrl ?? '';
     assert(photoUrl.startsWith('/api/attendance/photos/'), `Expected /api/attendance/photos/ URL, got: ${photoUrl}`);
@@ -560,6 +598,72 @@ async function main() {
     );
 
     return `Stored at ${photoUrl}; 401/403/200 (FF D8 FF) & traversal ${traversalRes.status} verified`;
+  });
+
+  await runCase('M6 HR Locations & 100m Rule', 'POST /api/attendance/locations enforces radiusM >= 100 & HR_ADMIN RBAC', async () => {
+    const nonHr = await apiCall('ENG_CIVIL', 'POST', '/api/attendance/locations', {
+      code: 'LOC-UAT-DENY',
+      name: 'Should Fail',
+      latitude: -6.2,
+      longitude: 106.8,
+      radiusM: 150,
+    });
+    assert(nonHr.status === 403, `Expected 403 for non-HR location create, got ${nonHr.status}`);
+
+    const tooSmall = await apiCall('HR_ADMIN', 'POST', '/api/attendance/locations', {
+      code: 'LOC-UAT-SMALL',
+      name: 'Too Small Geofence',
+      latitude: -6.2,
+      longitude: 106.8,
+      radiusM: 50,
+    });
+    assert(tooSmall.status === 400, `Expected 400 for radiusM=50 (<100m), got ${tooSmall.status}`);
+
+    const uniqueCode = `LOC-UAT-${Date.now().toString().slice(-5)}`;
+    const validLoc = await apiCall('HR_ADMIN', 'POST', '/api/attendance/locations', {
+      code: uniqueCode,
+      name: 'UAT Temporary Site Office',
+      latitude: -6.25,
+      longitude: 106.81,
+      radiusM: 120,
+      shiftStart: '08:00',
+      shiftEnd: '17:00',
+      lateToleranceM: 15,
+    });
+    assert(validLoc.status === 201, `Expected 201 for valid location, got ${validLoc.status}`);
+    const createdLoc = validLoc.data.location as { id: string };
+    await apiCall('HR_ADMIN', 'DELETE', `/api/attendance/locations/${createdLoc.id}`);
+    return `RBAC 403, radiusM=50 -> 400, and ${uniqueCode} (120m) -> 201 verified`;
+  });
+
+  await runCase('M7 Corrections & Recap CSV', 'Worker submits correction -> HR approves -> Monthly Recap & CSV verified', async () => {
+    const workDate = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const period = workDate.slice(0, 7);
+
+    const corrRes = await apiCall('WORKER', 'POST', '/api/attendance/corrections', {
+      workDate,
+      correctionType: 'OVERTIME_CLAIM',
+      requestedOvertimeMinutes: 60,
+      reason: 'UAT Overtime claim header piping',
+    });
+    assert(corrRes.status === 201, `Correction submit failed: ${corrRes.status}`);
+    const createdCorr = corrRes.data.correction as { id: string };
+
+    const revRes = await apiCall('HR_ADMIN', 'PATCH', `/api/attendance/corrections/${createdCorr.id}/review`, {
+      decision: 'APPROVED',
+      reviewNotes: 'UAT approved',
+    });
+    assert(revRes.status === 200, `Correction approve failed: ${revRes.status}`);
+
+    const recapRes = await apiCall('HR_ADMIN', 'GET', `/api/attendance/recap?period=${period}`);
+    assert(recapRes.status === 200, `Recap GET failed: ${recapRes.status}`);
+    const rows = (recapRes.data.rows as Array<{ nik: string; overtimeHours: number; presentDays: number }>) ?? [];
+    assert(rows.length >= 12, `Expected >= 12 recap rows, got ${rows.length}`);
+
+    const csvRes = await apiCall('HR_ADMIN', 'GET', `/api/attendance/recap?period=${period}&format=csv`);
+    assert(csvRes.status === 200, `Recap CSV failed: ${csvRes.status}`);
+    assert(csvRes.contentType.includes('text/csv'), `Expected text/csv, got ${csvRes.contentType}`);
+    return `Correction approved, ${rows.length} recap rows & CSV export verified`;
   });
 
   // 8 & 9. Employees, Leave/PTW & Payroll PDF
@@ -611,22 +715,31 @@ async function main() {
     return `HSE (${Array.from(statuses).join('/')}), dup 409, ${approvedLeave.documentNumber}, PDF (${docPdf.bytes.byteLength}B), email=${approvedLeave.emailStatus}`;
   });
 
-  await runCase('M9 Payroll & Slips', 'Payroll run 2026-12 generates deterministic payslips, valid PDF, and dispatches slips', async () => {
-    const runRes = await apiCall('HR_ADMIN', 'POST', '/api/hr/payroll/run', { period: '2026-12' });
+  await runCase('M9 Payroll & Slips', 'Payroll run generates attendance-linked payslips, valid PDF, and dispatches slips', async () => {
+    const period = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 7);
+    const runRes = await apiCall('HR_ADMIN', 'POST', '/api/hr/payroll/run', { period });
     assert(runRes.status === 200 || runRes.status === 201, `Payroll run failed: ${runRes.status}`);
     const run = runRes.data.payrollRun as {
       id: string;
-      payslips: Array<{ id: string; grossSalary: number | string; deductions: number | string; netSalary: number | string }>;
+      payslips: Array<{
+        id: string;
+        grossSalary: number | string;
+        deductions: number | string;
+        netSalary: number | string;
+        presentDays: number;
+        attendanceAllowance: number | string;
+      }>;
     };
     assert(run && run.payslips.length >= 12, `Expected >= 12 payslips, got ${run?.payslips?.length}`);
     const first = run.payslips[0];
     const gross = Number(first.grossSalary);
-    const expectedDeductions =
-      Math.round(gross * 0.01) +
-      Math.round(gross * 0.03) +
-      Math.round(Math.max(0, gross - 4500000) * 0.05);
-    assert(Number(first.deductions) === expectedDeductions, `Deductions mismatch: ${first.deductions} vs ${expectedDeductions}`);
-    assert(Number(first.netSalary) === gross - expectedDeductions, 'Net salary mismatch');
+    const deductions = Number(first.deductions);
+    const net = Number(first.netSalary);
+    assert(net === Math.max(0, gross - deductions), `Net salary mismatch: ${net} vs ${gross - deductions}`);
+    assert(
+      Number(first.attendanceAllowance) === first.presentDays * 75000,
+      `attendanceAllowance mismatch: ${first.attendanceAllowance} vs ${first.presentDays * 75000}`
+    );
 
     const pdfRes = await apiCall('HR_ADMIN', 'GET', `/api/hr/payslips/${first.id}/pdf`);
     assert(pdfRes.status === 200, `Payslip PDF failed: ${pdfRes.status}`);

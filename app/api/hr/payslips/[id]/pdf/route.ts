@@ -34,9 +34,10 @@ export async function GET(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
+  const base = Number(slip.employee.baseSalary);
   const gross = Number(slip.grossSalary);
-  const bpjsKesehatan = Math.round(gross * 0.01);
-  const bpjsTk = Math.round(gross * 0.03);
+  const bpjsKesehatan = Math.round(base * 0.01);
+  const bpjsTk = Math.round(base * 0.03);
   const pph21Est = Math.round(Math.max(0, gross - 4500000) * 0.05);
 
   const rawPdf = buildPayslipPdfBuffer({
@@ -52,6 +53,14 @@ export async function GET(
     pph21Est,
     deductions: Number(slip.deductions),
     netSalary: Number(slip.netSalary),
+    presentDays: slip.presentDays,
+    lateDays: slip.lateDays,
+    absentDays: slip.absentDays,
+    approvedLeaveDays: slip.approvedLeaveDays,
+    overtimeHours: slip.overtimeHours,
+    attendanceAllowance: Number(slip.attendanceAllowance),
+    overtimePay: Number(slip.overtimePay),
+    attendanceDeduction: Number(slip.attendanceDeduction),
   });
 
   const filename = `payslip-${slip.employee.nik}-${slip.payrollRun.period}.pdf`;

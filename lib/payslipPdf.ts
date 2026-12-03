@@ -11,6 +11,14 @@ export interface PayslipPdfInput {
   pph21Est: number;
   deductions: number;
   netSalary: number;
+  presentDays?: number;
+  lateDays?: number;
+  absentDays?: number;
+  approvedLeaveDays?: number;
+  overtimeHours?: number;
+  attendanceAllowance?: number;
+  overtimePay?: number;
+  attendanceDeduction?: number;
 }
 
 function escapePdfText(text: string): string {
@@ -25,6 +33,11 @@ function fmtIdr(val: number): string {
  * Generates a valid, dependency-free single-page PDF 1.4 payslip buffer.
  */
 export function buildPayslipPdfBuffer(data: PayslipPdfInput): Buffer {
+  const attendanceAllowance = data.attendanceAllowance ?? 0;
+  const overtimePay = data.overtimePay ?? 0;
+  const attendanceDeduction = data.attendanceDeduction ?? 0;
+  const baseSalary = Math.max(0, data.grossSalary - attendanceAllowance - overtimePay);
+
   const lines: Array<{ y: number; size: number; text: string; bold?: boolean }> = [
     { y: 760, size: 15, text: 'PT SEPULUH SUMBER ANUGERAH (PT SSA)', bold: true },
     { y: 742, size: 10, text: 'EPC General Contractor - Official Electronic Payslip' },
@@ -34,16 +47,25 @@ export function buildPayslipPdfBuffer(data: PayslipPdfInput): Buffer {
     { y: 670, size: 10, text: `Employee Name   : ${data.fullName}` },
     { y: 654, size: 10, text: `Division / Role : ${data.division} - ${data.jobTitle}` },
     { y: 638, size: 10, text: `Bank Account    : ${data.bankAccount || 'N/A'}` },
-    { y: 616, size: 9, text: '--------------------------------------------------------------------------' },
-    { y: 596, size: 11, text: 'EARNINGS & STATUTORY DEDUCTIONS', bold: true },
-    { y: 574, size: 10, text: `Gross Base Salary                  : ${fmtIdr(data.grossSalary)}` },
-    { y: 556, size: 10, text: `BPJS Kesehatan (1%)                : -${fmtIdr(data.bpjsKesehatan)}` },
-    { y: 538, size: 10, text: `BPJS Ketenagakerjaan (3% JHT+JP)   : -${fmtIdr(data.bpjsTk)}` },
-    { y: 520, size: 10, text: `Estimated PPh 21                   : -${fmtIdr(data.pph21Est)}` },
-    { y: 500, size: 10, text: `Total Deductions                   : -${fmtIdr(data.deductions)}` },
-    { y: 480, size: 9, text: '--------------------------------------------------------------------------' },
-    { y: 458, size: 13, text: `NET TAKE-HOME PAY                  : ${fmtIdr(data.netSalary)}`, bold: true },
-    { y: 420, size: 8, text: 'Confidential document. Protected by PT SSA Payroll Command Center.' },
+    {
+      y: 620,
+      size: 9,
+      text: `Attendance      : Hadir ${data.presentDays ?? 0}d | Telat ${data.lateDays ?? 0}d | Lembur ${(data.overtimeHours ?? 0).toFixed(1)}h | Cuti ${data.approvedLeaveDays ?? 0}d | Alpha ${data.absentDays ?? 0}d`,
+    },
+    { y: 602, size: 9, text: '--------------------------------------------------------------------------' },
+    { y: 582, size: 11, text: 'EARNINGS & ATTENDANCE-LINKED DEDUCTIONS', bold: true },
+    { y: 560, size: 10, text: `Base Salary                        : ${fmtIdr(baseSalary)}` },
+    { y: 542, size: 10, text: `Tunjangan Site (${data.presentDays ?? 0}d x 75rb)       : +${fmtIdr(attendanceAllowance)}` },
+    { y: 524, size: 10, text: `Upah Lembur (${(data.overtimeHours ?? 0).toFixed(1)}h PP 35/2021)   : +${fmtIdr(overtimePay)}` },
+    { y: 506, size: 10, text: `Total Gross Earnings               : ${fmtIdr(data.grossSalary)}`, bold: true },
+    { y: 486, size: 10, text: `BPJS Kesehatan (1%)                : -${fmtIdr(data.bpjsKesehatan)}` },
+    { y: 468, size: 10, text: `BPJS Ketenagakerjaan (3% JHT+JP)   : -${fmtIdr(data.bpjsTk)}` },
+    { y: 450, size: 10, text: `Estimated PPh 21                   : -${fmtIdr(data.pph21Est)}` },
+    { y: 432, size: 10, text: `Potongan Alpha (${data.absentDays ?? 0} hari)          : -${fmtIdr(attendanceDeduction)}` },
+    { y: 412, size: 10, text: `Total Deductions                   : -${fmtIdr(data.deductions)}` },
+    { y: 392, size: 9, text: '--------------------------------------------------------------------------' },
+    { y: 370, size: 13, text: `NET TAKE-HOME PAY                  : ${fmtIdr(data.netSalary)}`, bold: true },
+    { y: 336, size: 8, text: 'Confidential document. Protected by PT SSA Payroll Command Center.' },
   ];
 
   const streamOps = lines

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { RefreshCw } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, MapPin, RefreshCw, Users } from 'lucide-react';
 import { useERP } from '@/lib/erpContext';
 import {
   Alert,
@@ -11,12 +11,18 @@ import {
   EpcSiteGateIcon,
   PageHeader,
   StatCard,
+  Tabs,
 } from '@/components/ui';
 import type { MonitorResponse, RosterRow } from './types';
 import { DivisionProgressStrip } from './components/DivisionProgressStrip';
 import { AttendanceFilterBar } from './components/AttendanceFilterBar';
 import { AttendanceRosterTable } from './components/AttendanceRosterTable';
 import { PhotoPreviewModal } from './components/PhotoPreviewModal';
+import { MonthlyRecapTab } from './components/MonthlyRecapTab';
+import { AttendanceLocationsTab } from './components/AttendanceLocationsTab';
+import { AttendanceCorrectionsTab } from './components/AttendanceCorrectionsTab';
+
+type MonitorTab = 'TODAY' | 'RECAP' | 'LOCATIONS' | 'CORRECTIONS';
 
 function getJakartaDateInputDefault(): string {
   const jakartaNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
@@ -25,6 +31,7 @@ function getJakartaDateInputDefault(): string {
 
 export function AttendanceMonitorPage() {
   const { user, activeProjectId } = useERP();
+  const [activeTab, setActiveTab] = useState<MonitorTab>('TODAY');
   const [date, setDate] = useState<string>(getJakartaDateInputDefault);
   const [division, setDivision] = useState<string>('ALL');
   const [status, setStatus] = useState<string>('ALL');
@@ -82,7 +89,8 @@ export function AttendanceMonitorPage() {
             Akses Terbatas: Khusus HR &amp; Central Admin
           </strong>
           <p className="mt-1">
-            Halaman monitoring absensi lintas divisi hanya dapat diakses oleh HR Admin. Untuk melakukan check-in atau melihat riwayat pribadi Anda, silakan buka menu Absence.
+            Halaman monitoring absensi lintas divisi hanya dapat diakses oleh HR Admin. Untuk
+            melakukan check-in atau melihat riwayat pribadi Anda, silakan buka menu Absence.
           </p>
           <div className="mt-4">
             <Link href="/dashboard/absence">
@@ -106,7 +114,7 @@ export function AttendanceMonitorPage() {
     <div className="space-y-6">
       <PageHeader
         kicker={`HR Command · Cross-Division Telemetry (${summary?.date ?? date})`}
-        title="Attendance Monitor"
+        title="Attendance Monitor & Payroll Recap"
         icon={<EpcAttendanceRosterIcon size={18} />}
         actions={
           <>
@@ -124,65 +132,91 @@ export function AttendanceMonitorPage() {
         }
       />
 
-      {errorMsg && (
-        <Alert variant="danger">
-          <strong className="block font-semibold">Gagal Memuat Monitor</strong>
-          <span>{errorMsg}</span>
-        </Alert>
+      <Tabs<MonitorTab>
+        ariaLabel="Attendance HR Command Center tabs"
+        activeId={activeTab}
+        onChange={setActiveTab}
+        items={[
+          { id: 'TODAY', label: 'Monitoring Hari Ini', icon: <Users size={15} /> },
+          { id: 'RECAP', label: 'Rekap Bulanan & Payroll', icon: <CalendarDays size={15} /> },
+          { id: 'LOCATIONS', label: 'Lokasi Absensi', icon: <MapPin size={15} /> },
+          { id: 'CORRECTIONS', label: 'Koreksi & Lembur', icon: <ClipboardCheck size={15} /> },
+        ]}
+      />
+
+      {activeTab === 'TODAY' && (
+        <>
+          {errorMsg && (
+            <Alert variant="danger">
+              <strong className="block font-semibold">Gagal Memuat Monitor</strong>
+              <span>{errorMsg}</span>
+            </Alert>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+            <StatCard
+              title="Total Karyawan"
+              value={summary ? String(summary.totalEmployees) : '-'}
+              caption="Terdaftar di roster aktif"
+            />
+            <StatCard
+              title="Sudah Absen"
+              value={summary ? String(summary.presentCount) : '-'}
+              caption={
+                summary ? `${summary.attendanceRatePct}% kehadiran hari ini` : 'Menghitung...'
+              }
+            />
+            <StatCard
+              title="Belum Absen"
+              value={summary ? String(summary.notYetCount) : '-'}
+              caption="Menunggu clock-in"
+              highlighted={Boolean(summary && summary.notYetCount > 0)}
+            />
+            <StatCard
+              title="HSE Warning"
+              value={summary ? String(summary.hseWarningCount) : '-'}
+              caption="Sertifikat K3 expired / dekat"
+            />
+          </div>
+
+          <DivisionProgressStrip
+            byDivision={byDivision}
+            selectedDivision={division}
+            onSelectDivision={setDivision}
+          />
+
+          <AttendanceFilterBar
+            date={date}
+            division={division}
+            status={status}
+            projectId={projectId}
+            activeProjectId={activeProjectId}
+            byDivision={byDivision}
+            projects={projects}
+            onDateChange={setDate}
+            onDivisionChange={setDivision}
+            onStatusChange={setStatus}
+            onProjectChange={setProjectId}
+          />
+
+          <AttendanceRosterTable
+            roster={roster}
+            loading={loading}
+            dateLabel={summary?.date ?? date}
+            onPreviewPhoto={setPreviewRow}
+          />
+
+          <PhotoPreviewModal row={previewRow} onClose={() => setPreviewRow(null)} />
+        </>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-        <StatCard
-          title="Total Karyawan"
-          value={summary ? String(summary.totalEmployees) : '-'}
-          caption="Terdaftar di roster aktif"
-        />
-        <StatCard
-          title="Sudah Absen"
-          value={summary ? String(summary.presentCount) : '-'}
-          caption={summary ? `${summary.attendanceRatePct}% kehadiran hari ini` : 'Menghitung...'}
-        />
-        <StatCard
-          title="Belum Absen"
-          value={summary ? String(summary.notYetCount) : '-'}
-          caption="Menunggu clock-in"
-          highlighted={Boolean(summary && summary.notYetCount > 0)}
-        />
-        <StatCard
-          title="HSE Warning"
-          value={summary ? String(summary.hseWarningCount) : '-'}
-          caption="Sertifikat K3 expired / dekat"
-        />
-      </div>
+      {activeTab === 'RECAP' && (
+        <MonthlyRecapTab divisions={byDivision.map((d) => d.division)} />
+      )}
 
-      <DivisionProgressStrip
-        byDivision={byDivision}
-        selectedDivision={division}
-        onSelectDivision={setDivision}
-      />
+      {activeTab === 'LOCATIONS' && <AttendanceLocationsTab projects={projects} />}
 
-      <AttendanceFilterBar
-        date={date}
-        division={division}
-        status={status}
-        projectId={projectId}
-        activeProjectId={activeProjectId}
-        byDivision={byDivision}
-        projects={projects}
-        onDateChange={setDate}
-        onDivisionChange={setDivision}
-        onStatusChange={setStatus}
-        onProjectChange={setProjectId}
-      />
-
-      <AttendanceRosterTable
-        roster={roster}
-        loading={loading}
-        dateLabel={summary?.date ?? date}
-        onPreviewPhoto={setPreviewRow}
-      />
-
-      <PhotoPreviewModal row={previewRow} onClose={() => setPreviewRow(null)} />
+      {activeTab === 'CORRECTIONS' && <AttendanceCorrectionsTab />}
     </div>
   );
 }

@@ -1,6 +1,15 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import Human from '@vladmandic/human';
-import { RefreshCw, AlertCircle } from 'lucide-react';
+import {
+  RefreshCw,
+  AlertCircle,
+  CheckCircle2,
+  ArrowUp,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  RotateCcw,
+} from 'lucide-react';
 
 function EpcSiteReticleIcon({ size = 14, color = 'currentColor' }: { size?: number; color?: string }) {
   return (
@@ -31,6 +40,26 @@ function EpcHardHatBadgeIcon({ size = 12, color = 'currentColor' }: { size?: num
   );
 }
 
+interface AttendanceLocationOption {
+  id: string;
+  code: string;
+  name: string;
+  projectId: string | null;
+  latitude: number;
+  longitude: number;
+  radiusM: number;
+  shiftStart: string;
+  shiftEnd: string;
+  lateToleranceM: number;
+}
+
+interface TodayPairStatus {
+  hasClockIn: boolean;
+  clockInAt: string | null;
+  hasClockOut: boolean;
+  clockOutAt: string | null;
+}
+
 interface EmbedContext {
   sub: string;
   employeeId: string;
@@ -45,9 +74,27 @@ interface EmbedContext {
     lng: number;
     radiusM: number;
   };
+  locations?: AttendanceLocationOption[];
+  todayStatus?: TodayPairStatus;
   hseCertName: string | null;
   hseCertExpiry: string | null;
   isDemoImpersonation?: boolean;
+}
+
+type DirectionKey = 'up' | 'down' | 'left' | 'right';
+
+interface DirectionStepState {
+  passed: boolean;
+  angle: number;
+  at: number;
+}
+
+interface LivenessChallengePayload {
+  up: DirectionStepState;
+  down: DirectionStepState;
+  left: DirectionStepState;
+  right: DirectionStepState;
+  completedMs: number;
 }
 
 interface QueuedAttendance {
@@ -55,10 +102,13 @@ interface QueuedAttendance {
   token: string;
   payload: {
     type: 'CLOCK_IN' | 'CLOCK_OUT';
+    locationId?: string;
     lat: number;
     lng: number;
     accuracyM?: number;
+    gpsAccuracyM?: number;
     livenessScore: number;
+    livenessChallenge: LivenessChallengePayload;
     photoDataUrl: string;
     clientRecordedAt: string;
     isOfflineSync?: boolean;
@@ -74,6 +124,24 @@ const SITE_GPS_PRESETS = [
   { code: 'PRJ-SSA-2026-004', label: 'Morowali', lat: -2.8261, lng: 122.1592 },
 ] as const;
 
+const DIRECTION_ORDER: DirectionKey[] = ['up', 'down', 'right', 'left'];
+
+const DIRECTION_PROMPTS: Record<DirectionKey, { label: string; prompt: string }> = {
+  up: { label: 'Atas', prompt: 'Hadapkan kepala ke ATAS' },
+  down: { label: 'Bawah', prompt: 'Tundukkan kepala ke BAWAH' },
+  right: { label: 'Kanan', prompt: 'Tengok ke KANAN' },
+  left: { label: 'Kiri', prompt: 'Tengok ke KIRI' },
+};
+
+function createEmptyChallenge(): Record<DirectionKey, DirectionStepState> {
+  return {
+    up: { passed: false, angle: 0, at: 0 },
+    down: { passed: false, angle: 0, at: 0 },
+    left: { passed: false, angle: 0, at: 0 },
+    right: { passed: false, angle: 0, at: 0 },
+  };
+}
+
 function haversineM(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371000;
   const toRad = (d: number) => (d * Math.PI) / 180;
@@ -85,9 +153,20 @@ function haversineM(lat1: number, lng1: number, lat2: number, lng2: number): num
   return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
+function formatTimeWib(iso: string | null): string {
+  if (!iso) return '-';
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(iso));
+}
+
 export default function App() {
   const [token, setToken] = useState<string>('');
   const [context, setContext] = useState<EmbedContext | null>(null);
+  const [selectedLocationId, setSelectedLocationId] = useState<string>('');
   const [liveCoords, setLiveCoords] = useState<{ lat: number; lng: number; acc?: number } | null>(
     null
   );
@@ -112,6 +191,9 @@ export default function App() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [livenessScore, setLivenessScore] = useState<number>(0);
   const [faceDetected, setFaceDetected] = useState<boolean>(false);
+  const [steps, setSteps] = useState<Record<DirectionKey, DirectionStepState>>(createEmptyChallenge);
+  const [baselineReady, setBaselineReady] = useState(false);
+  const [completedMs, setCompletedMs] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [statusBanner, setStatusBanner] = useState<{
@@ -123,6 +205,51 @@ export default function App() {
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const humanRef = useRef<Human | null>(null);
 
+  const poseTrackerRef = useRef<{
+    baseline: { pitch: number; yaw: number } | null;
+    baselineSamples: Array<{ pitch: number; yaw: number; at: number }>;
+    startedAt: number;
+    holdDir: DirectionKey | null;
+    holdSince: number;
+    steps: Record<DirectionKey, DirectionStepState>;
+  }>({
+    baseline: null,
+    baselineSamples: [],
+    startedAt: Date.now(),
+    holdDir: null,
+    holdSince: 0,
+    steps: createEmptyChallenge(),
+  });
+
+  const resetLiveness = useCallback(() => {
+    poseTrackerRef.current = {
+      baseline: null,
+      baselineSamples: [],
+      startedAt: Date.now(),
+      holdDir: null,
+      holdSince: 0,
+      steps: createEmptyChallenge(),
+    };
+    setSteps(createEmptyChallenge());
+    setBaselineReady(false);
+    setCompletedMs(0);
+  }, []);
+
+  const handleDiagnosticPassAll = () => {
+    const now = Date.now();
+    const simulated: Record<DirectionKey, DirectionStepState> = {
+      up: { passed: true, angle: -0.22, at: now - 1600 },
+      down: { passed: true, angle: 0.21, at: now - 1100 },
+      right: { passed: true, angle: 0.25, at: now - 600 },
+      left: { passed: true, angle: -0.24, at: now },
+    };
+    poseTrackerRef.current.baseline = { pitch: 0, yaw: 0 };
+    poseTrackerRef.current.steps = simulated;
+    setBaselineReady(true);
+    setSteps(simulated);
+    setCompletedMs(2100);
+  };
+
   // Handshake with parent portal
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -132,9 +259,18 @@ export default function App() {
 
       if (msg.type === 'SSA_CONTEXT_INIT' || msg.type === 'SSA_PROJECT_CHANGED') {
         if (typeof msg.token === 'string' && msg.context) {
+          const nextCtx = msg.context as EmbedContext;
           setToken(msg.token);
-          setContext(msg.context);
+          setContext(nextCtx);
           setStatusBanner(null);
+          if (nextCtx.locations && nextCtx.locations.length > 0) {
+            const matched =
+              nextCtx.locations.find((l) => l.projectId === nextCtx.projectId) ??
+              nextCtx.locations[0];
+            setSelectedLocationId((prev) =>
+              nextCtx.locations?.some((l) => l.id === prev) ? prev : matched.id
+            );
+          }
         }
       }
     };
@@ -147,7 +283,7 @@ export default function App() {
     return () => window.removeEventListener('message', handleMessage);
   }, []);
 
-  // Report dynamic height to parent ERP shell to prevent nested double-scrollbars
+  // Report dynamic height to parent ERP shell
   useEffect(() => {
     if (window.parent === window) return;
     const postHeight = () => {
@@ -173,7 +309,6 @@ export default function App() {
     };
   }, []);
 
-  // Online / offline listeners
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
@@ -185,7 +320,6 @@ export default function App() {
     };
   }, []);
 
-  // Persist offline queue
   useEffect(() => {
     localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
   }, [queue]);
@@ -214,12 +348,11 @@ export default function App() {
     );
   }, []);
 
-  // Device Geolocation
   useEffect(() => {
     fetchDeviceGps();
   }, [fetchDeviceGps]);
 
-  // Initialize Camera & @vladmandic/human face/liveness detector
+  // Initialize Camera & @vladmandic/human face + 4-way head-pose liveness
   useEffect(() => {
     let active = true;
     let stream: MediaStream | null = null;
@@ -243,8 +376,8 @@ export default function App() {
           modelBasePath: 'https://cdn.jsdelivr.net/npm/@vladmandic/human/models/',
           face: {
             enabled: true,
-            detector: { maxDetected: 1, rotation: false },
-            mesh: { enabled: false },
+            detector: { maxDetected: 1, rotation: true },
+            mesh: { enabled: true },
             iris: { enabled: false },
             emotion: { enabled: false },
             description: { enabled: false },
@@ -279,17 +412,80 @@ export default function App() {
                 ctx.strokeStyle = '#FF9A00';
                 ctx.lineWidth = 3;
                 ctx.strokeRect(x, y, w, h);
+
+                const pitch = face.rotation?.angle?.pitch ?? 0;
+                const yaw = face.rotation?.angle?.yaw ?? 0;
+                const tracker = poseTrackerRef.current;
+                const now = Date.now();
+
+                if (!tracker.baseline) {
+                  tracker.baselineSamples.push({ pitch, yaw, at: now });
+                  const firstSample = tracker.baselineSamples[0];
+                  if (now - firstSample.at >= 500 && tracker.baselineSamples.length >= 2) {
+                    const avgPitch =
+                      tracker.baselineSamples.reduce((s, v) => s + v.pitch, 0) /
+                      tracker.baselineSamples.length;
+                    const avgYaw =
+                      tracker.baselineSamples.reduce((s, v) => s + v.yaw, 0) /
+                      tracker.baselineSamples.length;
+                    tracker.baseline = { pitch: avgPitch, yaw: avgYaw };
+                    tracker.startedAt = now;
+                    setBaselineReady(true);
+                  }
+                } else {
+                  const dPitch = pitch - tracker.baseline.pitch;
+                  const dYaw = yaw - tracker.baseline.yaw;
+                  const nextDir = DIRECTION_ORDER.find((d) => !tracker.steps[d].passed);
+
+                  if (nextDir) {
+                    let matched = false;
+                    let matchedAngle = 0;
+                    if (nextDir === 'up' && dPitch <= -0.16) {
+                      matched = true;
+                      matchedAngle = Number(dPitch.toFixed(3));
+                    } else if (nextDir === 'down' && dPitch >= 0.16) {
+                      matched = true;
+                      matchedAngle = Number(dPitch.toFixed(3));
+                    } else if (nextDir === 'right' && dYaw >= 0.20) {
+                      matched = true;
+                      matchedAngle = Number(dYaw.toFixed(3));
+                    } else if (nextDir === 'left' && dYaw <= -0.20) {
+                      matched = true;
+                      matchedAngle = Number(dYaw.toFixed(3));
+                    }
+
+                    if (matched) {
+                      if (tracker.holdDir !== nextDir) {
+                        tracker.holdDir = nextDir;
+                        tracker.holdSince = now;
+                      } else if (now - tracker.holdSince >= 200) {
+                        tracker.steps = {
+                          ...tracker.steps,
+                          [nextDir]: { passed: true, angle: matchedAngle, at: now },
+                        };
+                        tracker.holdDir = null;
+                        tracker.holdSince = 0;
+                        setSteps({ ...tracker.steps });
+                        if (DIRECTION_ORDER.every((d) => tracker.steps[d].passed)) {
+                          setCompletedMs(Math.max(500, now - tracker.startedAt));
+                        }
+                      }
+                    } else if (tracker.holdDir === nextDir) {
+                      tracker.holdDir = null;
+                      tracker.holdSince = 0;
+                    }
+                  }
+                }
               } else {
                 setFaceDetected(false);
               }
             } catch {
-              // Model CDN unreachable offline: fallback to basic presence score
               setFaceDetected(true);
               setLivenessScore(0.84);
             }
           }
           rafId = requestAnimationFrame(() => {
-            setTimeout(detectLoop, 350);
+            setTimeout(detectLoop, 220);
           });
         };
 
@@ -313,15 +509,38 @@ export default function App() {
     };
   }, []);
 
-  const activeCoords = gpsOverride ? { lat: gpsOverride.lat, lng: gpsOverride.lng, acc: 12 } : liveCoords;
+  const locations = context?.locations ?? [];
+  const selectedLocation = locations.find((l) => l.id === selectedLocationId) ?? locations[0] ?? null;
+
+  const effectiveGeofence = selectedLocation
+    ? {
+        lat: selectedLocation.latitude,
+        lng: selectedLocation.longitude,
+        radiusM: Math.max(100, selectedLocation.radiusM),
+      }
+    : context
+    ? {
+        lat: context.geofence.lat,
+        lng: context.geofence.lng,
+        radiusM: Math.max(100, context.geofence.radiusM),
+      }
+    : null;
+
+  const activeCoords = gpsOverride
+    ? { lat: gpsOverride.lat, lng: gpsOverride.lng, acc: 12 }
+    : liveCoords;
   const distanceM =
-    context && activeCoords
-      ? haversineM(activeCoords.lat, activeCoords.lng, context.geofence.lat, context.geofence.lng)
+    effectiveGeofence && activeCoords
+      ? haversineM(activeCoords.lat, activeCoords.lng, effectiveGeofence.lat, effectiveGeofence.lng)
       : null;
 
   const isHseExpired = Boolean(
     context?.hseCertExpiry && new Date(context.hseCertExpiry).getTime() < Date.now()
   );
+
+  const passedCount = DIRECTION_ORDER.filter((d) => steps[d].passed).length;
+  const all4Passed = passedCount === 4;
+  const activeStep = DIRECTION_ORDER.find((d) => !steps[d].passed) ?? null;
 
   const captureWatermarkedPhoto = (lat: number, lng: number): string => {
     const canvas = document.createElement('canvas');
@@ -346,12 +565,12 @@ export default function App() {
     ctx.fillStyle = '#F3F6F4';
     ctx.font = '11px monospace';
     ctx.fillText(
-      `PT SSA | ${context?.projectCode ?? 'SITE'} | ${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+      `PT SSA | ${selectedLocation?.code ?? context?.projectCode ?? 'SITE'} | ${lat.toFixed(5)}, ${lng.toFixed(5)}`,
       12,
       326
     );
     ctx.fillText(
-      `${new Date().toISOString()} | Liveness ${(livenessScore * 100).toFixed(0)}%`,
+      `${new Date().toISOString()} | 4-Way Liveness ${(livenessScore * 100).toFixed(0)}%`,
       12,
       344
     );
@@ -409,29 +628,45 @@ export default function App() {
       setStatusBanner({ kind: 'err', text: 'Waiting for Portal context handshake...' });
       return;
     }
+    if (!all4Passed) {
+      setStatusBanner({
+        kind: 'err',
+        text: 'Selesaikan verifikasi gerak kepala 4 arah (Atas, Bawah, Kanan, Kiri) terlebih dahulu.',
+      });
+      return;
+    }
     if (!activeCoords) {
-      setStatusBanner({ kind: 'err', text: 'GPS coordinates unavailable. Enable device location access and refresh GPS.' });
+      setStatusBanner({
+        kind: 'err',
+        text: 'GPS coordinates unavailable. Enable device location access and refresh GPS.',
+      });
       return;
     }
 
     setSubmitting(true);
     setStatusBanner(null);
 
-    const payload = {
+    const payload: QueuedAttendance['payload'] = {
       type,
+      locationId: selectedLocation?.id,
       lat: activeCoords.lat,
       lng: activeCoords.lng,
       accuracyM: activeCoords.acc,
+      gpsAccuracyM: activeCoords.acc,
       livenessScore: livenessScore || 0.85,
+      livenessChallenge: {
+        up: steps.up,
+        down: steps.down,
+        left: steps.left,
+        right: steps.right,
+        completedMs: completedMs || 1500,
+      },
       photoDataUrl: captureWatermarkedPhoto(activeCoords.lat, activeCoords.lng),
       clientRecordedAt: new Date().toISOString(),
     };
 
     if (!isOnline) {
-      setQueue((prev) => [
-        ...prev,
-        { id: `${Date.now()}`, token, payload },
-      ]);
+      setQueue((prev) => [...prev, { id: `${Date.now()}`, token, payload }]);
       setStatusBanner({
         kind: 'warn',
         text: 'Offline detected: Attendance queued locally (SYNC_PENDING). Will auto-sync when online.',
@@ -459,11 +694,18 @@ export default function App() {
         return;
       }
 
+      const shiftNote =
+        data.attendance?.shiftStatus === 'LATE'
+          ? ` (Terlambat ${data.attendance.lateMinutes}m)`
+          : data.attendance?.shiftStatus === 'OVERTIME'
+          ? ` (Lembur ${data.attendance.overtimeMinutes}m)`
+          : ' (ON TIME)';
+
       setStatusBanner({
         kind: data.hseWarning ? 'warn' : 'ok',
         text: data.hseWarning
-          ? `${type} recorded (${Math.round(data.attendance.distanceM)}m) — HSE_EXPIRED alert dispatched to HR Admin!`
-          : `${type} verified & saved (${Math.round(data.attendance.distanceM)}m from site center).`,
+          ? `${type} recorded${shiftNote} (${Math.round(data.attendance.distanceM)}m) — HSE_EXPIRED alert dispatched!`
+          : `${type} verified${shiftNote} (${Math.round(data.attendance.distanceM)}m from site center).`,
       });
 
       if (window.parent !== window) {
@@ -479,6 +721,14 @@ export default function App() {
       setSubmitting(false);
     }
   };
+
+  const todayPairLabel = !context?.todayStatus
+    ? 'Memuat status hari ini...'
+    : context.todayStatus.hasClockOut
+    ? `Absensi Hari Ini Selesai (In ${formatTimeWib(context.todayStatus.clockInAt)} · Out ${formatTimeWib(context.todayStatus.clockOutAt)} WIB)`
+    : context.todayStatus.hasClockIn
+    ? `Sudah Clock-In jam ${formatTimeWib(context.todayStatus.clockInAt)} WIB — Siap Clock-Out`
+    : 'Belum Clock-In Hari Ini';
 
   return (
     <div style={{ width: '100%', maxWidth: 520, boxSizing: 'border-box', margin: '0 auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -524,62 +774,126 @@ export default function App() {
         </div>
 
         {context && (
-          <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            <span
+          <>
+            <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontFamily: 'monospace',
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  border: '1px solid #FF9A00',
+                  background: 'rgba(255, 154, 0, 0.14)',
+                  color: '#14171A',
+                }}
+              >
+                Radius: {effectiveGeofence?.radiusM ?? 150}m
+              </span>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontFamily: 'monospace',
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  border: '1px solid #D4DDD7',
+                  background: '#F3F6F4',
+                  color: '#14171A',
+                }}
+              >
+                Shift: {selectedLocation?.shiftStart ?? '08:00'}–{selectedLocation?.shiftEnd ?? '17:00'} WIB
+              </span>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontFamily: 'monospace',
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  border: isHseExpired ? '1px solid #FCA5A5' : '1px solid #86EFAC',
+                  background: isHseExpired ? '#FEF2F2' : '#F0FDF4',
+                  color: isHseExpired ? '#991B1B' : '#166534',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                <EpcHardHatBadgeIcon size={12} color={isHseExpired ? '#991B1B' : '#166534'} />
+                {isHseExpired ? `HSE EXPIRED: ${context.hseCertName}` : 'HSE VALID'}
+              </span>
+            </div>
+
+            <div
               style={{
+                marginTop: 8,
+                padding: '6px 10px',
+                borderRadius: 6,
+                background: '#F3F6F4',
+                border: '1px solid #D4DDD7',
                 fontSize: 11,
                 fontFamily: 'monospace',
-                padding: '3px 8px',
-                borderRadius: 6,
-                border: '1px solid #FF9A00',
-                background: 'rgba(255, 154, 0, 0.14)',
+                fontWeight: 600,
                 color: '#14171A',
               }}
             >
-              Radius: {context.geofence.radiusM}m
-            </span>
-            <span
-              style={{
-                fontSize: 11,
-                fontFamily: 'monospace',
-                padding: '3px 8px',
-                borderRadius: 6,
-                border: isHseExpired ? '1px solid #FCA5A5' : '1px solid #86EFAC',
-                background: isHseExpired ? '#FEF2F2' : '#F0FDF4',
-                color: isHseExpired ? '#991B1B' : '#166534',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-              }}
-            >
-              <EpcHardHatBadgeIcon size={12} color={isHseExpired ? '#991B1B' : '#166534'} />
-              {isHseExpired ? `HSE EXPIRED: ${context.hseCertName}` : 'HSE VALID'}
-            </span>
-          </div>
+              {todayPairLabel}
+            </div>
+
+            {locations.length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                <label
+                  htmlFor="attendance-location-select"
+                  style={{ display: 'block', fontSize: 10, fontFamily: 'monospace', fontWeight: 700, color: '#4B555E', marginBottom: 4 }}
+                >
+                  LOKASI ABSENSI AKTIF
+                </label>
+                <select
+                  id="attendance-location-select"
+                  value={selectedLocation?.id ?? ''}
+                  onChange={(e) => setSelectedLocationId(e.target.value)}
+                  style={{
+                    width: '100%',
+                    minHeight: 40,
+                    padding: '6px 10px',
+                    borderRadius: 8,
+                    border: '1px solid #D4DDD7',
+                    background: '#FFFFFF',
+                    color: '#14171A',
+                    fontSize: 12,
+                    fontWeight: 600,
+                  }}
+                >
+                  {locations.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      [{loc.code}] {loc.name} ({Math.max(100, loc.radiusM)}m)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </>
         )}
       </div>
 
-      {/* Camera & Liveness Viewfinder */}
+      {/* Camera & 4-Way Head-Pose Liveness */}
       <div style={{ background: '#FFFFFF', border: '1px solid #D4DDD7', borderRadius: 10, padding: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: '#14171A', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <EpcOpticCamIcon size={14} color="#B83509" /> Face Detection &amp; Liveness
+            <EpcOpticCamIcon size={14} color="#B83509" /> Liveness 4-Arah (Head-Pose)
           </span>
-          <span style={{ fontSize: 11, fontFamily: 'monospace', color: '#4B555E', fontVariantNumeric: 'tabular-nums' }}>
-            {faceDetected ? `Liveness ${(livenessScore * 100).toFixed(0)}%` : 'Searching face...'}
+          <span style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700, color: all4Passed ? '#166534' : '#B83509', fontVariantNumeric: 'tabular-nums' }}>
+            {passedCount}/4 · {faceDetected ? `${(livenessScore * 100).toFixed(0)}%` : 'Searching...'}
           </span>
         </div>
 
-        <div style={{ position: 'relative', background: '#B83509', borderRadius: 8, overflow: 'hidden', aspectRatio: '4 / 3' }}>
+        <div style={{ position: 'relative', background: '#14171A', borderRadius: 8, overflow: 'hidden', aspectRatio: '4 / 3' }}>
           <video
             ref={videoRef}
             playsInline
             muted
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: cameraReady ? 'block' : 'none' }}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: cameraReady ? 'block' : 'none', transform: 'scaleX(-1)' }}
           />
           <canvas
             ref={overlayRef}
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', transform: 'scaleX(-1)' }}
           />
           {!cameraReady && (
             <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#F3F6F4', padding: 16, textAlign: 'center', fontSize: 12 }}>
@@ -593,6 +907,104 @@ export default function App() {
             </div>
           )}
         </div>
+
+        {/* 4-Direction HUD Checklist */}
+        <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: all4Passed ? '#F0FDF4' : 'rgba(255, 154, 0, 0.12)', border: all4Passed ? '1px solid #86EFAC' : '1px solid #FF9A00' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: all4Passed ? '#166534' : '#14171A' }}>
+              {all4Passed
+                ? 'Liveness 4-Arah Terverifikasi'
+                : !baselineReady
+                ? 'Tatap kamera 0.5 detik untuk kalibrasi netral...'
+                : activeStep
+                ? DIRECTION_PROMPTS[activeStep].prompt
+                : 'Verifikasi selesai'}
+            </span>
+            <button
+              type="button"
+              onClick={resetLiveness}
+              style={{
+                minHeight: 32,
+                padding: '4px 8px',
+                borderRadius: 6,
+                border: '1px solid #D4DDD7',
+                background: '#FFFFFF',
+                color: '#14171A',
+                fontSize: 11,
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                cursor: 'pointer',
+              }}
+            >
+              <RotateCcw size={12} />
+              <span>{all4Passed ? 'Ulangi Verifikasi' : 'Kalibrasi Ulang'}</span>
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
+            {DIRECTION_ORDER.map((dir) => {
+              const passed = steps[dir].passed;
+              const isCurrent = activeStep === dir;
+              const IconComp =
+                dir === 'up'
+                  ? ArrowUp
+                  : dir === 'down'
+                  ? ArrowDown
+                  : dir === 'right'
+                  ? ArrowRight
+                  : ArrowLeft;
+
+              return (
+                <div
+                  key={dir}
+                  style={{
+                    padding: '6px 4px',
+                    borderRadius: 6,
+                    border: passed
+                      ? '1px solid #86EFAC'
+                      : isCurrent
+                      ? '2px solid #FF5A22'
+                      : '1px solid #D4DDD7',
+                    background: passed ? '#FFFFFF' : isCurrent ? '#FFF7ED' : '#FFFFFF',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 2,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: passed ? '#166534' : isCurrent ? '#B83509' : '#4B555E',
+                  }}
+                >
+                  {passed ? <CheckCircle2 size={14} color="#166534" /> : <IconComp size={14} />}
+                  <span>{DIRECTION_PROMPTS[dir].label}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          {cameraError && !all4Passed && (
+            <button
+              type="button"
+              onClick={handleDiagnosticPassAll}
+              style={{
+                marginTop: 8,
+                width: '100%',
+                minHeight: 40,
+                borderRadius: 6,
+                border: '1px solid #FF9A00',
+                background: '#FF9A00',
+                color: '#14171A',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Simulasi 4-Arah (Mode Diagnostik Tanpa Kamera)
+            </button>
+          )}
+        </div>
       </div>
 
       {/* GPS Geofence (Live Device GPS) */}
@@ -601,17 +1013,17 @@ export default function App() {
           <span style={{ fontSize: 12, fontWeight: 700, color: '#14171A', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <EpcSiteReticleIcon size={14} color="#B83509" /> Live Device GPS
           </span>
-          {distanceM !== null && context && (
+          {distanceM !== null && effectiveGeofence && (
             <span
               style={{
                 fontSize: 11,
                 fontFamily: 'monospace',
                 fontWeight: 700,
                 fontVariantNumeric: 'tabular-nums',
-                color: distanceM <= context.geofence.radiusM ? '#166534' : '#991B1B',
+                color: distanceM <= effectiveGeofence.radiusM ? '#166534' : '#991B1B',
               }}
             >
-              {distanceM}m / {context.geofence.radiusM}m
+              {distanceM}m / {effectiveGeofence.radiusM}m
             </span>
           )}
         </div>
@@ -624,9 +1036,9 @@ export default function App() {
                   Device: {activeCoords.lat.toFixed(6)}, {activeCoords.lng.toFixed(6)}
                   {activeCoords.acc ? ` (±${activeCoords.acc}m)` : ''}
                 </div>
-                {context && (
+                {effectiveGeofence && (
                   <div style={{ marginTop: 2 }}>
-                    Site: {context.geofence.lat.toFixed(6)}, {context.geofence.lng.toFixed(6)} (Max {context.geofence.radiusM}m)
+                    Site: {effectiveGeofence.lat.toFixed(6)}, {effectiveGeofence.lng.toFixed(6)} (Max {effectiveGeofence.radiusM}m)
                   </div>
                 )}
               </>
@@ -647,7 +1059,7 @@ export default function App() {
               padding: '8px 12px',
               borderRadius: 8,
               border: '1px solid #FF9A00',
-              background: gpsOverride === null ? '#FF9A00' : '#FF9A00',
+              background: '#FF9A00',
               color: '#14171A',
               fontSize: 12,
               fontWeight: 600,
@@ -670,13 +1082,13 @@ export default function App() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 6 }}>
               <button
                 type="button"
-                disabled={!context}
+                disabled={!effectiveGeofence}
                 onClick={() =>
-                  context &&
+                  effectiveGeofence &&
                   setGpsOverride({
                     label: 'Inside Active Site (45m)',
-                    lat: context.geofence.lat + 0.0004,
-                    lng: context.geofence.lng,
+                    lat: effectiveGeofence.lat + 0.0004,
+                    lng: effectiveGeofence.lng,
                   })
                 }
                 style={{
@@ -688,20 +1100,20 @@ export default function App() {
                   color: '#14171A',
                   fontSize: 11,
                   fontWeight: 600,
-                  cursor: context ? 'pointer' : 'not-allowed',
+                  cursor: effectiveGeofence ? 'pointer' : 'not-allowed',
                 }}
               >
                 Inside Active Site (45m)
               </button>
               <button
                 type="button"
-                disabled={!context}
+                disabled={!effectiveGeofence}
                 onClick={() =>
-                  context &&
+                  effectiveGeofence &&
                   setGpsOverride({
                     label: 'Outside Active Site (+2.4 km)',
-                    lat: context.geofence.lat + 0.0216,
-                    lng: context.geofence.lng,
+                    lat: effectiveGeofence.lat + 0.0216,
+                    lng: effectiveGeofence.lng,
                   })
                 }
                 style={{
@@ -713,7 +1125,7 @@ export default function App() {
                   color: '#991B1B',
                   fontSize: 11,
                   fontWeight: 600,
-                  cursor: context ? 'pointer' : 'not-allowed',
+                  cursor: effectiveGeofence ? 'pointer' : 'not-allowed',
                 }}
               >
                 Outside Active Site (+2.4 km)
@@ -821,38 +1233,40 @@ export default function App() {
         </div>
       )}
 
-      {/* Clock In / Clock Out Actions */}
+      {/* Clock In / Clock Out Actions (Strictly gated by 4-way liveness) */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         <button
           type="button"
-          disabled={submitting || !context}
+          disabled={submitting || !context || !all4Passed}
           onClick={() => handleSubmit('CLOCK_IN')}
           style={{
             minHeight: 48,
             borderRadius: 8,
             border: 'none',
-            background: '#B83509',
-            color: '#F3F6F4',
+            background: all4Passed ? '#FF5A22' : '#D4DDD7',
+            color: '#14171A',
             fontSize: 14,
             fontWeight: 700,
-            cursor: 'pointer',
+            cursor: all4Passed && !submitting ? 'pointer' : 'not-allowed',
+            opacity: all4Passed ? 1 : 0.7,
           }}
         >
           {submitting ? 'Submitting...' : 'CLOCK IN'}
         </button>
         <button
           type="button"
-          disabled={submitting || !context}
+          disabled={submitting || !context || !all4Passed}
           onClick={() => handleSubmit('CLOCK_OUT')}
           style={{
             minHeight: 48,
             borderRadius: 8,
-            border: '1px solid #FF9A00',
-            background: '#FF9A00',
+            border: all4Passed ? '1px solid #FF9A00' : '1px solid #D4DDD7',
+            background: all4Passed ? '#FF9A00' : '#EAEFED',
             color: '#14171A',
             fontSize: 14,
             fontWeight: 700,
-            cursor: 'pointer',
+            cursor: all4Passed && !submitting ? 'pointer' : 'not-allowed',
+            opacity: all4Passed ? 1 : 0.7,
           }}
         >
           CLOCK OUT

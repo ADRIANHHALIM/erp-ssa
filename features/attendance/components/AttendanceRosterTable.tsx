@@ -106,9 +106,42 @@ export function AttendanceRosterTable({
                 </Td>
                 <Td>
                   {row.hasCheckedIn ? (
-                    <Badge variant="success">
-                      <CheckCircle2 size={11} aria-hidden="true" /> Sudah Absen
-                    </Badge>
+                    <div className="space-y-1">
+                      <Badge variant="success">
+                        <CheckCircle2 size={11} aria-hidden="true" /> Sudah Absen
+                      </Badge>
+                      {row.latestLog?.shiftStatus && (
+                        <div>
+                          <Badge
+                            variant={
+                              row.latestLog.shiftStatus === 'LATE' ||
+                              row.latestLog.shiftStatus === 'EARLY_OUT'
+                                ? 'warning'
+                                : row.latestLog.shiftStatus === 'OVERTIME'
+                                ? 'lemon'
+                                : 'sage'
+                            }
+                          >
+                            {row.latestLog.shiftStatus === 'LATE'
+                              ? `LATE (${row.latestLog.lateMinutes ?? 0}m)`
+                              : row.latestLog.shiftStatus === 'OVERTIME'
+                              ? `OVERTIME (${row.latestLog.overtimeMinutes ?? 0}m)`
+                              : row.latestLog.shiftStatus}
+                          </Badge>
+                        </div>
+                      )}
+                      {row.latestLog?.anomalyFlags && row.latestLog.anomalyFlags.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {row.latestLog.anomalyFlags
+                            .filter((f) => f !== 'HSE_EXPIRED')
+                            .map((flag) => (
+                              <Badge key={flag} variant="danger">
+                                {flag}
+                              </Badge>
+                            ))}
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <Badge variant="warning">
                       <Clock size={11} aria-hidden="true" /> Belum Absen

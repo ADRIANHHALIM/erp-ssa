@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
-import { RefreshCw } from 'lucide-react';
+import { FileEdit, RefreshCw } from 'lucide-react';
 import { useERP } from '@/lib/erpContext';
 import {
   Alert,
@@ -13,7 +13,12 @@ import {
   Select,
 } from '@/components/ui';
 import { AttendanceIframeHost } from './components/AttendanceIframeHost';
-import { AbsenceLogRow, PersonalAbsenceHistory } from './components/PersonalAbsenceHistory';
+import {
+  AbsenceLogRow,
+  PersonalAbsenceHistory,
+  PersonalRecapSummary,
+} from './components/PersonalAbsenceHistory';
+import { CorrectionRequestModal } from './components/CorrectionRequestModal';
 
 interface EmployeeOption {
   id: string;
@@ -28,11 +33,13 @@ export function AbsencePage() {
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
   const [logs, setLogs] = useState<AbsenceLogRow[]>([]);
+  const [personalRecap, setPersonalRecap] = useState<PersonalRecapSummary | null>(null);
   const [loadingLogs, setLoadingLogs] = useState(true);
   const [logsError, setLogsError] = useState<string | null>(null);
   const [embedError, setEmbedError] = useState<string | null>(null);
   const [iframeReady, setIframeReady] = useState(false);
-  const [iframeHeight, setIframeHeight] = useState<number>(740);
+  const [iframeHeight, setIframeHeight] = useState<number>(840);
+  const [correctionOpen, setCorrectionOpen] = useState(false);
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
@@ -46,16 +53,30 @@ export function AbsencePage() {
       if (activeProjectId) {
         params.set('projectId', activeProjectId);
       }
-      const res = await fetch(`/api/attendance/logs?${params.toString()}`, {
-        credentials: 'include',
-      });
-      if (!res.ok) {
-        const errBody = await res.json().catch(() => ({}));
+      const [logsRes, recapRes] = await Promise.all([
+        fetch(`/api/attendance/logs?${params.toString()}`, { credentials: 'include' }),
+        fetch('/api/attendance/recap?scope=self', { credentials: 'include' }),
+      ]);
+      if (!logsRes.ok) {
+        const errBody = await logsRes.json().catch(() => ({}));
         setLogsError(errBody.error ?? 'Gagal memuat riwayat absensi pribadi.');
         return;
       }
-      const data = await res.json();
+      const data = await logsRes.json();
       setLogs(data.logs ?? []);
+
+      if (recapRes.ok) {
+        const recapData = await recapRes.json();
+        const firstRow = recapData.rows?.[0];
+        if (firstRow) {
+          setPersonalRecap({
+            presentDays: firstRow.presentDays,
+            lateDays: firstRow.lateDays,
+            overtimeHours: firstRow.overtimeHours,
+            absentDays: firstRow.absentDays,
+          });
+        }
+      }
     } catch {
       setLogsError('Koneksi terputus saat memuat riwayat absensi.');
     } finally {
@@ -135,8 +156,9 @@ export function AbsencePage() {
       } else if (msg.type === 'SSA_ATTENDANCE_SUBMITTED') {
         showToast('Absensi berhasil direkam');
         void loadLogs();
+        void mintAndSendContext('SSA_PROJECT_CHANGED');
       } else if (msg.type === 'SSA_IFRAME_HEIGHT' && typeof msg.height === 'number') {
-        const clamped = Math.min(1200, Math.max(560, Math.ceil(msg.height)));
+        const clamped = Math.min(1300, Math.max(640, Math.ceil(msg.height)));
         setIframeHeight(clamped);
       }
     };
@@ -175,6 +197,11 @@ export function AbsencePage() {
                 ))}
               </Select>
             )}
+
+            <Button variant="secondary" onClick={() => setCorrectionOpen(true)}>
+              <FileEdit size={15} aria-hidden="true" />
+              <span>Ajukan Koreksi / Klaim Lembur</span>
+            </Button>
 
             {isHrAdmin && (
               <Link href="/dashboard/attendance">
@@ -220,8 +247,16 @@ export function AbsencePage() {
           logs={logs}
           loadingLogs={loadingLogs}
           activeProjectCode={activeProject?.code}
+          personalRecap={personalRecap}
         />
       </div>
+
+      <CorrectionRequestModal
+        open={correctionOpen}
+        onClose={() => setCorrectionOpen(false)}
+        activeProjectId={activeProjectId ?? undefined}
+        onSubmitted={() => showToast('Pengajuan koreksi dikirim ke HR Admin')}
+      />
     </div>
   );
 }

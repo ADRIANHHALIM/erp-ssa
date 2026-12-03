@@ -50,9 +50,11 @@ model User {
   prsApproved           PurchaseRequest[]    @relation("PrApprovedBy")
   leavesReviewed        LeaveRequest[]       @relation("LeaveReviewedBy")
   leavesSubmitted       LeaveRequest[]       @relation("LeaveSubmittedBy")
-  emailsSent            EmailDispatchLog[]   @relation("EmailSentBy")
-  payrollsCreated       PayrollRun[]         @relation("PayrollCreatedBy")
-  aiTasksReviewed       AiApprovalTask[]     @relation("AiTaskReviewedBy")
+  emailsSent            EmailDispatchLog[]     @relation("EmailSentBy")
+  payrollsCreated       PayrollRun[]           @relation("PayrollCreatedBy")
+  aiTasksReviewed       AiApprovalTask[]       @relation("AiTaskReviewedBy")
+  locationsCreated      AttendanceLocation[]   @relation("LocationCreatedBy")
+  correctionsReviewed   AttendanceCorrection[] @relation("CorrectionReviewedBy")
   auditLogs             AuditLog[]           @relation("AuditActor")
   notificationsReceived Notification[]       @relation("NotificationTargetUser")
   notificationsSent     Notification[]       @relation("NotificationSender")
@@ -130,16 +132,18 @@ model Project {
   siteAddress     String   @db.Text
   siteLat         Decimal  @db.Decimal(10, 7)
   siteLng         Decimal  @db.Decimal(10, 7)
-  geofenceRadiusM Int      @default(100)
+  geofenceRadiusM Int      @default(150)
   status          String   @default("ACTIVE") @db.VarChar(40)
   createdAt       DateTime @default(now())
 
-  region           Region            @relation(fields: [regionId], references: [id])
-  boqHeaders       BoqHeader[]
-  purchaseRequests PurchaseRequest[]
-  employees        Employee[]
-  attendanceLogs   AttendanceLog[]
-  leaveRequests    LeaveRequest[]
+  region                Region                 @relation(fields: [regionId], references: [id])
+  boqHeaders            BoqHeader[]
+  purchaseRequests      PurchaseRequest[]
+  employees             Employee[]
+  attendanceLogs        AttendanceLog[]
+  attendanceLocations   AttendanceLocation[]
+  attendanceCorrections AttendanceCorrection[]
+  leaveRequests         LeaveRequest[]
   webhookOutboxes  WebhookOutbox[]
   aiApprovalTasks  AiApprovalTask[]
   auditLogs        AuditLog[]
@@ -364,34 +368,96 @@ model Employee {
   phone             String?   @db.VarChar(30)
   bankAccount       String?   @db.VarChar(100)
 
-  user            User?           @relation(fields: [userId], references: [id])
-  assignedProject Project?        @relation(fields: [assignedProjectId], references: [id])
-  attendanceLogs  AttendanceLog[]
-  leaveRequests   LeaveRequest[]
-  payslips        Payslip[]
+  user                  User?                  @relation(fields: [userId], references: [id])
+  assignedProject       Project?               @relation(fields: [assignedProjectId], references: [id])
+  attendanceLogs        AttendanceLog[]
+  attendanceCorrections AttendanceCorrection[]
+  leaveRequests         LeaveRequest[]
+  payslips              Payslip[]
 
   @@map("employees")
   @@schema("hr")
 }
 
-model AttendanceLog {
-  id              String         @id @default(uuid())
-  employeeId      String
-  projectId       String
-  type            AttendanceType
-  lat             Decimal        @db.Decimal(10, 7)
-  lng             Decimal        @db.Decimal(10, 7)
-  distanceM       Decimal        @db.Decimal(10, 2)
-  withinGeofence  Boolean
-  livenessScore   Decimal        @db.Decimal(5, 2)
-  hseWarning      Boolean        @default(false)
-  photoUrl        String?        @db.VarChar(500)
-  serverTimestamp DateTime       @default(now())
+model AttendanceLocation {
+  id             String   @id @default(uuid())
+  code           String   @unique @db.VarChar(60)
+  name           String   @db.VarChar(200)
+  address        String?  @db.Text
+  projectId      String?
+  latitude       Float
+  longitude      Float
+  radiusM        Int      @default(150)
+  shiftStart     String   @default("08:00") @db.VarChar(10)
+  shiftEnd       String   @default("17:00") @db.VarChar(10)
+  lateToleranceM Int      @default(15)
+  isActive       Boolean  @default(true)
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project               Project?               @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdBy             User?                  @relation("LocationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  attendanceLogs        AttendanceLog[]
+  attendanceCorrections AttendanceCorrection[]
+
+  @@map("attendance_locations")
+  @@schema("hr")
+}
+
+model AttendanceLog {
+  id                 String         @id @default(uuid())
+  employeeId         String
+  projectId          String
+  locationId         String?
+  locationName       String?        @db.VarChar(200)
+  type               AttendanceType
+  lat                Decimal        @db.Decimal(10, 7)
+  lng                Decimal        @db.Decimal(10, 7)
+  distanceM          Decimal        @db.Decimal(10, 2)
+  gpsAccuracyM       Float?
+  withinGeofence     Boolean
+  livenessScore      Decimal        @db.Decimal(5, 2)
+  livenessDirections Json?
+  shiftStatus        String         @default("ON_TIME") @db.VarChar(30)
+  lateMinutes        Int            @default(0)
+  overtimeMinutes    Int            @default(0)
+  anomalyFlags       String[]       @default([])
+  hseWarning         Boolean        @default(false)
+  photoUrl           String?        @db.VarChar(500)
+  serverTimestamp    DateTime       @default(now())
+
+  employee Employee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  project  Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  location AttendanceLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
 
   @@map("attendance_logs")
+  @@schema("hr")
+}
+
+model AttendanceCorrection {
+  id                       String    @id @default(uuid())
+  employeeId               String
+  projectId                String?
+  locationId               String?
+  workDate                 DateTime
+  correctionType           String    @db.VarChar(40)
+  requestedClockIn         DateTime?
+  requestedClockOut        DateTime?
+  requestedOvertimeMinutes Int       @default(0)
+  reason                   String    @db.Text
+  status                   String    @default("PENDING") @db.VarChar(30)
+  reviewedById             String?
+  reviewedAt               DateTime?
+  reviewNotes              String?   @db.Text
+  createdAt                DateTime  @default(now())
+
+  employee   Employee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  project    Project?            @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  location   AttendanceLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  reviewedBy User?               @relation("CorrectionReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@map("attendance_corrections")
   @@schema("hr")
 }
 
@@ -441,15 +507,23 @@ model PayrollRun {
 }
 
 model Payslip {
-  id             String         @id @default(uuid())
-  payrollRunId   String
-  employeeId     String
-  grossSalary    Decimal        @db.Decimal(14, 2)
-  deductions     Decimal        @db.Decimal(14, 2)
-  netSalary      Decimal        @db.Decimal(14, 2)
-  pdfUrl         String?        @db.VarChar(500)
-  dispatchStatus DispatchStatus @default(PENDING)
-  dispatchedAt   DateTime?
+  id                  String         @id @default(uuid())
+  payrollRunId        String
+  employeeId          String
+  grossSalary         Decimal        @db.Decimal(14, 2)
+  deductions          Decimal        @db.Decimal(14, 2)
+  netSalary           Decimal        @db.Decimal(14, 2)
+  presentDays         Int            @default(0)
+  lateDays            Int            @default(0)
+  absentDays          Int            @default(0)
+  approvedLeaveDays   Int            @default(0)
+  overtimeHours       Float          @default(0)
+  attendanceAllowance Decimal        @default(0) @db.Decimal(14, 2)
+  overtimePay         Decimal        @default(0) @db.Decimal(14, 2)
+  attendanceDeduction Decimal        @default(0) @db.Decimal(14, 2)
+  pdfUrl              String?        @db.VarChar(500)
+  dispatchStatus      DispatchStatus @default(PENDING)
+  dispatchedAt        DateTime?
 
   payrollRun PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
   employee   Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
