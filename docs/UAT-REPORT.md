@@ -1,8 +1,8 @@
 # PT SSA EPC Portal — Full 10-Module E2E UAT Report
 
-- **Executed At:** 2026-12-03T14:26:05.514Z
-- **Target URL:** http://127.0.0.1:3108
-- **Summary:** **26/26 PASS** (0 FAIL)
+- **Executed At:** 2026-12-03T17:14:31.604Z
+- **Target URL:** http://127.0.0.1:3109
+- **Summary:** **30/30 PASS** (0 FAIL)
 
 ## 4-Site EPC Simulation Matrix
 
@@ -27,19 +27,23 @@
 | M3 Multi-Division BoQ | ENG_ELECTRICAL inline rate edit sets isManuallyEdited & submits section | **PASS** | Section already SUBMITTED (locked 409 verified) |
 | M3 Multi-Division BoQ | HR_ADMIN sends section reminder & creates target notification | **PASS** | Reminder dispatched and notification readable |
 | M3 Multi-Division BoQ | PRJ-003 AI Price Audit creates SSA BoQ Price Auditor task | **PASS** | BoQ AI audit triggered for PRJ-SSA-2026-003 |
-| M3 Multi-Division BoQ | PRJ-001 Master BoQ PDF export returns valid %PDF- bytes | **PASS** | Master BoQ PDF valid (13463 bytes) |
-| M5 Suppliers | PROCUREMENT registers a new EPC supplier | **PASS** | Registered SUP-UAT-64759 |
+| M3 Multi-Division BoQ | PRJ-001 Master BoQ PDF export returns valid %PDF- bytes | **PASS** | Master BoQ PDF valid (13927 bytes) |
+| M5 Suppliers | PROCUREMENT registers a new EPC supplier | **PASS** | Registered SUP-UAT-69530 |
 | M4 Procurement & DOA | DOA Enforcement: >=500M requires DIRECTOR (HR_ADMIN gets 403), <500M allows HR_ADMIN | **PASS** | PR-101 (403 HR / 200 Director) & PR-102 (200 HR_ADMIN) verified |
 | M6 Attendance Monitor | RBAC: Non-HR (ENG_CIVIL) receives 403 on GET /api/attendance/monitor | **PASS** | HTTP 403 enforced for non-HR role |
-| M6 Attendance Monitor | HR_ADMIN fetches cross-division monitor across all 4 sites | **PASS** | 6/52 present across 10 divisions |
+| M6 Attendance Monitor | HR_ADMIN fetches cross-division monitor across all 4 sites | **PASS** | 5/52 present across 10 divisions |
 | M7 Absence 4-Site GPS | All 4 sites validate geofence (wrong-site 422, low-liveness 422, valid 200) | **PASS** | 4/4 sites passed wrong-site 422, incomplete 4-way liveness 422, and check-in/pairing |
 | M7 Absence 4-Site GPS | Expired HSE worker (Agus Pratama) triggers hseWarning, duplicate 409, and scope=self | **PASS** | HSE_EXPIRED warning, duplicate CLOCK_IN 409, & scope=self strictly isolated |
-| M7 Photo Storage & RBAC | CLOCK_OUT offloads JPEG to /api/attendance/photos/... with 401/403/200 & traversal guard | **PASS** | Stored at /api/attendance/photos/attendance/PRJ-SSA-2026-002/2026-12/1796307964977-SSA-2024-089-ae7ba4de0a2f.jpg; 401/403/200 (FF D8 FF) & traversal 400 verified |
-| M6 HR Locations & 100m Rule | POST /api/attendance/locations enforces radiusM >= 100 & HR_ADMIN RBAC | **PASS** | RBAC 403, radiusM=50 -> 400, and LOC-UAT-65023 (120m) -> 201 verified |
+| M7 Photo Storage & RBAC | CLOCK_OUT offloads JPEG to /api/attendance/photos/... with 401/403/200 & traversal guard | **PASS** | Stored at /api/attendance/photos/attendance/PRJ-SSA-2026-002/2026-12/1796318069734-SSA-2024-089-b19ffc04ffdc.jpg; 401/403/200 (FF D8 FF) & traversal 400 verified |
+| M6 HR Locations & 100m Rule | POST /api/attendance/locations enforces radiusM >= 100 & HR_ADMIN RBAC | **PASS** | RBAC 403, radiusM=50 -> 400, and LOC-UAT-69769 (120m) -> 201 verified |
 | M7 Corrections & Recap CSV | Worker submits correction -> HR approves -> Monthly Recap & CSV verified | **PASS** | Correction approved, 52 recap rows & CSV export verified |
-| M8 Employees & HSE | GET /api/hr/employees exposes VALID, EXPIRING_SOON, EXPIRED & HRD Doc -> Duplicate 409 -> Approve + PDF | **PASS** | HSE (VALID/EXPIRED/EXPIRING_SOON), dup 409, STG/SSA/2026/12/6E1F, PDF (2697B), email=SIMULATED_LOCAL |
+| M8 Employees & HSE | GET /api/hr/employees exposes VALID, EXPIRING_SOON, EXPIRED & HRD Doc -> Duplicate 409 -> Approve + PDF | **PASS** | HSE (VALID/EXPIRED/EXPIRING_SOON), dup 409, STG/SSA/2026/12/C541, PDF (2697B), email=SIMULATED_LOCAL |
 | M12 52-User & Personal Finance | 52+ employees, 3-role my-summary YTD, expense RBAC (403/200), & Oct 2026 history photo RBAC | **PASS** | 52 employees, 3-role YTD finance, expense RBAC, & Oct 2026 photo 200/403 verified |
 | M13 Biometric 1:1, Nonce, HSE Block & Holidays | Randomized sequence/nonce replay (422), 1:1 face match & reset, BLOCK_CHECK_IN (422), & PublicHoliday recap | **PASS** | Randomized sequence/nonce 422, 1:1 face enroll/match/mismatch/reset, HSE BLOCK_CHECK_IN 422, & PublicHoliday recap verified |
 | M9 Payroll & Slips | Payroll run generates attendance-linked payslips, valid PDF, and dispatches slips | **PASS** | 52 payslips generated, PDF valid (2535B), dispatched |
 | M10 Webhook & AI Audit | Callback rejects invalid HMAC (401) and stale timestamp (401) | **PASS** | Invalid HMAC (401) & stale >5m timestamp (401) rejected |
 | M10 Webhook & AI Audit | GET /api/audit lists AI tasks, Email Dispatch Log & HITL decision updates task | **PASS** | 50 AI tasks & 60 email dispatch logs verified |
+| M14 Enterprise BoQ | RAB recapitulation & PATCH /api/boq/[id]/rab-rates updates OHP/Contingency/PPN | **PASS** | RAB OHP/Cont/PPN updated & verified (Grand Total Inc. PPN: Rp 12.917.557.997) |
+| M14 Enterprise BoQ | Excel template, dry-run import (formula sanitization), and multi-sheet RAB export | **PASS** | Template (19937B), Dry-Run sanitized ("SUM(1+1) Pekerjaan Uji Formula"), Export (5 sheets) |
+| M14 Enterprise BoQ | GET /api/boq/[id]/revisions returns Rev.0 snapshot & live items for diff | **PASS** | 3 revision snapshot(s) verified (Rev.0 (Initial Submission)) |
+| M14 Enterprise BoQ | Partial MTO-to-PR enforces remaining quantity cap (400 over-budget) and creates partial PR | **PASS** | Over-budget rejected (400), partial PR PR-SSA-2026-105 created |

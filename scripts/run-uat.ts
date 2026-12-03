@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import * as XLSX from 'xlsx';
 
 const BASE_URL = (process.env.UAT_BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
 const DEMO_PASSWORD = process.env.UAT_PASSWORD || 'SsaDemo2026!';
@@ -1011,6 +1012,191 @@ async function main() {
       assert(decRes.status === 200, `AI task decision failed: ${decRes.status}`);
     }
     return `${aiTasks.length} AI tasks & ${emailLogs.length} email dispatch logs verified`;
+  });
+
+  // 14. Enterprise BoQ RAB, Excel, Revision Diffs & Partial MTO PR
+  await runCase('M14 Enterprise BoQ', 'RAB recapitulation & PATCH /api/boq/[id]/rab-rates updates OHP/Contingency/PPN', async () => {
+    const boqListRes = await apiCall('ESTIMATOR', 'GET', '/api/boq');
+    assert(boqListRes.status === 200, `GET /api/boq failed: ${boqListRes.status}`);
+    const boqs = (boqListRes.data.boqs as Array<{
+      id: string;
+      status: string;
+      grandTotal: number;
+      grandTotalWithTax: number;
+      rabSummary: { ohpPercent: number; contingencyPercent: number; ppnPercent: number; grandTotalWithTax: number };
+    }>) ?? [];
+    const draftBoq = boqs.find((b) => b.status === 'DRAFT' || b.status === 'AI_AUDITED');
+    assert(Boolean(draftBoq), 'Expected at least 1 DRAFT/AI_AUDITED BoQ for RAB test');
+
+    const orig = draftBoq!.rabSummary;
+    const updRes = await apiCall('ESTIMATOR', 'PATCH', `/api/boq/${draftBoq!.id}/rab-rates`, {
+      ohpPercent: 12,
+      contingencyPercent: 6,
+      ppnPercent: 11,
+    });
+    assert(updRes.status === 200, `PATCH rab-rates failed: ${updRes.status}`);
+    const updatedBoq = updRes.data.boq as typeof draftBoq;
+    assert(
+      updatedBoq!.rabSummary.ohpPercent === 12 &&
+        updatedBoq!.grandTotalWithTax > updatedBoq!.grandTotal,
+      'Expected updated OHP 12% and grandTotalWithTax > grandTotal'
+    );
+
+    const restoreRes = await apiCall('ESTIMATOR', 'PATCH', `/api/boq/${draftBoq!.id}/rab-rates`, {
+      ohpPercent: orig.ohpPercent,
+      contingencyPercent: orig.contingencyPercent,
+      ppnPercent: orig.ppnPercent,
+    });
+    assert(restoreRes.status === 200, `Restore rab-rates failed: ${restoreRes.status}`);
+    return `RAB OHP/Cont/PPN updated & verified (Grand Total Inc. PPN: Rp ${updatedBoq!.grandTotalWithTax.toLocaleString('id-ID')})`;
+  });
+
+  await runCase('M14 Enterprise BoQ', 'Excel template, dry-run import (formula sanitization), and multi-sheet RAB export', async () => {
+    const boqListRes = await apiCall('ESTIMATOR', 'GET', '/api/boq');
+    const boqs = (boqListRes.data.boqs as Array<{
+      id: string;
+      status: string;
+      sections: Array<{ id: string; division: string; status: string }>;
+    }>) ?? [];
+    const draftBoq = boqs.find((b) =>
+      (b.status === 'DRAFT' || b.status === 'AI_AUDITED') &&
+      b.sections.some((s) => s.status === 'DRAFT' || s.status === 'NOT_STARTED' || s.status === 'REVISION_REQUESTED')
+    );
+    assert(Boolean(draftBoq), 'Expected a DRAFT BoQ with an editable section');
+    const editableSec = draftBoq!.sections.find(
+      (s) => s.status === 'DRAFT' || s.status === 'NOT_STARTED' || s.status === 'REVISION_REQUESTED'
+    )!;
+
+    const cookie = cookieJars.get('ESTIMATOR') ?? '';
+    const tplFetch = await fetch(`${BASE_URL}/api/boq/${draftBoq!.id}/excel/template?division=${editableSec.division}`, {
+      headers: { cookie },
+    });
+    const tplBytes = new Uint8Array(await tplFetch.arrayBuffer());
+    assert(tplFetch.status === 200 && tplBytes.byteLength > 1000, `Template download failed: ${tplFetch.status}`);
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['CatalogCode (Opsional)', 'Uraian Pekerjaan', 'Satuan', 'Volume', 'Material (Rp)', 'Upah (Rp)', 'Equipment (Rp)', 'Catatan'],
+      ['', '=SUM(1+1) Pekerjaan Uji Formula', 'ls', 2, 1000000, 500000, 250000, 'UAT DryRun'],
+    ]);
+    XLSX.utils.book_append_sheet(wb, ws, 'BoQ_Import_Template');
+    const xlsxBuf = Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+
+    const form = new FormData();
+    form.append('file', new Blob([xlsxBuf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'uat-import.xlsx');
+    form.append('sectionId', editableSec.id);
+    form.append('dryRun', 'true');
+
+    const impRes = await fetch(`${BASE_URL}/api/boq/${draftBoq!.id}/excel/import`, {
+      method: 'POST',
+      headers: { cookie },
+      body: form,
+    });
+    const impData = await impRes.json();
+    assert(impRes.status === 200 && impData.validCount === 1, `Dry-run import failed: ${impRes.status}`);
+    const sanitizedName = String(impData.previewRows[0].itemName);
+    assert(!sanitizedName.startsWith('='), `Formula injection not stripped: ${sanitizedName}`);
+
+    const expFetch = await fetch(`${BASE_URL}/api/boq/${draftBoq!.id}/excel/export`, {
+      headers: { cookie },
+    });
+    const expBytes = new Uint8Array(await expFetch.arrayBuffer());
+    assert(expFetch.status === 200 && expBytes.byteLength > 2000, `Excel export failed: ${expFetch.status}`);
+    const expWb = XLSX.read(Buffer.from(expBytes), { type: 'buffer' });
+    assert(expWb.SheetNames.includes('RAB_Rekapitulasi'), 'Exported workbook missing RAB_Rekapitulasi sheet');
+    return `Template (${tplBytes.byteLength}B), Dry-Run sanitized ("${sanitizedName}"), Export (${expWb.SheetNames.length} sheets)`;
+  });
+
+  await runCase('M14 Enterprise BoQ', 'GET /api/boq/[id]/revisions returns Rev.0 snapshot & live items for diff', async () => {
+    const boqListRes = await apiCall('ESTIMATOR', 'GET', '/api/boq');
+    const boqs = (boqListRes.data.boqs as Array<{
+      id: string;
+      project: { code: string };
+    }>) ?? [];
+    const morowali = boqs.find((b) => b.project.code === 'PRJ-SSA-2026-004') ?? boqs[0];
+    assert(Boolean(morowali), 'Expected Morowali BoQ');
+
+    const revRes = await apiCall('ESTIMATOR', 'GET', `/api/boq/${morowali!.id}/revisions`);
+    assert(revRes.status === 200, `GET revisions failed: ${revRes.status}`);
+    const snaps = (revRes.data.snapshots as Array<{ revisionNumber: number; label: string }>) ?? [];
+    assert(snaps.some((s) => s.revisionNumber === 0), 'Expected Rev.0 snapshot on Morowali BoQ');
+    return `${snaps.length} revision snapshot(s) verified (${snaps[0].label})`;
+  });
+
+  await runCase('M14 Enterprise BoQ', 'Partial MTO-to-PR enforces remaining quantity cap (400 over-budget) and creates partial PR', async () => {
+    const boqListRes = await apiCall('ESTIMATOR', 'GET', '/api/boq');
+    const boqs = (boqListRes.data.boqs as Array<{
+      id: string;
+      status: string;
+      readyForMerge: boolean;
+      items: Array<{ id: string; itemName: string; quantity: number; procuredQuantity: number }>;
+    }>) ?? [];
+    let approvedBoq = boqs.find(
+      (b) =>
+        (b.status === 'APPROVED' || b.status === 'CONVERTED_TO_PR') &&
+        b.items.some((it) => it.quantity - it.procuredQuantity >= 2)
+    );
+    if (!approvedBoq) {
+      const mergeable = boqs.find(
+        (b) => b.readyForMerge && b.items.some((it) => it.quantity - it.procuredQuantity >= 2)
+      );
+      if (mergeable) {
+        const appRes = await apiCall('HR_ADMIN', 'POST', `/api/boq/${mergeable.id}/approve`);
+        assert(appRes.status === 200, `Approve mergeable BoQ failed: ${appRes.status}`);
+        approvedBoq = appRes.data.boq as typeof mergeable;
+      } else if (boqs.length > 0) {
+        const target = boqs[0] as unknown as {
+          id: string;
+          sections: Array<{ id: string; status: string; items: Array<{ id: string }> }>;
+        };
+        for (const sec of target.sections) {
+          if (sec.status === 'APPROVED') continue;
+          if (sec.items.length === 0) {
+            const addRes = await apiCall('HR_ADMIN', 'PATCH', `/api/boq/${target.id}/sections/${sec.id}/items`, {
+              action: 'add',
+              catalogId: null,
+              itemName: 'UAT MTO Structural Plate',
+              unit: 'kg',
+              quantity: 10,
+              materialUnitRate: 20000,
+              laborUnitRate: 5000,
+            });
+            assert(addRes.status === 200, `Add UAT MTO item failed: ${addRes.status}`);
+          }
+          if (sec.status !== 'SUBMITTED') {
+            const subRes = await apiCall('HR_ADMIN', 'POST', `/api/boq/${target.id}/sections/${sec.id}/submit`);
+            assert(subRes.status === 200, `Submit UAT MTO section failed: ${subRes.status}`);
+          }
+          const revRes = await apiCall('HR_ADMIN', 'POST', `/api/boq/${target.id}/sections/${sec.id}/review`, {
+            decision: 'APPROVED',
+            reviewNotes: 'UAT auto-approve for MTO PR',
+          });
+          assert(revRes.status === 200, `Review UAT MTO section failed: ${revRes.status}`);
+        }
+        const appRes = await apiCall('HR_ADMIN', 'POST', `/api/boq/${target.id}/approve`);
+        assert(appRes.status === 200, `Approve BoQ failed: ${appRes.status}`);
+        const refreshedList = await apiCall('ESTIMATOR', 'GET', '/api/boq');
+        const refreshedBoqs = (refreshedList.data.boqs as typeof boqs) ?? [];
+        approvedBoq = refreshedBoqs.find((b) => b.id === target.id);
+      }
+    }
+    assert(Boolean(approvedBoq), 'Expected an APPROVED/CONVERTED_TO_PR/mergeable BoQ with remaining unprocured qty >= 2');
+    const targetItem = approvedBoq!.items.find((it) => it.quantity - it.procuredQuantity >= 2)!;
+    const remaining = targetItem.quantity - targetItem.procuredQuantity;
+
+    const overRes = await apiCall('PROCUREMENT', 'POST', `/api/boq/${approvedBoq!.id}/convert-pr`, {
+      title: 'UAT Over-Budget Check',
+      items: [{ boqItemId: targetItem.id, requestedQty: remaining + 50 }],
+    });
+    assert(overRes.status === 400, `Expected 400 for over-budget MTO PR, got ${overRes.status}`);
+
+    const partialRes = await apiCall('PROCUREMENT', 'POST', `/api/boq/${approvedBoq!.id}/convert-pr`, {
+      title: 'UAT Partial MTO PR',
+      items: [{ boqItemId: targetItem.id, requestedQty: 1 }],
+    });
+    assert(partialRes.status === 201, `Partial MTO PR failed: ${partialRes.status}`);
+    const createdPr = partialRes.data.purchaseRequest as { prNumber: string };
+    return `Over-budget rejected (400), partial PR ${createdPr.prNumber} created`;
   });
 
   const passed = results.filter((r) => r.status === 'PASS').length;
