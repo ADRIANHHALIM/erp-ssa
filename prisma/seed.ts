@@ -1187,6 +1187,7 @@ async function main() {
       shiftStart: '08:00',
       shiftEnd: '17:00',
       lateToleranceM: 15,
+      hseGatePolicy: 'BLOCK_CHECK_IN',
       isActive: true,
     },
     {
@@ -1203,6 +1204,20 @@ async function main() {
       isActive: true,
     },
   ];
+
+  const holidaySeeds = [
+    { holidayDate: '2026-08-17', name: 'Hari Kemerdekaan RI ke-81', isNational: true },
+    { holidayDate: '2026-09-04', name: 'Maulid Nabi Muhammad SAW', isNational: true },
+    { holidayDate: '2026-12-25', name: 'Hari Raya Natal 2026', isNational: true },
+  ];
+
+  for (const hol of holidaySeeds) {
+    await prisma.publicHoliday.upsert({
+      where: { holidayDate: hol.holidayDate },
+      update: { name: hol.name, isNational: hol.isNational },
+      create: hol,
+    });
+  }
 
   const locationByProjectId = new Map<string, { id: string; name: string }>();
   for (const loc of locationSeeds) {

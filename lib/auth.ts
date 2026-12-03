@@ -139,6 +139,8 @@ export interface AttendanceEmbedPayload {
   hseCertName: string | null;
   hseCertExpiry: string | null;
   isDemoImpersonation: boolean;
+  livenessSequence?: Array<'UP' | 'DOWN' | 'LEFT' | 'RIGHT'>;
+  challengeNonce?: string;
 }
 
 export async function signAttendanceEmbedToken(

@@ -45,10 +45,11 @@ export async function GET(request: NextRequest) {
   });
 
   return NextResponse.json({
-    employees: employees.map((emp) => ({
+    employees: employees.map(({ faceDescriptor, ...emp }) => ({
       ...emp,
       baseSalary: Number(emp.baseSalary),
       hseStatus: computeHseStatus(emp.hseCertExpiry),
+      faceEnrolled: Array.isArray(faceDescriptor) && faceDescriptor.length >= 64,
     })),
   });
 }

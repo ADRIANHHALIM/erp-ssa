@@ -369,6 +369,8 @@ model Employee {
   email             String?   @db.VarChar(191)
   phone             String?   @db.VarChar(30)
   bankAccount       String?   @db.VarChar(100)
+  faceDescriptor    Json?
+  faceEnrolledAt    DateTime?
 
   user                  User?                  @relation(fields: [userId], references: [id])
   assignedProject       Project?               @relation(fields: [assignedProjectId], references: [id])
@@ -421,6 +423,7 @@ model AttendanceLocation {
   shiftStart     String   @default("08:00") @db.VarChar(10)
   shiftEnd       String   @default("17:00") @db.VarChar(10)
   lateToleranceM Int      @default(15)
+  hseGatePolicy  String   @default("WARN_ONLY") @db.VarChar(30)
   isActive       Boolean  @default(true)
   createdById    String?
   createdAt      DateTime @default(now())
@@ -432,6 +435,17 @@ model AttendanceLocation {
   attendanceCorrections AttendanceCorrection[]
 
   @@map("attendance_locations")
+  @@schema("hr")
+}
+
+model PublicHoliday {
+  id          String   @id @default(cuid())
+  holidayDate String   @unique @db.VarChar(10)
+  name        String   @db.VarChar(200)
+  isNational  Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@map("public_holidays")
   @@schema("hr")
 }
 
@@ -449,6 +463,9 @@ model AttendanceLog {
   withinGeofence     Boolean
   livenessScore      Decimal        @db.Decimal(5, 2)
   livenessDirections Json?
+  faceMatchStatus    String?        @db.VarChar(30)
+  faceSimilarity     Float?
+  deviceFingerprint  String?        @db.VarChar(128)
   shiftStatus        String         @default("ON_TIME") @db.VarChar(30)
   lateMinutes        Int            @default(0)
   overtimeMinutes    Int            @default(0)

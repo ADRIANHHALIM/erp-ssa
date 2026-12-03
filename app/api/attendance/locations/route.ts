@@ -14,6 +14,7 @@ const createLocationSchema = z.object({
   shiftStart: z.string().regex(/^\d{2}:\d{2}$/, 'Shift start must be HH:mm').default('08:00'),
   shiftEnd: z.string().regex(/^\d{2}:\d{2}$/, 'Shift end must be HH:mm').default('17:00'),
   lateToleranceM: z.number().int().min(0).max(120).default(15),
+  hseGatePolicy: z.enum(['WARN_ONLY', 'BLOCK_CHECK_IN']).default('WARN_ONLY'),
   isActive: z.boolean().default(true),
 });
 

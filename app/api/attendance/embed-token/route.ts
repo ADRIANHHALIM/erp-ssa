@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomInt, randomUUID } from 'crypto';
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { requireApiSession, signAttendanceEmbedToken } from '@/lib/auth';
@@ -7,6 +8,17 @@ const embedTokenSchema = z.object({
   projectId: z.string().uuid(),
   employeeId: z.string().uuid().optional(),
 });
+
+type LivenessDir = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
+
+function generateShuffledSequence(): LivenessDir[] {
+  const dirs: LivenessDir[] = ['UP', 'DOWN', 'LEFT', 'RIGHT'];
+  for (let i = dirs.length - 1; i > 0; i--) {
+    const j = randomInt(0, i + 1);
+    [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
+  }
+  return dirs;
+}
 
 export async function POST(request: NextRequest) {
   const auth = await requireApiSession();
@@ -61,12 +73,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const jakartaNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
-    const jakartaDateStr = jakartaNow.toISOString().slice(0, 10);
-    const todayStartUtc = new Date(`${jakartaDateStr}T00:00:00+07:00`);
-    const todayEndUtc = new Date(`${jakartaDateStr}T23:59:59.999+07:00`);
+    const eighteenHoursAgo = new Date(Date.now() - 18 * 60 * 60 * 1000);
 
-    const [locations, todayLogs] = await Promise.all([
+    const [locations, recentLogs] = await Promise.all([
       prisma.attendanceLocation.findMany({
         where: { isActive: true },
         orderBy: { code: 'asc' },
@@ -81,20 +90,29 @@ export async function POST(request: NextRequest) {
           shiftStart: true,
           shiftEnd: true,
           lateToleranceM: true,
+          hseGatePolicy: true,
         },
       }),
       prisma.attendanceLog.findMany({
         where: {
           employeeId: employee.id,
-          serverTimestamp: { gte: todayStartUtc, lte: todayEndUtc },
+          serverTimestamp: { gte: eighteenHoursAgo },
         },
-        orderBy: { serverTimestamp: 'asc' },
+        orderBy: { serverTimestamp: 'desc' },
+        take: 2,
         select: { type: true, serverTimestamp: true },
       }),
     ]);
 
-    const clockInLog = todayLogs.find((l) => l.type === 'CLOCK_IN');
-    const clockOutLog = todayLogs.find((l) => l.type === 'CLOCK_OUT');
+    const latestLog = recentLogs[0] ?? null;
+    const hasOpenClockIn = latestLog?.type === 'CLOCK_IN';
+    const hasRecentClockOut = latestLog?.type === 'CLOCK_OUT';
+    const prevClockIn = hasRecentClockOut
+      ? recentLogs.find((l) => l.type === 'CLOCK_IN') ?? null
+      : null;
+
+    const livenessSequence = generateShuffledSequence();
+    const challengeNonce = randomUUID();
 
     const contextPayload = {
       sub: auth.session.sub,
@@ -112,14 +130,20 @@ export async function POST(request: NextRequest) {
       },
       locations,
       todayStatus: {
-        hasClockIn: Boolean(clockInLog),
-        clockInAt: clockInLog ? clockInLog.serverTimestamp.toISOString() : null,
-        hasClockOut: Boolean(clockOutLog),
-        clockOutAt: clockOutLog ? clockOutLog.serverTimestamp.toISOString() : null,
+        hasClockIn: hasOpenClockIn || hasRecentClockOut,
+        clockInAt: hasOpenClockIn
+          ? latestLog.serverTimestamp.toISOString()
+          : prevClockIn
+          ? prevClockIn.serverTimestamp.toISOString()
+          : null,
+        hasClockOut: hasRecentClockOut,
+        clockOutAt: hasRecentClockOut ? latestLog.serverTimestamp.toISOString() : null,
       },
       hseCertName: employee.hseCertName,
       hseCertExpiry: employee.hseCertExpiry ? employee.hseCertExpiry.toISOString() : null,
       isDemoImpersonation,
+      livenessSequence,
+      challengeNonce,
     };
 
     const token = await signAttendanceEmbedToken(contextPayload);
@@ -127,6 +151,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       token,
       context: contextPayload,
+      livenessSequence,
+      challengeNonce,
     });
   } catch (err) {
     console.error('[embed-token] Failed to generate attendance embed token:', err);

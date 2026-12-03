@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ShieldAlert } from 'lucide-react';
+import { RotateCcw, ShieldAlert } from 'lucide-react';
 import { formatIdr } from '@/lib/format';
 import {
   Badge,
+  Button,
   Table,
   TableContainer,
   TablePaginationBar,
@@ -24,9 +25,15 @@ const HSE_VARIANT: Record<EmployeeRow['hseStatus'], 'success' | 'warning' | 'dan
 
 interface ManpowerHseTabProps {
   employees: EmployeeRow[];
+  isHrAdmin?: boolean;
+  onResetFace?: (employeeId: string) => void;
 }
 
-export function ManpowerHseTab({ employees }: ManpowerHseTabProps) {
+export function ManpowerHseTab({
+  employees,
+  isHrAdmin = false,
+  onResetFace,
+}: ManpowerHseTabProps) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -62,6 +69,7 @@ export function ManpowerHseTab({ employees }: ManpowerHseTabProps) {
             <Th>Division / Role</Th>
             <Th>Assigned Site</Th>
             <Th>HSE Certification</Th>
+            <Th>Biometrik 1:1</Th>
             <Th numeric>Base Salary</Th>
           </tr>
         </Thead>
@@ -98,6 +106,23 @@ export function ManpowerHseTab({ employees }: ManpowerHseTabProps) {
                     Exp: {emp.hseCertExpiry.slice(0, 10)}
                   </span>
                 )}
+              </Td>
+              <Td>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge variant={emp.faceEnrolled ? 'success' : 'neutral'}>
+                    {emp.faceEnrolled ? 'Biometrik Terdaftar' : 'Belum Enroll'}
+                  </Badge>
+                  {isHrAdmin && emp.faceEnrolled && onResetFace && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onResetFace(emp.id)}
+                    >
+                      <RotateCcw size={12} aria-hidden="true" />
+                      <span>Reset Wajah</span>
+                    </Button>
+                  )}
+                </div>
               </Td>
               <Td numeric className="font-semibold text-[var(--ssa-ink)]">
                 {formatIdr(emp.baseSalary)}

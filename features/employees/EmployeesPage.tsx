@@ -108,6 +108,26 @@ export function EmployeesPage() {
     return () => clearTimeout(timer);
   }, [loadData]);
 
+  const handleResetFace = async (employeeId: string) => {
+    setBusyId(employeeId);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/hr/employees/${employeeId}/reset-face`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setErrorMsg(body.error ?? 'Gagal mereset biometrik wajah.');
+        return;
+      }
+      showToast('Biometrik wajah direset; karyawan dapat enroll ulang pada check-in berikutnya.');
+      await loadData();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleCreateEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusyId('emp-create');
@@ -296,7 +316,11 @@ export function EmployeesPage() {
           Loading HR &amp; HSE records...
         </Card>
       ) : activeTab === 'manpower' ? (
-        <ManpowerHseTab employees={employees} />
+        <ManpowerHseTab
+          employees={employees}
+          isHrAdmin={isHrAdmin}
+          onResetFace={handleResetFace}
+        />
       ) : (
         <HrDocumentsTab
           leaves={leaves}

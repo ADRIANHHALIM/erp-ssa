@@ -10,6 +10,7 @@ export interface EmployeeRow {
   hseCertName: string | null;
   hseCertExpiry: string | null;
   hseStatus: 'VALID' | 'EXPIRING_SOON' | 'EXPIRED' | 'NONE';
+  faceEnrolled?: boolean;
   assignedProject: { id: string; code: string; name: string } | null;
 }
 

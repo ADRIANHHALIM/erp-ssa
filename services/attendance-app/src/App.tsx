@@ -10,6 +10,12 @@ import {
   ArrowRight,
   RotateCcw,
 } from 'lucide-react';
+import {
+  enqueueOfflineCheckIn,
+  listOfflineCheckIns,
+  removeOfflineCheckIn,
+  type OfflineCheckInRecord,
+} from './offlineQueue';
 
 function EpcSiteReticleIcon({ size = 14, color = 'currentColor' }: { size?: number; color?: string }) {
   return (
@@ -51,6 +57,7 @@ interface AttendanceLocationOption {
   shiftStart: string;
   shiftEnd: string;
   lateToleranceM: number;
+  hseGatePolicy?: string;
 }
 
 interface TodayPairStatus {
@@ -59,6 +66,9 @@ interface TodayPairStatus {
   hasClockOut: boolean;
   clockOutAt: string | null;
 }
+
+type ServerDirection = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
+type DirectionKey = 'up' | 'down' | 'left' | 'right';
 
 interface EmbedContext {
   sub: string;
@@ -79,9 +89,9 @@ interface EmbedContext {
   hseCertName: string | null;
   hseCertExpiry: string | null;
   isDemoImpersonation?: boolean;
+  livenessSequence?: ServerDirection[];
+  challengeNonce?: string;
 }
-
-type DirectionKey = 'up' | 'down' | 'left' | 'right';
 
 interface DirectionStepState {
   passed: boolean;
@@ -89,42 +99,18 @@ interface DirectionStepState {
   at: number;
 }
 
-interface LivenessChallengePayload {
-  up: DirectionStepState;
-  down: DirectionStepState;
-  left: DirectionStepState;
-  right: DirectionStepState;
-  completedMs: number;
-}
-
-interface QueuedAttendance {
-  id: string;
-  token: string;
-  payload: {
-    type: 'CLOCK_IN' | 'CLOCK_OUT';
-    locationId?: string;
-    lat: number;
-    lng: number;
-    accuracyM?: number;
-    gpsAccuracyM?: number;
-    livenessScore: number;
-    livenessChallenge: LivenessChallengePayload;
-    photoDataUrl: string;
-    clientRecordedAt: string;
-    isOfflineSync?: boolean;
-  };
-}
-
-const OFFLINE_QUEUE_KEY = 'ssa_attendance_offline_queue';
-
 const SITE_GPS_PRESETS = [
   { code: 'PRJ-SSA-2026-001', label: 'Cikande', lat: -6.2146, lng: 106.3827 },
   { code: 'PRJ-SSA-2026-002', label: 'Batang', lat: -6.9125, lng: 109.7614 },
-  { code: 'PRJ-SSA-2026-003', label: 'Balikpapan', lat: -1.2589, lng: 116.8294 },
-  { code: 'PRJ-SSA-2026-004', label: 'Morowali', lat: -2.8261, lng: 122.1592 },
+  { code: 'PRJ-SSA-2026-003', label: 'Balikpapan', lat: -1.2494, lng: 116.8278 },
+  { code: 'PRJ-SSA-2026-004', label: 'Morowali', lat: -2.8169, lng: 122.1597 },
 ] as const;
 
-const DIRECTION_ORDER: DirectionKey[] = ['up', 'down', 'right', 'left'];
+const DEFAULT_SERVER_SEQUENCE: ServerDirection[] = ['UP', 'DOWN', 'RIGHT', 'LEFT'];
+
+function toDirectionKey(dir: ServerDirection): DirectionKey {
+  return dir.toLowerCase() as DirectionKey;
+}
 
 const DIRECTION_PROMPTS: Record<DirectionKey, { label: string; prompt: string }> = {
   up: { label: 'Atas', prompt: 'Hadapkan kepala ke ATAS' },
@@ -140,6 +126,23 @@ function createEmptyChallenge(): Record<DirectionKey, DirectionStepState> {
     left: { passed: false, angle: 0, at: 0 },
     right: { passed: false, angle: 0, at: 0 },
   };
+}
+
+function getDeviceFingerprint(): string {
+  try {
+    let deviceId = localStorage.getItem('ssa_device_id');
+    if (!deviceId) {
+      deviceId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      localStorage.setItem('ssa_device_id', deviceId);
+    }
+    const scr = typeof screen !== 'undefined' ? `${screen.width}x${screen.height}` : '0x0';
+    return `${deviceId.slice(0, 36)}:${scr}`.slice(0, 128);
+  } catch {
+    return 'unknown-device';
+  }
 }
 
 function haversineM(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -178,14 +181,7 @@ export default function App() {
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
-  const [queue, setQueue] = useState<QueuedAttendance[]>(() => {
-    try {
-      const saved = localStorage.getItem(OFFLINE_QUEUE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [queue, setQueue] = useState<OfflineCheckInRecord[]>([]);
 
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -204,6 +200,8 @@ export default function App() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const humanRef = useRef<Human | null>(null);
+  const latestEmbeddingRef = useRef<number[] | null>(null);
+  const sequenceRef = useRef<DirectionKey[]>(DEFAULT_SERVER_SEQUENCE.map(toDirectionKey));
 
   const poseTrackerRef = useRef<{
     baseline: { pitch: number; yaw: number } | null;
@@ -235,6 +233,19 @@ export default function App() {
     setCompletedMs(0);
   }, []);
 
+  const refreshQueue = useCallback(async () => {
+    try {
+      const items = await listOfflineCheckIns();
+      setQueue(items);
+    } catch {
+      setQueue([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshQueue();
+  }, [refreshQueue]);
+
   const handleDiagnosticPassAll = () => {
     const now = Date.now();
     const simulated: Record<DirectionKey, DirectionStepState> = {
@@ -263,6 +274,11 @@ export default function App() {
           setToken(msg.token);
           setContext(nextCtx);
           setStatusBanner(null);
+
+          const seq = (nextCtx.livenessSequence ?? DEFAULT_SERVER_SEQUENCE).map(toDirectionKey);
+          sequenceRef.current = seq;
+          resetLiveness();
+
           if (nextCtx.locations && nextCtx.locations.length > 0) {
             const matched =
               nextCtx.locations.find((l) => l.projectId === nextCtx.projectId) ??
@@ -281,7 +297,7 @@ export default function App() {
     }
 
     return () => window.removeEventListener('message', handleMessage);
-  }, []);
+  }, [resetLiveness]);
 
   // Report dynamic height to parent ERP shell
   useEffect(() => {
@@ -320,10 +336,6 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
-  }, [queue]);
-
   const fetchDeviceGps = useCallback(() => {
     if (!navigator.geolocation) {
       setGpsError('Device Geolocation API is unavailable in this browser.');
@@ -352,7 +364,7 @@ export default function App() {
     fetchDeviceGps();
   }, [fetchDeviceGps]);
 
-  // Initialize Camera & @vladmandic/human face + 4-way head-pose liveness
+  // Initialize Camera & @vladmandic/human face + 4-way randomized liveness + face embedding
   useEffect(() => {
     let active = true;
     let stream: MediaStream | null = null;
@@ -380,7 +392,7 @@ export default function App() {
             mesh: { enabled: true },
             iris: { enabled: false },
             emotion: { enabled: false },
-            description: { enabled: false },
+            description: { enabled: true },
             antispoof: { enabled: true },
             liveness: { enabled: true },
           },
@@ -413,9 +425,14 @@ export default function App() {
                 ctx.lineWidth = 3;
                 ctx.strokeRect(x, y, w, h);
 
+                if (Array.isArray(face.embedding) && face.embedding.length >= 64) {
+                  latestEmbeddingRef.current = face.embedding.map((v) => Number(v.toFixed(5)));
+                }
+
                 const pitch = face.rotation?.angle?.pitch ?? 0;
                 const yaw = face.rotation?.angle?.yaw ?? 0;
                 const tracker = poseTrackerRef.current;
+                const seq = sequenceRef.current;
                 const now = Date.now();
 
                 if (!tracker.baseline) {
@@ -435,7 +452,7 @@ export default function App() {
                 } else {
                   const dPitch = pitch - tracker.baseline.pitch;
                   const dYaw = yaw - tracker.baseline.yaw;
-                  const nextDir = DIRECTION_ORDER.find((d) => !tracker.steps[d].passed);
+                  const nextDir = seq.find((d) => !tracker.steps[d].passed);
 
                   if (nextDir) {
                     let matched = false;
@@ -446,10 +463,10 @@ export default function App() {
                     } else if (nextDir === 'down' && dPitch >= 0.16) {
                       matched = true;
                       matchedAngle = Number(dPitch.toFixed(3));
-                    } else if (nextDir === 'right' && dYaw >= 0.20) {
+                    } else if (nextDir === 'right' && dYaw >= 0.2) {
                       matched = true;
                       matchedAngle = Number(dYaw.toFixed(3));
-                    } else if (nextDir === 'left' && dYaw <= -0.20) {
+                    } else if (nextDir === 'left' && dYaw <= -0.2) {
                       matched = true;
                       matchedAngle = Number(dYaw.toFixed(3));
                     }
@@ -466,7 +483,7 @@ export default function App() {
                         tracker.holdDir = null;
                         tracker.holdSince = 0;
                         setSteps({ ...tracker.steps });
-                        if (DIRECTION_ORDER.every((d) => tracker.steps[d].passed)) {
+                        if (seq.every((d) => tracker.steps[d].passed)) {
                           setCompletedMs(Math.max(500, now - tracker.startedAt));
                         }
                       }
@@ -509,6 +526,9 @@ export default function App() {
     };
   }, []);
 
+  const serverSequence = context?.livenessSequence ?? DEFAULT_SERVER_SEQUENCE;
+  const activeSequence = serverSequence.map(toDirectionKey);
+
   const locations = context?.locations ?? [];
   const selectedLocation = locations.find((l) => l.id === selectedLocationId) ?? locations[0] ?? null;
 
@@ -538,9 +558,9 @@ export default function App() {
     context?.hseCertExpiry && new Date(context.hseCertExpiry).getTime() < Date.now()
   );
 
-  const passedCount = DIRECTION_ORDER.filter((d) => steps[d].passed).length;
+  const passedCount = activeSequence.filter((d) => steps[d].passed).length;
   const all4Passed = passedCount === 4;
-  const activeStep = DIRECTION_ORDER.find((d) => !steps[d].passed) ?? null;
+  const activeStep = activeSequence.find((d) => !steps[d].passed) ?? null;
 
   const captureWatermarkedPhoto = (lat: number, lng: number): string => {
     const canvas = document.createElement('canvas');
@@ -581,7 +601,6 @@ export default function App() {
   const syncQueue = useCallback(async () => {
     if (!isOnline || queue.length === 0 || syncing) return;
     setSyncing(true);
-    const remaining: QueuedAttendance[] = [];
     let syncedCount = 0;
 
     for (const item of queue) {
@@ -594,32 +613,31 @@ export default function App() {
           },
           body: JSON.stringify({ ...item.payload, isOfflineSync: true }),
         });
-        if (res.ok) {
-          syncedCount++;
-        } else if (res.status >= 500) {
-          remaining.push(item);
+        if (res.ok || res.status < 500) {
+          await removeOfflineCheckIn(item.id);
+          if (res.ok) syncedCount++;
         }
       } catch {
-        remaining.push(item);
+        // Keep in IndexedDB for next sync attempt
       }
     }
 
-    setQueue(remaining);
+    await refreshQueue();
     setSyncing(false);
     if (syncedCount > 0) {
       setStatusBanner({
         kind: 'ok',
-        text: `Synced ${syncedCount} offline attendance record(s) to PostgreSQL.`,
+        text: `Synced ${syncedCount} offline attendance record(s) from IndexedDB.`,
       });
       if (window.parent !== window) {
         window.parent.postMessage({ type: 'SSA_ATTENDANCE_SUBMITTED' }, window.location.origin);
       }
     }
-  }, [isOnline, queue, syncing]);
+  }, [isOnline, queue, syncing, refreshQueue]);
 
   useEffect(() => {
     if (isOnline && queue.length > 0) {
-      syncQueue();
+      void syncQueue();
     }
   }, [isOnline, queue.length, syncQueue]);
 
@@ -631,7 +649,7 @@ export default function App() {
     if (!all4Passed) {
       setStatusBanner({
         kind: 'err',
-        text: 'Selesaikan verifikasi gerak kepala 4 arah (Atas, Bawah, Kanan, Kiri) terlebih dahulu.',
+        text: 'Selesaikan verifikasi gerak kepala 4 arah terlebih dahulu.',
       });
       return;
     }
@@ -646,7 +664,7 @@ export default function App() {
     setSubmitting(true);
     setStatusBanner(null);
 
-    const payload: QueuedAttendance['payload'] = {
+    const payload: Record<string, unknown> = {
       type,
       locationId: selectedLocation?.id,
       lat: activeCoords.lat,
@@ -654,22 +672,27 @@ export default function App() {
       accuracyM: activeCoords.acc,
       gpsAccuracyM: activeCoords.acc,
       livenessScore: livenessScore || 0.85,
+      challengeNonce: context.challengeNonce,
       livenessChallenge: {
+        sequence: serverSequence,
         up: steps.up,
         down: steps.down,
         left: steps.left,
         right: steps.right,
         completedMs: completedMs || 1500,
       },
+      ...(latestEmbeddingRef.current ? { faceDescriptor: latestEmbeddingRef.current } : {}),
+      deviceFingerprint: getDeviceFingerprint(),
       photoDataUrl: captureWatermarkedPhoto(activeCoords.lat, activeCoords.lng),
       clientRecordedAt: new Date().toISOString(),
     };
 
     if (!isOnline) {
-      setQueue((prev) => [...prev, { id: `${Date.now()}`, token, payload }]);
+      await enqueueOfflineCheckIn({ id: `${Date.now()}`, token, payload });
+      await refreshQueue();
       setStatusBanner({
         kind: 'warn',
-        text: 'Offline detected: Attendance queued locally (SYNC_PENDING). Will auto-sync when online.',
+        text: 'Offline detected: Attendance queued in IndexedDB (SYNC_PENDING).',
       });
       setSubmitting(false);
       return;
@@ -701,21 +724,29 @@ export default function App() {
           ? ` (Lembur ${data.attendance.overtimeMinutes}m)`
           : ' (ON TIME)';
 
+      const faceNote =
+        data.faceMatchStatus === 'ENROLLED_FIRST_TIME'
+          ? ' · Wajah 1:1 Didaftarkan'
+          : data.faceMatchStatus === 'MATCHED'
+          ? ` · Face 1:1 ${Math.round((data.faceSimilarity ?? 1) * 100)}%`
+          : '';
+
       setStatusBanner({
         kind: data.hseWarning ? 'warn' : 'ok',
         text: data.hseWarning
-          ? `${type} recorded${shiftNote} (${Math.round(data.attendance.distanceM)}m) — HSE_EXPIRED alert dispatched!`
-          : `${type} verified${shiftNote} (${Math.round(data.attendance.distanceM)}m from site center).`,
+          ? `${type} recorded${shiftNote}${faceNote} (${Math.round(data.attendance.distanceM)}m) — HSE_EXPIRED alert!`
+          : `${type} verified${shiftNote}${faceNote} (${Math.round(data.attendance.distanceM)}m).`,
       });
 
       if (window.parent !== window) {
         window.parent.postMessage({ type: 'SSA_ATTENDANCE_SUBMITTED' }, window.location.origin);
       }
     } catch {
-      setQueue((prev) => [...prev, { id: `${Date.now()}`, token, payload }]);
+      await enqueueOfflineCheckIn({ id: `${Date.now()}`, token, payload });
+      await refreshQueue();
       setStatusBanner({
         kind: 'warn',
-        text: 'Network unreachable: Saved to Offline Queue (SYNC_PENDING).',
+        text: 'Network unreachable: Saved to IndexedDB Offline Queue.',
       });
     } finally {
       setSubmitting(false);
@@ -723,12 +754,12 @@ export default function App() {
   };
 
   const todayPairLabel = !context?.todayStatus
-    ? 'Memuat status hari ini...'
+    ? 'Memuat status sesi...'
     : context.todayStatus.hasClockOut
-    ? `Absensi Hari Ini Selesai (In ${formatTimeWib(context.todayStatus.clockInAt)} · Out ${formatTimeWib(context.todayStatus.clockOutAt)} WIB)`
+    ? `Sesi Selesai (In ${formatTimeWib(context.todayStatus.clockInAt)} · Out ${formatTimeWib(context.todayStatus.clockOutAt)} WIB)`
     : context.todayStatus.hasClockIn
     ? `Sudah Clock-In jam ${formatTimeWib(context.todayStatus.clockInAt)} WIB — Siap Clock-Out`
-    : 'Belum Clock-In Hari Ini';
+    : 'Belum Clock-In (Sesi Baru)';
 
   return (
     <div style={{ width: '100%', maxWidth: 520, boxSizing: 'border-box', margin: '0 auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -817,7 +848,7 @@ export default function App() {
                 }}
               >
                 <EpcHardHatBadgeIcon size={12} color={isHseExpired ? '#991B1B' : '#166534'} />
-                {isHseExpired ? `HSE EXPIRED: ${context.hseCertName}` : 'HSE VALID'}
+                {isHseExpired ? `HSE EXPIRED` : 'HSE VALID'}
               </span>
             </div>
 
@@ -873,15 +904,20 @@ export default function App() {
         )}
       </div>
 
-      {/* Camera & 4-Way Head-Pose Liveness */}
+      {/* Camera & Randomized 4-Way Head-Pose Liveness */}
       <div style={{ background: '#FFFFFF', border: '1px solid #D4DDD7', borderRadius: 10, padding: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 6, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: '#14171A', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <EpcOpticCamIcon size={14} color="#B83509" /> Liveness 4-Arah (Head-Pose)
+            <EpcOpticCamIcon size={14} color="#B83509" /> Liveness 4-Arah
           </span>
-          <span style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700, color: all4Passed ? '#166534' : '#B83509', fontVariantNumeric: 'tabular-nums' }}>
-            {passedCount}/4 · {faceDetected ? `${(livenessScore * 100).toFixed(0)}%` : 'Searching...'}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ fontSize: 10, fontFamily: 'monospace', padding: '2px 6px', borderRadius: 4, background: 'rgba(255, 154, 0, 0.16)', color: '#14171A', fontWeight: 700 }}>
+              Urutan Acak Server
+            </span>
+            <span style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700, color: all4Passed ? '#166534' : '#B83509', fontVariantNumeric: 'tabular-nums' }}>
+              {passedCount}/4 · {faceDetected ? `${(livenessScore * 100).toFixed(0)}%` : 'Searching...'}
+            </span>
+          </div>
         </div>
 
         <div style={{ position: 'relative', background: '#14171A', borderRadius: 8, overflow: 'hidden', aspectRatio: '4 / 3' }}>
@@ -908,7 +944,7 @@ export default function App() {
           )}
         </div>
 
-        {/* 4-Direction HUD Checklist */}
+        {/* Dynamic Randomized 4-Direction HUD Checklist */}
         <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: all4Passed ? '#F0FDF4' : 'rgba(255, 154, 0, 0.12)', border: all4Passed ? '1px solid #86EFAC' : '1px solid #FF9A00' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: all4Passed ? '#166534' : '#14171A' }}>
@@ -939,12 +975,12 @@ export default function App() {
               }}
             >
               <RotateCcw size={12} />
-              <span>{all4Passed ? 'Ulangi Verifikasi' : 'Kalibrasi Ulang'}</span>
+              <span>{all4Passed ? 'Ulangi' : 'Kalibrasi'}</span>
             </button>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
-            {DIRECTION_ORDER.map((dir) => {
+            {activeSequence.map((dir, idx) => {
               const passed = steps[dir].passed;
               const isCurrent = activeStep === dir;
               const IconComp =
@@ -978,7 +1014,9 @@ export default function App() {
                   }}
                 >
                   {passed ? <CheckCircle2 size={14} color="#166534" /> : <IconComp size={14} />}
-                  <span>{DIRECTION_PROMPTS[dir].label}</span>
+                  <span>
+                    {idx + 1}. {DIRECTION_PROMPTS[dir].label}
+                  </span>
                 </div>
               );
             })}
@@ -1203,11 +1241,11 @@ export default function App() {
         </div>
       )}
 
-      {/* Offline Queue Badge */}
+      {/* IndexedDB Offline Queue Badge */}
       {queue.length > 0 && (
         <div style={{ background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: 8, padding: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 700, color: '#92400E' }}>
-            SYNC_PENDING: {queue.length} queued
+            SYNC_PENDING (IndexedDB): {queue.length} queued
           </span>
           <button
             type="button"
@@ -1233,7 +1271,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Clock In / Clock Out Actions (Strictly gated by 4-way liveness) */}
+      {/* Clock In / Clock Out Actions */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         <button
           type="button"

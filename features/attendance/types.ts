@@ -66,6 +66,7 @@ export interface AttendanceLocationItem {
   shiftStart: string;
   shiftEnd: string;
   lateToleranceM: number;
+  hseGatePolicy?: string;
   isActive: boolean;
   project?: { id: string; code: string; name: string } | null;
 }

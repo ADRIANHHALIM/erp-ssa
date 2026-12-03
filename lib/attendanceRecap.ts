@@ -69,7 +69,16 @@ export async function computeMonthlyAttendanceRecap(params: {
   employeeId?: string;
 }): Promise<MonthlyRecapResult> {
   const { period, division, locationId, employeeId } = params;
-  const { monthStartUtc, monthEndUtc, weekdays } = getMonthWeekdaysElapsed(period);
+  const { monthStartUtc, monthEndUtc, weekdays: rawWeekdays } = getMonthWeekdaysElapsed(period);
+
+  const holidays = await prisma.publicHoliday.findMany({
+    where: {
+      holidayDate: { startsWith: `${period}-` },
+    },
+    select: { holidayDate: true },
+  });
+  const holidaySet = new Set(holidays.map((h) => h.holidayDate));
+  const weekdays = rawWeekdays.filter((d) => !holidaySet.has(d));
   const weekdaySet = new Set(weekdays);
 
   const employees = await prisma.employee.findMany({

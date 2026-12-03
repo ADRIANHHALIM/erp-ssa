@@ -441,6 +441,8 @@ async function main() {
       const tokRes = await apiCall(sc.role, 'POST', '/api/attendance/embed-token', { projectId: prj.id });
       assert(tokRes.status === 200, `Embed token failed for ${sc.code}: ${tokRes.status}`);
       const token = tokRes.data.token as string;
+      const seq = tokRes.data.livenessSequence as Array<'UP' | 'DOWN' | 'LEFT' | 'RIGHT'>;
+      const nonce = tokRes.data.challengeNonce as string;
 
       const wrongRes = await apiCall(
         null,
@@ -451,7 +453,8 @@ async function main() {
           lat: sc.wrongLat,
           lng: sc.wrongLng,
           livenessScore: 0.94,
-          livenessChallenge: VALID_4WAY_LIVENESS,
+          challengeNonce: nonce,
+          livenessChallenge: { ...VALID_4WAY_LIVENESS, sequence: seq },
           photoDataUrl: SAMPLE_PHOTO_DATA_URL,
         },
         { Authorization: `Bearer ${token}` }
@@ -467,8 +470,10 @@ async function main() {
           lat: sc.validLat,
           lng: sc.validLng,
           livenessScore: 0.92,
+          challengeNonce: nonce,
           livenessChallenge: {
             ...VALID_4WAY_LIVENESS,
+            sequence: seq,
             left: { passed: false, angle: 0, at: 0 },
           },
           photoDataUrl: SAMPLE_PHOTO_DATA_URL,
@@ -480,6 +485,7 @@ async function main() {
         `Expected 422 for incomplete 4-way liveness on ${sc.code}, got ${incompleteLiveRes.status}`
       );
 
+      const okTok = await apiCall(sc.role, 'POST', '/api/attendance/embed-token', { projectId: prj.id });
       const okRes = await apiCall(
         null,
         'POST',
@@ -489,10 +495,11 @@ async function main() {
           lat: sc.validLat,
           lng: sc.validLng,
           livenessScore: 0.92,
-          livenessChallenge: VALID_4WAY_LIVENESS,
+          challengeNonce: okTok.data.challengeNonce,
+          livenessChallenge: { ...VALID_4WAY_LIVENESS, sequence: okTok.data.livenessSequence },
           photoDataUrl: SAMPLE_PHOTO_DATA_URL,
         },
-        { Authorization: `Bearer ${token}` }
+        { Authorization: `Bearer ${okTok.data.token as string}` }
       );
       assert(
         okRes.status === 200 || okRes.status === 201 || okRes.status === 409,
@@ -515,7 +522,8 @@ async function main() {
         lat: -6.9126,
         lng: 109.7615,
         livenessScore: 0.91,
-        livenessChallenge: VALID_4WAY_LIVENESS,
+        challengeNonce: tokRes.data.challengeNonce,
+        livenessChallenge: { ...VALID_4WAY_LIVENESS, sequence: tokRes.data.livenessSequence },
         photoDataUrl: SAMPLE_PHOTO_DATA_URL,
       },
       { Authorization: `Bearer ${token}` }
@@ -523,6 +531,7 @@ async function main() {
     assert(chk.status === 200 || chk.status === 201, `Worker check-in failed: ${chk.status}`);
     assert(chk.data.hseWarning === true, 'Expected hseWarning=true for expired Welder 6G');
 
+    const tok2 = await apiCall('WORKER', 'POST', '/api/attendance/embed-token', { projectId: prj002.id });
     const dupIn = await apiCall(
       null,
       'POST',
@@ -532,10 +541,11 @@ async function main() {
         lat: -6.9126,
         lng: 109.7615,
         livenessScore: 0.91,
-        livenessChallenge: VALID_4WAY_LIVENESS,
+        challengeNonce: tok2.data.challengeNonce,
+        livenessChallenge: { ...VALID_4WAY_LIVENESS, sequence: tok2.data.livenessSequence },
         photoDataUrl: SAMPLE_PHOTO_DATA_URL,
       },
-      { Authorization: `Bearer ${token}` }
+      { Authorization: `Bearer ${tok2.data.token as string}` }
     );
     assert(dupIn.status === 409, `Expected 409 duplicate CLOCK_IN, got ${dupIn.status}`);
 
@@ -560,7 +570,8 @@ async function main() {
         lat: -6.9126,
         lng: 109.7615,
         livenessScore: 0.94,
-        livenessChallenge: VALID_4WAY_LIVENESS,
+        challengeNonce: tokRes.data.challengeNonce,
+        livenessChallenge: { ...VALID_4WAY_LIVENESS, sequence: tokRes.data.livenessSequence },
         photoDataUrl: SAMPLE_JPEG_DATA_URL,
       },
       { Authorization: `Bearer ${token}` }
@@ -775,6 +786,157 @@ async function main() {
     assert(otherPhotoRes.status === 403, `Non-owner photo GET expected 403, got ${otherPhotoRes.status}`);
 
     return `${emps.length} employees, 3-role YTD finance, expense RBAC, & Oct 2026 photo 200/403 verified`;
+  });
+
+  await runCase('M13 Biometric 1:1, Nonce, HSE Block & Holidays', 'Randomized sequence/nonce replay (422), 1:1 face match & reset, BLOCK_CHECK_IN (422), & PublicHoliday recap', async () => {
+    // 1. Wrong sequence -> 422; valid sequence + nonce -> 201 (enrolls face); replay same nonce -> 422
+    const tok1 = await apiCall('WORKER', 'POST', '/api/attendance/embed-token', { projectId: prj002.id });
+    assert(tok1.status === 200, `Worker embed token failed: ${tok1.status}`);
+    const seq1 = tok1.data.livenessSequence as Array<'UP' | 'DOWN' | 'LEFT' | 'RIGHT'>;
+    const wrongSeq = [...seq1].reverse();
+
+    const badSeqRes = await apiCall(
+      null,
+      'POST',
+      '/api/attendance/check-in',
+      {
+        type: 'CLOCK_IN',
+        lat: -6.9126,
+        lng: 109.7615,
+        livenessScore: 0.94,
+        challengeNonce: tok1.data.challengeNonce,
+        livenessChallenge: { ...VALID_4WAY_LIVENESS, sequence: wrongSeq },
+        photoDataUrl: SAMPLE_PHOTO_DATA_URL,
+      },
+      { Authorization: `Bearer ${tok1.data.token as string}` }
+    );
+    assert(badSeqRes.status === 422, `Expected 422 for wrong livenessSequence, got ${badSeqRes.status}`);
+
+    // Ensure worker face is reset first so we test first-time enrollment + match + mismatch
+    const workerEmpId = (tok1.data.context as { employeeId: string }).employeeId;
+    await apiCall('HR_ADMIN', 'POST', `/api/hr/employees/${workerEmpId}/reset-face`);
+
+    const vecA = Array.from({ length: 64 }, (_, i) => (i % 2 === 0 ? 0.5 : 0.1));
+    const vecMismatch = Array.from({ length: 64 }, (_, i) => (i % 2 === 0 ? -0.5 : 0.5));
+
+    const enrollRes = await apiCall(
+      null,
+      'POST',
+      '/api/attendance/check-in',
+      {
+        type: 'CLOCK_IN',
+        lat: -6.9126,
+        lng: 109.7615,
+        livenessScore: 0.94,
+        challengeNonce: tok1.data.challengeNonce,
+        livenessChallenge: { ...VALID_4WAY_LIVENESS, sequence: seq1 },
+        faceDescriptor: vecA,
+        photoDataUrl: SAMPLE_PHOTO_DATA_URL,
+      },
+      { Authorization: `Bearer ${tok1.data.token as string}` }
+    );
+    assert(enrollRes.status === 201, `Expected 201 on face enroll, got ${enrollRes.status}`);
+    assert(enrollRes.data.faceMatchStatus === 'ENROLLED_FIRST_TIME', `Expected ENROLLED_FIRST_TIME, got ${enrollRes.data.faceMatchStatus}`);
+
+    // Replay same nonce -> 422
+    const replayRes = await apiCall(
+      null,
+      'POST',
+      '/api/attendance/check-in',
+      {
+        type: 'CLOCK_OUT',
+        lat: -6.9126,
+        lng: 109.7615,
+        livenessScore: 0.94,
+        challengeNonce: tok1.data.challengeNonce,
+        livenessChallenge: { ...VALID_4WAY_LIVENESS, sequence: seq1 },
+        faceDescriptor: vecA,
+        photoDataUrl: SAMPLE_PHOTO_DATA_URL,
+      },
+      { Authorization: `Bearer ${tok1.data.token as string}` }
+    );
+    assert(replayRes.status === 422, `Expected 422 on replayed challengeNonce, got ${replayRes.status}`);
+
+    // Mismatched face -> 422
+    const tokMismatch = await apiCall('WORKER', 'POST', '/api/attendance/embed-token', { projectId: prj002.id });
+    const mismatchRes = await apiCall(
+      null,
+      'POST',
+      '/api/attendance/check-in',
+      {
+        type: 'CLOCK_OUT',
+        lat: -6.9126,
+        lng: 109.7615,
+        livenessScore: 0.94,
+        challengeNonce: tokMismatch.data.challengeNonce,
+        livenessChallenge: { ...VALID_4WAY_LIVENESS, sequence: tokMismatch.data.livenessSequence },
+        faceDescriptor: vecMismatch,
+        photoDataUrl: SAMPLE_PHOTO_DATA_URL,
+      },
+      { Authorization: `Bearer ${tokMismatch.data.token as string}` }
+    );
+    assert(mismatchRes.status === 422, `Expected 422 on mismatched faceDescriptor, got ${mismatchRes.status}`);
+
+    // Matching face CLOCK_OUT -> 201 MATCHED
+    const tokMatch = await apiCall('WORKER', 'POST', '/api/attendance/embed-token', { projectId: prj002.id });
+    const matchRes = await apiCall(
+      null,
+      'POST',
+      '/api/attendance/check-in',
+      {
+        type: 'CLOCK_OUT',
+        lat: -6.9126,
+        lng: 109.7615,
+        livenessScore: 0.94,
+        challengeNonce: tokMatch.data.challengeNonce,
+        livenessChallenge: { ...VALID_4WAY_LIVENESS, sequence: tokMatch.data.livenessSequence },
+        faceDescriptor: vecA,
+        photoDataUrl: SAMPLE_PHOTO_DATA_URL,
+      },
+      { Authorization: `Bearer ${tokMatch.data.token as string}` }
+    );
+    assert(matchRes.status === 201, `Expected 201 on matching face CLOCK_OUT, got ${matchRes.status}`);
+    assert(matchRes.data.faceMatchStatus === 'MATCHED', `Expected MATCHED, got ${matchRes.data.faceMatchStatus}`);
+
+    // Reset face back to clean state
+    const resetRes = await apiCall('HR_ADMIN', 'POST', `/api/hr/employees/${workerEmpId}/reset-face`);
+    assert(resetRes.status === 200, `Expected 200 on reset-face, got ${resetRes.status}`);
+
+    // 2. BLOCK_CHECK_IN HSE Policy on Balikpapan (PRJ-SSA-2026-003) blocks expired worker (Agus Pratama)
+    const tokBalik = await apiCall('WORKER', 'POST', '/api/attendance/embed-token', { projectId: prj003.id });
+    const blockRes = await apiCall(
+      null,
+      'POST',
+      '/api/attendance/check-in',
+      {
+        type: 'CLOCK_IN',
+        lat: -1.2494,
+        lng: 116.8278,
+        livenessScore: 0.94,
+        challengeNonce: tokBalik.data.challengeNonce,
+        livenessChallenge: { ...VALID_4WAY_LIVENESS, sequence: tokBalik.data.livenessSequence },
+        photoDataUrl: SAMPLE_PHOTO_DATA_URL,
+      },
+      { Authorization: `Bearer ${tokBalik.data.token as string}` }
+    );
+    assert(blockRes.status === 422, `Expected 422 HSE BLOCK_CHECK_IN on Balikpapan, got ${blockRes.status}`);
+
+    // 3. PublicHoliday excludes date from workingDaysElapsed in recap
+    const baseRecap = await apiCall('HR_ADMIN', 'GET', '/api/attendance/recap?period=2026-08');
+    const baseDays = Number(baseRecap.data.workingDaysElapsed ?? 0);
+    const holPost = await apiCall('HR_ADMIN', 'POST', '/api/attendance/holidays', {
+      holidayDate: '2026-08-18',
+      name: 'UAT Holiday Test',
+      isNational: true,
+    });
+    assert(holPost.status === 201, `Holiday POST failed: ${holPost.status}`);
+    const holId = (holPost.data.holiday as { id: string }).id;
+    const afterRecap = await apiCall('HR_ADMIN', 'GET', '/api/attendance/recap?period=2026-08');
+    const afterDays = Number(afterRecap.data.workingDaysElapsed ?? 0);
+    assert(afterDays === baseDays - 1, `Expected workingDaysElapsed to drop by 1 (${baseDays} -> ${afterDays})`);
+    await apiCall('HR_ADMIN', 'DELETE', `/api/attendance/holidays?id=${encodeURIComponent(holId)}`);
+
+    return 'Randomized sequence/nonce 422, 1:1 face enroll/match/mismatch/reset, HSE BLOCK_CHECK_IN 422, & PublicHoliday recap verified';
   });
 
   await runCase('M9 Payroll & Slips', 'Payroll run generates attendance-linked payslips, valid PDF, and dispatches slips', async () => {

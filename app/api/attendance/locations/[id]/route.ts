@@ -13,6 +13,7 @@ const updateLocationSchema = z.object({
   shiftStart: z.string().regex(/^\d{2}:\d{2}$/, 'Shift start must be HH:mm').optional(),
   shiftEnd: z.string().regex(/^\d{2}:\d{2}$/, 'Shift end must be HH:mm').optional(),
   lateToleranceM: z.number().int().min(0).max(120).optional(),
+  hseGatePolicy: z.enum(['WARN_ONLY', 'BLOCK_CHECK_IN']).optional(),
   isActive: z.boolean().optional(),
 });
 

@@ -10,6 +10,11 @@ import {
   saveAttendancePhoto,
   StorageValidationError,
 } from '@/lib/storage';
+import {
+  consumeChallengeNonce,
+  cosineSimilarity,
+  roundDescriptor,
+} from '@/lib/livenessNonceStore';
 
 const directionStepSchema = z.object({
   passed: z.boolean(),
@@ -18,6 +23,7 @@ const directionStepSchema = z.object({
 });
 
 const livenessChallengeSchema = z.object({
+  sequence: z.array(z.enum(['UP', 'DOWN', 'LEFT', 'RIGHT'])).length(4).optional(),
   up: directionStepSchema,
   down: directionStepSchema,
   left: directionStepSchema,
@@ -34,6 +40,9 @@ const checkInSchema = z.object({
   gpsAccuracyM: z.number().nonnegative().optional(),
   livenessScore: z.number().min(0).max(1),
   livenessChallenge: livenessChallengeSchema.optional(),
+  challengeNonce: z.string().max(128).optional(),
+  faceDescriptor: z.array(z.number()).min(64).max(1024).optional(),
+  deviceFingerprint: z.string().max(128).optional(),
   photoDataUrl: z.string().min(20).max(3_000_000),
   clientRecordedAt: z.string().optional(),
   isOfflineSync: z.boolean().optional(),
@@ -46,18 +55,9 @@ function parseTimeToMinutes(hhmm: string, fallbackMin: number): number {
   return Number(m[1]) * 60 + Number(m[2]);
 }
 
-function getJakartaDayBounds(now: Date): {
-  jakartaDateStr: string;
-  startUtc: Date;
-  endUtc: Date;
-  currentWibMinutes: number;
-} {
+function getJakartaClockMinutes(now: Date): number {
   const jakartaNow = new Date(now.getTime() + 7 * 60 * 60 * 1000);
-  const jakartaDateStr = jakartaNow.toISOString().slice(0, 10);
-  const startUtc = new Date(`${jakartaDateStr}T00:00:00+07:00`);
-  const endUtc = new Date(`${jakartaDateStr}T23:59:59.999+07:00`);
-  const currentWibMinutes = jakartaNow.getUTCHours() * 60 + jakartaNow.getUTCMinutes();
-  return { jakartaDateStr, startUtc, endUtc, currentWibMinutes };
+  return jakartaNow.getUTCHours() * 60 + jakartaNow.getUTCMinutes();
 }
 
 export async function POST(request: NextRequest) {
@@ -70,6 +70,8 @@ export async function POST(request: NextRequest) {
   let projectId: string | null = null;
   let actorId: string | null = null;
   let actorRole: string | null = null;
+  let expectedSequence: Array<'UP' | 'DOWN' | 'LEFT' | 'RIGHT'> | null = null;
+  let expectedNonce: string | null = null;
 
   if (bearerToken) {
     const embed = await verifyAttendanceEmbedToken(bearerToken);
@@ -80,6 +82,8 @@ export async function POST(request: NextRequest) {
     projectId = embed.projectId;
     actorId = embed.sub;
     actorRole = embed.role;
+    expectedSequence = embed.livenessSequence ?? null;
+    expectedNonce = embed.challengeNonce ?? null;
   } else {
     const session = await getServerSession();
     if (!session) {
@@ -110,7 +114,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Enforce 4-way head-pose liveness & baseline liveness score server-side
+  // Enforce 4-way head-pose liveness & baseline liveness score
   const challenge = parsed.data.livenessChallenge;
   const all4DirectionsPassed = Boolean(
     challenge &&
@@ -130,6 +134,51 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Enforce server-randomized sequence & one-time challengeNonce when token specifies them
+  if (expectedSequence && challenge?.sequence) {
+    const seqMatches =
+      challenge.sequence.length === expectedSequence.length &&
+      challenge.sequence.every((dir, idx) => dir === expectedSequence![idx]);
+    if (!seqMatches) {
+      return NextResponse.json(
+        {
+          error: 'Urutan verifikasi kepala 4 arah tidak sesuai tantangan server.',
+          message: 'Urutan verifikasi kepala 4 arah tidak sesuai tantangan server.',
+        },
+        { status: 422 }
+      );
+    }
+  } else if (expectedSequence && !challenge?.sequence) {
+    return NextResponse.json(
+      {
+        error: 'Sequence verifikasi liveness wajib disertakan.',
+        message: 'Sequence verifikasi liveness wajib disertakan.',
+      },
+      { status: 422 }
+    );
+  }
+
+  if (expectedNonce) {
+    if (!parsed.data.challengeNonce || parsed.data.challengeNonce !== expectedNonce) {
+      return NextResponse.json(
+        {
+          error: 'Challenge nonce tidak valid atau tidak cocok dengan token.',
+          message: 'Challenge nonce tidak valid atau tidak cocok dengan token.',
+        },
+        { status: 422 }
+      );
+    }
+    if (!consumeChallengeNonce(expectedNonce)) {
+      return NextResponse.json(
+        {
+          error: 'Challenge nonce sudah pernah digunakan (replay ditolak).',
+          message: 'Challenge nonce sudah pernah digunakan (replay ditolak).',
+        },
+        { status: 422 }
+      );
+    }
+  }
+
   const [employee, project] = await Promise.all([
     prisma.employee.findUnique({ where: { id: employeeId } }),
     prisma.project.findUnique({ where: { id: resolvedProjectId } }),
@@ -139,7 +188,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Employee or Project not found' }, { status: 404 });
   }
 
-  // Resolve target AttendanceLocation (explicit locationId -> project-linked location -> project geofence)
+  // Resolve target AttendanceLocation
   const resolvedLocation = parsed.data.locationId
     ? await prisma.attendanceLocation.findFirst({
         where: { id: parsed.data.locationId, isActive: true },
@@ -150,7 +199,27 @@ export async function POST(request: NextRequest) {
       });
 
   if (parsed.data.locationId && !resolvedLocation) {
-    return NextResponse.json({ error: 'Selected attendance location not found or inactive' }, { status: 404 });
+    return NextResponse.json(
+      { error: 'Selected attendance location not found or inactive' },
+      { status: 404 }
+    );
+  }
+
+  const now = new Date();
+  const hseWarning = Boolean(
+    employee.hseCertExpiry && employee.hseCertExpiry.getTime() < now.getTime()
+  );
+
+  // Enforce location HSE Gate Policy (BLOCK_CHECK_IN for high-risk sites)
+  if (resolvedLocation?.hseGatePolicy === 'BLOCK_CHECK_IN' && hseWarning) {
+    return NextResponse.json(
+      {
+        error: 'Akses site diblokir kebijakan K3: Sertifikat HSE Anda kedaluwarsa.',
+        message: 'Akses site diblokir kebijakan K3: Sertifikat HSE Anda kedaluwarsa.',
+        hseWarning: true,
+      },
+      { status: 422 }
+    );
   }
 
   const targetLat = resolvedLocation ? resolvedLocation.latitude : Number(project.siteLat);
@@ -181,53 +250,83 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const now = new Date();
-  const { startUtc, endUtc, currentWibMinutes } = getJakartaDayBounds(now);
+  // 1:1 Face Enrollment & Cosine Similarity Verification
+  const threshold = Number(process.env.FACE_MATCH_THRESHOLD ?? '0.68');
+  let faceMatchStatus: string = 'NO_DESCRIPTOR';
+  let faceSimilarity: number | null = null;
+  let descriptorToEnroll: number[] | null = null;
 
-  // Real-industry pairing guards per WIB day
-  const todayLogs = await prisma.attendanceLog.findMany({
+  if (parsed.data.faceDescriptor && parsed.data.faceDescriptor.length >= 64) {
+    const incomingVec = roundDescriptor(parsed.data.faceDescriptor);
+    const storedVec = Array.isArray(employee.faceDescriptor)
+      ? (employee.faceDescriptor as number[])
+      : null;
+
+    if (!storedVec || storedVec.length < 64) {
+      descriptorToEnroll = incomingVec;
+      faceMatchStatus = 'ENROLLED_FIRST_TIME';
+      faceSimilarity = 1;
+    } else {
+      const sim = cosineSimilarity(incomingVec, storedVec);
+      faceSimilarity = Number(sim.toFixed(4));
+      if (sim < threshold) {
+        return NextResponse.json(
+          {
+            error: `Verifikasi wajah 1:1 gagal: wajah tidak cocok dengan profil terdaftar (skor: ${Math.round(sim * 100)}%).`,
+            message: `Verifikasi wajah 1:1 gagal: wajah tidak cocok dengan profil terdaftar (skor: ${Math.round(sim * 100)}%).`,
+            faceSimilarity,
+          },
+          { status: 422 }
+        );
+      }
+      faceMatchStatus = 'MATCHED';
+    }
+  }
+
+  // Cross-Midnight Open-Session Pairing (16h CLOCK_IN guard / 18h CLOCK_OUT lookup)
+  const sixteenHoursAgo = new Date(now.getTime() - 16 * 60 * 60 * 1000);
+  const eighteenHoursAgo = new Date(now.getTime() - 18 * 60 * 60 * 1000);
+
+  const recentSessionLogs = await prisma.attendanceLog.findMany({
     where: {
       employeeId: employee.id,
-      serverTimestamp: { gte: startUtc, lte: endUtc },
+      serverTimestamp: { gte: eighteenHoursAgo },
     },
-    orderBy: { serverTimestamp: 'asc' },
-    select: { id: true, type: true, serverTimestamp: true },
+    orderBy: { serverTimestamp: 'desc' },
+    take: 5,
+    select: { id: true, type: true, serverTimestamp: true, lat: true, lng: true },
   });
 
-  const hasClockInToday = todayLogs.some((l) => l.type === 'CLOCK_IN');
-  const hasClockOutToday = todayLogs.some((l) => l.type === 'CLOCK_OUT');
+  const latestLog = recentSessionLogs[0] ?? null;
 
-  if (parsed.data.type === 'CLOCK_IN' && hasClockInToday) {
-    return NextResponse.json(
-      {
-        error: 'Anda sudah melakukan Clock-In hari ini.',
-        message: 'Anda sudah melakukan Clock-In hari ini.',
-      },
-      { status: 409 }
-    );
+  if (parsed.data.type === 'CLOCK_IN') {
+    if (
+      latestLog &&
+      latestLog.type === 'CLOCK_IN' &&
+      latestLog.serverTimestamp >= sixteenHoursAgo
+    ) {
+      return NextResponse.json(
+        {
+          error: 'Anda masih memiliki sesi Clock-In aktif yang belum di-Clock-Out.',
+          message: 'Anda masih memiliki sesi Clock-In aktif yang belum di-Clock-Out.',
+        },
+        { status: 409 }
+      );
+    }
+  } else {
+    if (!latestLog || latestLog.type !== 'CLOCK_IN') {
+      return NextResponse.json(
+        {
+          error: 'Tidak ditemukan sesi Clock-In aktif dalam 18 jam terakhir.',
+          message: 'Tidak ditemukan sesi Clock-In aktif dalam 18 jam terakhir.',
+        },
+        { status: 422 }
+      );
+    }
   }
 
-  if (parsed.data.type === 'CLOCK_OUT' && !hasClockInToday) {
-    return NextResponse.json(
-      {
-        error: 'Silakan lakukan Clock-In terlebih dahulu sebelum Clock-Out.',
-        message: 'Silakan lakukan Clock-In terlebih dahulu sebelum Clock-Out.',
-      },
-      { status: 422 }
-    );
-  }
-
-  if (parsed.data.type === 'CLOCK_OUT' && hasClockOutToday) {
-    return NextResponse.json(
-      {
-        error: 'Anda sudah melakukan Clock-Out hari ini.',
-        message: 'Anda sudah melakukan Clock-Out hari ini.',
-      },
-      { status: 409 }
-    );
-  }
-
-  // Server-side shift, late & overtime calculation (WIB)
+  // Server-side shift, late & cross-midnight overtime calculation (WIB)
+  const currentWibMinutes = getJakartaClockMinutes(now);
   const shiftStartMin = parseTimeToMinutes(resolvedLocation?.shiftStart ?? '08:00', 8 * 60);
   const shiftEndMin = parseTimeToMinutes(resolvedLocation?.shiftEnd ?? '17:00', 17 * 60);
   const toleranceMin = resolvedLocation?.lateToleranceM ?? 15;
@@ -241,49 +340,60 @@ export async function POST(request: NextRequest) {
       shiftStatus = 'LATE';
       lateMinutes = currentWibMinutes - shiftStartMin;
     }
-  } else {
-    if (currentWibMinutes >= shiftEndMin + 30) {
+  } else if (latestLog) {
+    const workedMinutes = Math.round(
+      (now.getTime() - latestLog.serverTimestamp.getTime()) / 60_000
+    );
+    const standardShiftMinutes =
+      shiftEndMin >= shiftStartMin
+        ? shiftEndMin - shiftStartMin
+        : 24 * 60 - shiftStartMin + shiftEndMin;
+    const extraMinutes = workedMinutes - standardShiftMinutes;
+    if (extraMinutes >= 30) {
       shiftStatus = 'OVERTIME';
-      overtimeMinutes = currentWibMinutes - shiftEndMin;
-    } else if (currentWibMinutes < shiftEndMin - 15) {
+      overtimeMinutes = extraMinutes;
+    } else if (workedMinutes < standardShiftMinutes - 15) {
       shiftStatus = 'EARLY_OUT';
     }
   }
 
-  // Anomaly detection: GPS accuracy & impossible travel (> 120 km/h within 4h)
+  // Anomaly detection: GPS accuracy, impossible travel (> 120 km/h), & shared device
   const gpsAccuracyM = parsed.data.gpsAccuracyM ?? parsed.data.accuracyM ?? null;
   const anomalyFlags: string[] = [];
   if (gpsAccuracyM !== null && gpsAccuracyM > 150) {
     anomalyFlags.push('GPS_LOW_ACCURACY');
   }
-
-  const hseWarning = Boolean(
-    employee.hseCertExpiry && employee.hseCertExpiry.getTime() < now.getTime()
-  );
   if (hseWarning) {
     anomalyFlags.push('HSE_EXPIRED');
   }
 
   const fourHoursAgo = new Date(now.getTime() - 4 * 60 * 60 * 1000);
-  const recentLog = await prisma.attendanceLog.findFirst({
-    where: {
-      employeeId: employee.id,
-      serverTimestamp: { gte: fourHoursAgo },
-    },
-    orderBy: { serverTimestamp: 'desc' },
-    select: { lat: true, lng: true, serverTimestamp: true },
-  });
-
-  if (recentLog) {
+  if (latestLog && latestLog.serverTimestamp >= fourHoursAgo) {
     const travelM = calculateHaversineDistanceM(
-      Number(recentLog.lat),
-      Number(recentLog.lng),
+      Number(latestLog.lat),
+      Number(latestLog.lng),
       parsed.data.lat,
       parsed.data.lng
     );
-    const elapsedHours = (now.getTime() - recentLog.serverTimestamp.getTime()) / 3_600_000;
+    const elapsedHours = (now.getTime() - latestLog.serverTimestamp.getTime()) / 3_600_000;
     if (elapsedHours > 0 && travelM / 1000 / elapsedHours > 120) {
       anomalyFlags.push('SUSPICIOUS_TRAVEL');
+    }
+  }
+
+  const deviceFingerprint = parsed.data.deviceFingerprint?.trim() || null;
+  if (deviceFingerprint) {
+    const thirtyMinsAgo = new Date(now.getTime() - 30 * 60 * 1000);
+    const sharedDeviceLog = await prisma.attendanceLog.findFirst({
+      where: {
+        deviceFingerprint,
+        employeeId: { not: employee.id },
+        serverTimestamp: { gte: thirtyMinsAgo },
+      },
+      select: { id: true },
+    });
+    if (sharedDeviceLog) {
+      anomalyFlags.push('SHARED_DEVICE_ANOMALY');
     }
   }
 
@@ -306,6 +416,16 @@ export async function POST(request: NextRequest) {
   });
 
   const { log, outboxId } = await prisma.$transaction(async (tx) => {
+    if (descriptorToEnroll) {
+      await tx.employee.update({
+        where: { id: employee.id },
+        data: {
+          faceDescriptor: descriptorToEnroll,
+          faceEnrolledAt: now,
+        },
+      });
+    }
+
     const created = await tx.attendanceLog.create({
       data: {
         employeeId: employee.id,
@@ -320,6 +440,9 @@ export async function POST(request: NextRequest) {
         withinGeofence: true,
         livenessScore: parsed.data.livenessScore,
         livenessDirections: challenge,
+        faceMatchStatus,
+        faceSimilarity,
+        deviceFingerprint,
         shiftStatus,
         lateMinutes,
         overtimeMinutes,
@@ -395,6 +518,8 @@ export async function POST(request: NextRequest) {
         livenessScore: Number(log.livenessScore),
       },
       hseWarning,
+      faceMatchStatus,
+      faceSimilarity,
     },
     { status: 201 }
   );
