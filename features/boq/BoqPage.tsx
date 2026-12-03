@@ -787,6 +787,12 @@ export function BoqPage() {
             boq={activeBoq}
             canEditRabRates={Boolean(user && ['ESTIMATOR', 'HR_ADMIN'].includes(user.role))}
             busyAction={busyAction}
+            activeDivision={activeSection?.division ?? null}
+            onSelectDivision={(div) => {
+              if (!div) return;
+              const sec = activeBoq.sections.find((s) => s.division === div);
+              if (sec) handleSelectSection(sec);
+            }}
             onSaveRabRates={handleSaveRabRates}
           />
 

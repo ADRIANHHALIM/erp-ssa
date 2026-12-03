@@ -8,6 +8,8 @@ interface MonthlyEarningsChartProps {
   history: MonthlyFinanceRow[];
   mtd: CurrentMonthProjection;
   baseSalary: number;
+  selectedPeriod?: string | null;
+  onSelectPeriod?: (period: string | null) => void;
 }
 
 const MONTH_SHORT_ID = [
@@ -25,20 +27,43 @@ const MONTH_SHORT_ID = [
   'Des',
 ];
 
-function formatPeriodLabel(period: string, isMtd = false): string {
+const MONTH_FULL_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+function formatPeriodLabels(
+  period: string,
+  isMtd = false
+): { shortLabel: string; fullLabel: string } {
   const [yr, mo] = period.split('-');
   const monthIdx = Number(mo) - 1;
-  const label =
-    monthIdx >= 0 && monthIdx < 12 ? `${MONTH_SHORT_ID[monthIdx]} ${yr}` : period;
-  return isMtd ? `${label} (MTD)` : label;
+  const shortYr = yr ? yr.slice(-2) : '';
+  const shortMo = monthIdx >= 0 && monthIdx < 12 ? MONTH_SHORT_ID[monthIdx] : period;
+  const fullMo = monthIdx >= 0 && monthIdx < 12 ? MONTH_FULL_ID[monthIdx] : period;
+  return {
+    shortLabel: isMtd ? `${shortMo} '${shortYr}*` : `${shortMo} '${shortYr}`,
+    fullLabel: isMtd ? `${fullMo} ${yr} (Proyeksi MTD)` : `${fullMo} ${yr}`,
+  };
 }
 
 export function MonthlyEarningsChart({
   history,
   mtd,
   baseSalary,
+  selectedPeriod = null,
+  onSelectPeriod,
 }: MonthlyEarningsChartProps) {
-  // Exclude any closed row matching mtd.period so Des 2026 (MTD) appears once at the end
   const closedAsc = [...history]
     .filter((h) => h.period !== mtd.period)
     .sort((a, b) => a.period.localeCompare(b.period));
@@ -48,8 +73,10 @@ export function MonthlyEarningsChart({
       const gross = Math.max(h.grossSalary, 1);
       const allowanceAndOt = h.attendanceAllowance + h.overtimePay;
       const taxAndBpjs = h.pph21 + h.bpjsKesehatan + h.bpjsTk;
+      const labels = formatPeriodLabels(h.period, false);
       return {
-        label: formatPeriodLabel(h.period, false),
+        key: h.period,
+        ...labels,
         baseMillion: Number((h.baseSalary / 1_000_000).toFixed(2)),
         takeHomeMillion: Number((h.netSalary / 1_000_000).toFixed(2)),
         allowancePct: Number(((allowanceAndOt / gross) * 100).toFixed(1)),
@@ -59,8 +86,10 @@ export function MonthlyEarningsChart({
     (() => {
       const gross = Math.max(mtd.projectedGross, 1);
       const allowanceAndOt = mtd.projectedSiteAllowance + mtd.projectedOvertimePay;
+      const labels = formatPeriodLabels(mtd.period, true);
       return {
-        label: formatPeriodLabel(mtd.period, true),
+        key: mtd.period,
+        ...labels,
         baseMillion: Number((baseSalary / 1_000_000).toFixed(2)),
         takeHomeMillion: Number((mtd.projectedNetSalary / 1_000_000).toFixed(2)),
         allowancePct: Number(((allowanceAndOt / gross) * 100).toFixed(1)),
@@ -75,7 +104,14 @@ export function MonthlyEarningsChart({
       subtitle="Perbandingan Gaji Pokok vs Take-Home Pay (Rp Juta) dengan rasio Tunjangan Site/Lembur & PPh 21/BPJS (%)."
       leftAxisUnit="Rp Juta"
       rightAxisUnit="%"
-      categories={points.map((p) => p.label)}
+      selectedCategory={selectedPeriod}
+      onSelectCategory={onSelectPeriod}
+      categories={points.map((p) => ({
+        key: p.key,
+        label: p.fullLabel,
+        shortLabel: p.shortLabel,
+        fullLabel: p.fullLabel,
+      }))}
       bars={[
         {
           name: 'Gaji Pokok',

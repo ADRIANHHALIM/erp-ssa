@@ -11,6 +11,8 @@ interface RabRecapitulationCardProps {
   boq: BoqRecord;
   canEditRabRates: boolean;
   busyAction: string | null;
+  activeDivision?: string | null;
+  onSelectDivision?: (division: string | null) => void;
   onSaveRabRates: (rates: {
     ohpPercent: number;
     contingencyPercent: number;
@@ -22,6 +24,8 @@ export function RabRecapitulationCard({
   boq,
   canEditRabRates,
   busyAction,
+  activeDivision = null,
+  onSelectDivision,
   onSaveRabRates,
 }: RabRecapitulationCardProps) {
   const rab = boq.rabSummary;
@@ -46,7 +50,9 @@ export function RabRecapitulationCard({
       const eqTotal = sec.items.reduce((sum, it) => sum + it.equipmentTotal, 0);
       const laborAndEq = sec.subtotalLabor + eqTotal;
       return {
-        label: `${meta.code} (${meta.shortLabel})`,
+        key: sec.division,
+        shortLabel: `${meta.code}: ${meta.shortLabel}`,
+        fullLabel: `${meta.code} — ${meta.label}`,
         materialMillion: Number((sec.subtotalMaterial / 1_000_000).toFixed(2)),
         laborEqMillion: Number((laborAndEq / 1_000_000).toFixed(2)),
         sharePct: Number(((sec.sectionTotal / totalAllSections) * 100).toFixed(1)),
@@ -248,7 +254,14 @@ export function RabRecapitulationCard({
         leftAxisUnit="Rp Juta"
         rightAxisUnit="%"
         defaultOpen={false}
-        categories={divisionChartData.map((d) => d.label)}
+        selectedCategory={activeDivision}
+        onSelectCategory={onSelectDivision}
+        categories={divisionChartData.map((d) => ({
+          key: d.key,
+          label: d.fullLabel,
+          shortLabel: d.shortLabel,
+          fullLabel: d.fullLabel,
+        }))}
         bars={[
           {
             name: 'Material Direct',

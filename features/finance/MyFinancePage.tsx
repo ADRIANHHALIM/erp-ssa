@@ -14,6 +14,7 @@ import { ExpenseClaimsTab } from './components/ExpenseClaimsTab';
 export function MyFinancePage() {
   const { user } = useERP();
   const [summary, setSummary] = useState<MyFinanceSummaryResponse | null>(null);
+  const [selectedPeriod, setSelectedPeriod] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -73,9 +74,14 @@ export function MyFinancePage() {
             history={summary.monthlyHistory}
             mtd={summary.currentMonthProjection}
             baseSalary={summary.employee.baseSalary}
+            selectedPeriod={selectedPeriod}
+            onSelectPeriod={setSelectedPeriod}
           />
 
-          <MonthlyPayslipLedger rows={summary.monthlyHistory} />
+          <MonthlyPayslipLedger
+            rows={summary.monthlyHistory}
+            highlightedPeriod={selectedPeriod}
+          />
 
           <TaxBpjsSummaryCard employee={summary.employee} tax={summary.annualTaxPreview} />
 

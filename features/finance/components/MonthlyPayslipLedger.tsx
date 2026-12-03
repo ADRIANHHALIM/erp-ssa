@@ -8,9 +8,10 @@ import type { MonthlyFinanceRow } from '../types';
 
 interface MonthlyPayslipLedgerProps {
   rows: MonthlyFinanceRow[];
+  highlightedPeriod?: string | null;
 }
 
-export function MonthlyPayslipLedger({ rows }: MonthlyPayslipLedgerProps) {
+export function MonthlyPayslipLedger({ rows, highlightedPeriod }: MonthlyPayslipLedgerProps) {
   return (
     <Card className="overflow-hidden">
       <div className="p-5 border-b border-[var(--ssa-border)]">
@@ -47,7 +48,14 @@ export function MonthlyPayslipLedger({ rows }: MonthlyPayslipLedgerProps) {
               </tr>
             ) : (
               rows.map((r) => (
-                <tr key={r.payslipId} className="hover:bg-[var(--ssa-amber-soft)]/30">
+                <tr
+                  key={r.payslipId}
+                  className={
+                    highlightedPeriod === r.period
+                      ? 'bg-[#FFF7ED] ring-1 ring-inset ring-[#FF5A22]'
+                      : 'hover:bg-[var(--ssa-amber-soft)]/30'
+                  }
+                >
                   <Td className="font-mono font-bold text-[var(--ssa-ink)]">{r.period}</Td>
                   <Td numeric className="font-mono text-xs text-[var(--ssa-ink)]">
                     {r.presentDays}d / {r.lateDays}d / {r.overtimeHours.toFixed(1)}h
