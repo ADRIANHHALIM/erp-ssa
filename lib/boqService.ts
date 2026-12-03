@@ -1,6 +1,6 @@
 import type { BoqDivision, DivisionSubmissionStatus, Prisma, Region } from '@prisma/client';
 import { BOQ_DIVISIONS } from './businessModules';
-import { calculateBoqItemLine, calculateRegionalUnitRates } from './boqPricing';
+import { calculateBoqItemLine, calculateBoqRabSummary, calculateRegionalUnitRates } from './boqPricing';
 
 const BPS_SYNC_ELIGIBLE_SECTION_STATUSES = new Set<DivisionSubmissionStatus>([
   'DRAFT',
@@ -97,6 +97,7 @@ async function recalculateBoqHeaderInTx(
     let defaultLab = Number(item.defaultLaborRate);
     let matRate = Number(item.materialUnitRate);
     let labRate = Number(item.laborUnitRate);
+    let eqRate = Number(item.equipmentUnitRate);
 
     const sectionStatus = item.sectionId ? sectionStatusById.get(item.sectionId) : undefined;
     const isBpsMutable =
@@ -118,6 +119,7 @@ async function recalculateBoqHeaderInTx(
       if (!item.isManuallyEdited) {
         matRate = defaultMat;
         labRate = defaultLab;
+        eqRate = Math.round(Number(item.catalog.baseEquipmentRate) || 0);
       }
     } else if (isBpsMutable && item.catalog) {
       const defaults = calculateRegionalUnitRates(
@@ -139,7 +141,7 @@ async function recalculateBoqHeaderInTx(
     }
 
     const weightKg = item.catalog ? Number(item.catalog.weightKgPerUnit) : 0;
-    const calc = calculateBoqItemLine(Number(item.quantity), matRate, labRate, weightKg);
+    const calc = calculateBoqItemLine(Number(item.quantity), matRate, labRate, weightKg, eqRate);
 
     let assignedLineNo = item.lineNo;
     if (item.sectionId && sectionAccum.has(item.sectionId)) {
@@ -159,6 +161,8 @@ async function recalculateBoqHeaderInTx(
         defaultLaborRate: defaultLab,
         materialUnitRate: calc.materialUnitRate,
         laborUnitRate: calc.laborUnitRate,
+        equipmentUnitRate: calc.equipmentUnitRate,
+        equipmentTotal: calc.equipmentTotal,
         unitRateApplied: calc.unitRateApplied,
         totalCost: calc.totalCost,
       },
@@ -185,6 +189,38 @@ async function recalculateBoqHeaderInTx(
   );
   const grandTotal = subtotalDirect + mobilizationTotal;
 
+  const sectionDivisionById = new Map(sections.map((s) => [s.id, s.division]));
+  const refreshedItems = await tx.boqItem.findMany({
+    where: { boqHeaderId },
+    select: {
+      sectionId: true,
+      quantity: true,
+      materialUnitRate: true,
+      laborUnitRate: true,
+      equipmentUnitRate: true,
+      equipmentTotal: true,
+      totalCost: true,
+    },
+  });
+
+  const rabSummary = calculateBoqRabSummary(
+    refreshedItems.map((it) => ({
+      division: it.sectionId ? sectionDivisionById.get(it.sectionId) : undefined,
+      quantity: Number(it.quantity),
+      materialUnitRate: Number(it.materialUnitRate),
+      laborUnitRate: Number(it.laborUnitRate),
+      equipmentUnitRate: Number(it.equipmentUnitRate),
+      equipmentTotal: Number(it.equipmentTotal),
+      totalCost: Number(it.totalCost),
+    })),
+    {
+      mobilizationTotal,
+      ohpPercent: Number(header.ohpPercent),
+      contingencyPercent: Number(header.contingencyPercent),
+      ppnPercent: Number(header.ppnPercent),
+    }
+  );
+
   const updatedHeader = await tx.boqHeader.update({
     where: { id: boqHeaderId },
     data: {
@@ -192,6 +228,10 @@ async function recalculateBoqHeaderInTx(
       subtotalDirect,
       mobilizationTotal,
       grandTotal,
+      directCostTotal: rabSummary.directCostTotal,
+      indirectCostTotal: rabSummary.indirectCostTotal,
+      equipmentTotal: rabSummary.equipmentTotal,
+      grandTotalWithTax: rabSummary.grandTotalWithTax,
     },
     include: {
       region: true,

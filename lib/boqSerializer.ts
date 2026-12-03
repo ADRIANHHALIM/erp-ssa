@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { BOQ_DIVISIONS } from './businessModules';
-import { compareAgainstBaseRegion } from './boqPricing';
+import { calculateBoqRabSummary, compareAgainstBaseRegion } from './boqPricing';
 
 export const BOQ_FULL_INCLUDE = {
   region: true,
@@ -64,10 +64,13 @@ function serializeBoqItem(it: BoqWithRelations['items'][number]) {
     quantity: Number(it.quantity),
     materialUnitRate: Number(it.materialUnitRate),
     laborUnitRate: Number(it.laborUnitRate),
+    equipmentUnitRate: Number(it.equipmentUnitRate),
+    equipmentTotal: Number(it.equipmentTotal),
     defaultMaterialRate: Number(it.defaultMaterialRate),
     defaultLaborRate: Number(it.defaultLaborRate),
     unitRateApplied: Number(it.unitRateApplied),
     totalCost: Number(it.totalCost),
+    procuredQuantity: Number(it.procuredQuantity),
     weightTon: it.catalog
       ? Number(((Number(it.quantity) * Number(it.catalog.weightKgPerUnit)) / 1000).toFixed(3))
       : 0,
@@ -93,6 +96,7 @@ export function serializeBoqHeader(boq: BoqWithRelations, baseRegion: RegionLike
       quantity: Number(item.quantity),
       materialUnitRate: Number(item.materialUnitRate),
       laborUnitRate: Number(item.laborUnitRate),
+      equipmentUnitRate: Number(item.equipmentUnitRate),
       isManuallyEdited: item.isManuallyEdited,
       catalog: item.catalog
         ? {
@@ -129,12 +133,39 @@ export function serializeBoqHeader(boq: BoqWithRelations, baseRegion: RegionLike
   const totalSectionsCount = orderedSections.length;
   const readyForMerge = totalSectionsCount > 0 && approvedSectionsCount === totalSectionsCount;
 
+  const sectionDivisionById = new Map(boq.sections.map((s) => [s.id, s.division]));
+  const rabSummary = calculateBoqRabSummary(
+    boq.items.map((it) => ({
+      division: (it.sectionId ? sectionDivisionById.get(it.sectionId) : undefined) ?? it.catalog?.division,
+      quantity: Number(it.quantity),
+      materialUnitRate: Number(it.materialUnitRate),
+      laborUnitRate: Number(it.laborUnitRate),
+      equipmentUnitRate: Number(it.equipmentUnitRate),
+      equipmentTotal: Number(it.equipmentTotal),
+      totalCost: Number(it.totalCost),
+    })),
+    {
+      mobilizationTotal: Number(boq.mobilizationTotal),
+      ohpPercent: Number(boq.ohpPercent),
+      contingencyPercent: Number(boq.contingencyPercent),
+      ppnPercent: Number(boq.ppnPercent),
+    }
+  );
+
   return {
     ...boq,
     region: serializeRegion(boq.region),
     subtotalDirect: Number(boq.subtotalDirect),
     mobilizationTotal: Number(boq.mobilizationTotal),
     grandTotal: Number(boq.grandTotal),
+    ohpPercent: Number(boq.ohpPercent),
+    contingencyPercent: Number(boq.contingencyPercent),
+    ppnPercent: Number(boq.ppnPercent),
+    directCostTotal: Number(boq.directCostTotal),
+    indirectCostTotal: Number(boq.indirectCostTotal),
+    equipmentTotal: Number(boq.equipmentTotal),
+    grandTotalWithTax: Number(boq.grandTotalWithTax),
+    rabSummary,
     totalWeightTon: Number(totalWeightTon.toFixed(3)),
     comparison,
     approvedSectionsCount,

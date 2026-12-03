@@ -2,6 +2,7 @@ import 'dotenv/config';
 import bcrypt from 'bcryptjs';
 import { BoqDivision, DivisionSubmissionStatus, UserRole } from '@prisma/client';
 import prisma from '../lib/prisma';
+import { calculateBoqItemLine, calculateBoqRabSummary } from '../lib/boqPricing';
 import { parseAndValidateImageDataUrl, saveAttendancePhoto } from '../lib/storage';
 import { seedBulkSimulation } from './seedBulkSimulation';
 
@@ -403,6 +404,63 @@ async function main() {
       : 0;
 
     if (boqHeader && existingSectionCount >= 4) {
+      if (Number(boqHeader.grandTotalWithTax) === 0) {
+        const existingItems = await prisma.boqItem.findMany({
+          where: { boqHeaderId: boqHeader.id },
+          include: { catalog: true },
+        });
+        for (const it of existingItems) {
+          const eqRate = Math.round(Number(it.catalog?.baseEquipmentRate ?? 0));
+          const calc = calculateBoqItemLine(
+            Number(it.quantity),
+            Number(it.materialUnitRate),
+            Number(it.laborUnitRate),
+            Number(it.catalog?.weightKgPerUnit ?? 0),
+            eqRate
+          );
+          await prisma.boqItem.update({
+            where: { id: it.id },
+            data: {
+              equipmentUnitRate: calc.equipmentUnitRate,
+              equipmentTotal: calc.equipmentTotal,
+              unitRateApplied: calc.unitRateApplied,
+              totalCost: calc.totalCost,
+            },
+          });
+        }
+        const refreshed = await prisma.boqItem.findMany({
+          where: { boqHeaderId: boqHeader.id },
+          include: { section: { select: { division: true } }, catalog: { select: { division: true } } },
+        });
+        const rab = calculateBoqRabSummary(
+          refreshed.map((it) => ({
+            division: it.section?.division ?? it.catalog?.division,
+            quantity: Number(it.quantity),
+            materialUnitRate: Number(it.materialUnitRate),
+            laborUnitRate: Number(it.laborUnitRate),
+            equipmentUnitRate: Number(it.equipmentUnitRate),
+            equipmentTotal: Number(it.equipmentTotal),
+            totalCost: Number(it.totalCost),
+          })),
+          {
+            mobilizationTotal: Number(boqHeader.mobilizationTotal),
+            ohpPercent: Number(boqHeader.ohpPercent),
+            contingencyPercent: Number(boqHeader.contingencyPercent),
+            ppnPercent: Number(boqHeader.ppnPercent),
+          }
+        );
+        await prisma.boqHeader.update({
+          where: { id: boqHeader.id },
+          data: {
+            subtotalDirect: rab.directCostTotal + (rab.indirectCostTotal - rab.mobilizationTotal),
+            grandTotal: rab.subtotalBeforeOverhead,
+            directCostTotal: rab.directCostTotal,
+            indirectCostTotal: rab.indirectCostTotal,
+            equipmentTotal: rab.equipmentTotal,
+            grandTotalWithTax: rab.grandTotalWithTax,
+          },
+        });
+      }
       return;
     }
 
@@ -438,15 +496,13 @@ async function main() {
         const defaultLab = Math.round(cat.baseLaborRate * params.laborIdx);
         const matRate = spec.overrideMatRate ?? defaultMat;
         const labRate = spec.overrideLabRate ?? defaultLab;
-        const unitRate = matRate + labRate;
-        const lineMat = Math.round(spec.qty * matRate);
-        const lineTotal = Math.round(spec.qty * unitRate);
-        const lineLab = lineTotal - lineMat;
+        const eqRate = Math.round(Number(cat.baseEquipmentRate) || 0);
+        const calc = calculateBoqItemLine(spec.qty, matRate, labRate, cat.weightKgPerUnit, eqRate);
 
-        secMat += lineMat;
-        secLab += lineLab;
-        secTotal += lineTotal;
-        totalDirect += lineTotal;
+        secMat += calc.subtotalMaterial;
+        secLab += calc.subtotalLabor;
+        secTotal += calc.totalCost;
+        totalDirect += calc.totalCost;
         totalWeightKg += spec.qty * cat.weightKgPerUnit;
 
         return {
@@ -458,12 +514,14 @@ async function main() {
           quantity: spec.qty,
           materialUnitRate: matRate,
           laborUnitRate: labRate,
+          equipmentUnitRate: calc.equipmentUnitRate,
+          equipmentTotal: calc.equipmentTotal,
           defaultMaterialRate: defaultMat,
           defaultLaborRate: defaultLab,
           isManuallyEdited: spec.overrideMatRate !== undefined || spec.overrideLabRate !== undefined,
           overrideReason: spec.overrideReason ?? null,
-          unitRateApplied: unitRate,
-          totalCost: lineTotal,
+          unitRateApplied: calc.unitRateApplied,
+          totalCost: calc.totalCost,
           notes: spec.notes ?? null,
         };
       });
@@ -498,12 +556,38 @@ async function main() {
     const mobilizationTotal = Math.round((totalWeightKg / 1000) * params.mobPerTon);
     const grandTotal = totalDirect + mobilizationTotal;
 
+    const createdItems = await prisma.boqItem.findMany({
+      where: { boqHeaderId: boqHeader.id },
+      include: { section: { select: { division: true } } },
+    });
+    const rab = calculateBoqRabSummary(
+      createdItems.map((it) => ({
+        division: it.section?.division,
+        quantity: Number(it.quantity),
+        materialUnitRate: Number(it.materialUnitRate),
+        laborUnitRate: Number(it.laborUnitRate),
+        equipmentUnitRate: Number(it.equipmentUnitRate),
+        equipmentTotal: Number(it.equipmentTotal),
+        totalCost: Number(it.totalCost),
+      })),
+      {
+        mobilizationTotal,
+        ohpPercent: Number(boqHeader.ohpPercent),
+        contingencyPercent: Number(boqHeader.contingencyPercent),
+        ppnPercent: Number(boqHeader.ppnPercent),
+      }
+    );
+
     await prisma.boqHeader.update({
       where: { id: boqHeader.id },
       data: {
         subtotalDirect: totalDirect,
         mobilizationTotal,
         grandTotal,
+        directCostTotal: rab.directCostTotal,
+        indirectCostTotal: rab.indirectCostTotal,
+        equipmentTotal: rab.equipmentTotal,
+        grandTotalWithTax: rab.grandTotalWithTax,
       },
     });
   }
@@ -742,6 +826,54 @@ async function main() {
       },
     ],
   });
+
+  // Seed initial Rev.0 snapshot on PRJ-SSA-2026-004 MECHANICAL_PIPING (REVISION_REQUESTED)
+  const morowaliBoq = await prisma.boqHeader.findFirst({
+    where: { projectId: morowaliProjectId },
+    include: {
+      sections: {
+        where: { division: 'MECHANICAL_PIPING' },
+        include: { items: true },
+      },
+    },
+  });
+  const morowaliMechSection = morowaliBoq?.sections[0];
+  if (morowaliBoq && morowaliMechSection) {
+    const existingRev0 = await prisma.boqRevisionSnapshot.findFirst({
+      where: {
+        boqId: morowaliBoq.id,
+        sectionId: morowaliMechSection.id,
+        revisionNumber: 0,
+      },
+    });
+    if (!existingRev0) {
+      await prisma.boqRevisionSnapshot.create({
+        data: {
+          boqId: morowaliBoq.id,
+          sectionId: morowaliMechSection.id,
+          division: 'MECHANICAL_PIPING',
+          revisionNumber: 0,
+          label: 'Rev.0 (Initial Submission)',
+          snapshotItems: morowaliMechSection.items.map((it) => ({
+            id: it.id,
+            lineNo: it.lineNo,
+            itemName: it.itemName,
+            unit: it.unit,
+            quantity: Number(it.quantity),
+            materialUnitRate: Number(it.materialUnitRate),
+            laborUnitRate: Number(it.laborUnitRate),
+            equipmentUnitRate: Number(it.equipmentUnitRate),
+            unitRateApplied: Number(it.unitRateApplied),
+            totalCost: Number(it.totalCost),
+          })),
+          totalBefore: Number(morowaliMechSection.sectionTotal),
+          totalAfter: Number(morowaliMechSection.sectionTotal),
+          reviewNotes: morowaliMechSection.reviewNotes,
+          createdById: mechId,
+        },
+      });
+    }
+  }
 
   const supplierSeeds = [
     {
