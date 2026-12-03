@@ -4,8 +4,8 @@ Modular-monolith EPC Operations Portal + decoupled Field Attendance Micro-App fo
 
 ![PT SSA PoC Architecture](docs/architecture-ssa-poc.svg)
 
-- **Frontend Architecture**: [`docs/FOLDER-STRUCTURE.md`](docs/FOLDER-STRUCTURE.md) — 4-layer separation (`components/ui/`, `portals/` [8 division portals], `features/` [10 modular features with local `components/`], and thin `app/` route wrappers).
-- **Automated E2E UAT**: [`docs/UAT-REPORT.md`](docs/UAT-REPORT.md) — **22/22 PASS** across all 10 modules, 4 EPC sites, RBAC boundaries, PDF generation, and photo storage security.
+- **Frontend Architecture**: [`docs/FOLDER-STRUCTURE.md`](docs/FOLDER-STRUCTURE.md) — 4-layer separation (`components/ui/`, `portals/` [8 division portals], `features/` [11 modular features with local `components/`], and thin `app/` route wrappers).
+- **Automated E2E UAT**: [`docs/UAT-REPORT.md`](docs/UAT-REPORT.md) — **30/30 PASS** across all modules, 4 EPC sites, RBAC boundaries, Excel/PDF generation, 1:1 biometric & liveness gates, and photo storage security.
 
 ---
 
@@ -24,21 +24,24 @@ Modular-monolith EPC Operations Portal + decoupled Field Attendance Micro-App fo
 
 ---
 
-## 10 Implemented Business Modules
+## 11 Implemented Business Modules
 
 | # | Module | Key Capabilities |
 |---|---|---|
-| 1 | **Overview (8 Dedicated Portals)** | Role-scoped command dashboards for HR Central, Director, Estimator, Procurement, Civil, Mechanical, Electrical, and Site Worker. |
-| 2 | **Projects** | 4-site EPC project registry with GPS coordinates, configurable geofence radii, and regional pricing anchor. |
-| 3 | **Multi-Division BoQ** | `Material \| Upah` worksheet, BPS IKK regional index sync, HITL manual-override lock, division submission/reminder flow, and Stirling-PDF merge. |
-| 4 | **Procurement & DOA** | PR/RFQ vendor comparison matrix and 2-stage Delegation of Authority (`< Rp 500M` HR Admin / Director vs `>= Rp 500M` Director). |
+| 1 | **Overview (8 Dedicated Portals)** | Role-scoped command dashboards for HR Central, Director, Estimator, Procurement, Civil, Mechanical, Electrical, and Site Worker, including `<ExecutiveComboChart />` budget absorption analytics. |
+| 2 | **Projects** | 4-site EPC project registry with GPS coordinates, configurable geofence radii (`>= 100m`), and regional pricing anchor. |
+| 3 | **Multi-Division BoQ** | `Material \| Upah \| Equipment` worksheet, BPS IKK sync, HITL manual lock, EPC RAB recapitulation (`Direct Cost`, `Indirect/HSE`, `OHP %`, `Contingency %`, `DPP`, `PPN 11%`), `.xlsx` template/dry-run import & multi-sheet export, `Rev.0` vs `Rev.1` snapshot diffs, partial MTO-to-PR budget control, and Stirling-PDF merge. |
+| 4 | **Procurement & DOA** | PR/RFQ vendor comparison matrix, BoQ budget ceiling tracking, and 2-stage Delegation of Authority (`< Rp 500M` HR Admin / Director vs `>= Rp 500M` Director). |
 | 5 | **Suppliers** | EPC vendor master registry with category, rating, and NPWP/compliance metadata. |
-| 6 | **Attendance** | HR cross-division live monitor across all 4 sites with division progress strip, filters, and on-demand photo preview. |
-| 7 | **Absence** | Decoupled iframe micro-app with GPS Haversine geofencing, face liveness gate (`>= 0.55`), HSE expiry warning, offline queue, and RBAC photo storage. |
+| 6 | **Attendance** | HR cross-division live monitor across all 4 sites with deduplicated `<ExecutiveComboChart />` click-to-filter, HR location management (`>= 100m` + on-demand Leaflet map pinpicker + `WARN_ONLY`/`BLOCK_CHECK_IN` HSE policies), national holidays (`hr.PublicHoliday`), monthly recap CSV, and on-demand photo preview. |
+| 7 | **Absence** | Decoupled iframe micro-app with server-randomized 4-way head-pose liveness + one-time nonce, `@vladmandic/human` 1:1 face matching, 18h cross-midnight shift pairing, GPS Haversine geofencing, IndexedDB offline queue, and RBAC photo storage. |
 | 8 | **Employees & HRD Documents** | 52-user manpower/HSE roster + 5 HRD document types (`ANNUAL`, `SICK`, `PERMIT_TO_WORK`, `SITE_ASSIGNMENT`, `HSE_CLEARANCE`), duplicate `409` guard, SHA-256 stamped PDF, and auto email dispatch. |
 | 9 | **Payroll & Slips** | Attendance-linked monthly payroll run with `DDMMYYYY` password-encrypted PDF payslips and batch dispatch. |
-| 10 | **My Finance (YTD)** | Personal 6-month income & attendance-projection dashboard, monthly slip PDFs, 1721-A1 tax summary, and expense/reimbursement claims for all 8 portals. |
+| 10 | **My Finance & Income** (`/dashboard/finance`) | 6-month payslip ledger (`2026-07`–`2026-12`), live MTD attendance-income projection, 1721-A1 tax/BPJS summary, employee expense/reimbursement claims, and interactive dual-axis `<ExecutiveComboChart />` for all 8 portals. |
 | 11 | **Webhook & AI Audit** | HMAC-SHA256 `WebhookOutbox`, `local_simulator` / `n8n` switch, in-app Email Dispatch Log, and HITL decision queue. |
+
+### Executive Analytics
+Zero-dependency SVG + HTML `<ExecutiveComboChart />` (`components/ui/ExecutiveComboChart.tsx`) powers interactive dual-axis clustered bar + trend line visualizations across **My Finance**, **Multi-Division BoQ**, **Attendance Monitor**, **Director Overview**, and **HR Central Command**, featuring collision-proof wrapped X-axis labels, clickable legend toggles, edge-aware tooltips, and click-to-filter drill-down.
 
 ---
 
@@ -61,9 +64,11 @@ Modular-monolith EPC Operations Portal + decoupled Field Attendance Micro-App fo
 
 ---
 
-## 8 Demo Portal Accounts
+## 52-User Simulation & 8 Primary Demo Accounts
 
-Password for all demo accounts: `SsaDemo2026!`
+Password for all seeded accounts: `SsaDemo2026!`
+
+The seeded environment includes a **52-user, 6-month historical simulation (`2026-07`–`2026-12`)** across all 8 divisions and 4 EPC sites (attendance logs, payroll runs, payslips, and expense claims). All 52 accounts are searchable on `/login` via **Direktori Simulasi 52 Akun**, alongside the 8 primary role shortcuts:
 
 | Email | Role | Portal / Scope |
 |---|---|---|

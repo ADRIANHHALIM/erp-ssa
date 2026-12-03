@@ -4,13 +4,13 @@ This repository follows a strict **4-layer modular frontend architecture** desig
 
 ## 1. `components/ui/` — Shared Domain-Agnostic UI Primitives
 Contains **only** generic, reusable design-system primitives styled with the locked 60/30/10 Industrial EPC palette (`#F3F6F4` canvas, `#FF9A00` amber, `#FF5A22` orange, `#14171A` ink):
-- `Alert`, `Badge`, `BrandLogo`, `Button`, `Card`, `DataTable` (`Table`, `TableContainer`), `EpcIcons`, `FormControls` (`Field`, `Input`, `Select`, `Textarea`), `Modal`, `PageHeader`, `StatCard`, `Tabs`.
+- `Alert`, `Badge`, `BrandLogo`, `Button`, `Card`, `DataTable` (`Table`, `TableContainer`), `EpcIcons`, `ExecutiveComboChart`, `FormControls` (`Field`, `Input`, `Select`, `Textarea`), `Modal`, `PageHeader`, `StatCard`, `Tabs`.
 - **Rule:** Never place BoQ, HR, Procurement, or Attendance business logic inside `components/ui/`.
 
 ## 2. `portals/` — 8 Role-Scoped Division Portals
 Each EPC division has its own isolated folder under `portals/` with a `*Portal.tsx` entry point and a dedicated `components/` subfolder for division-specific overview widgets:
 - `portals/PortalRouter.tsx` — Routes the authenticated user's role to their division portal.
-- `portals/shared/` — `PortalOverviewShell.tsx` and `EngineeringDivisionHighlight.tsx`.
+- `portals/shared/` — `PortalOverviewShell.tsx`, `EngineeringDivisionHighlight.tsx`, and `ProjectBudgetAbsorptionChart.tsx`.
 - `portals/hr-admin/` (`HrAdminPortal.tsx` + `components/HrCommandWidgets.tsx`)
 - `portals/director/` (`DirectorPortal.tsx` + `components/DirectorDoaWidgets.tsx`)
 - `portals/estimator/` (`EstimatorPortal.tsx` + `components/EstimatorPricingWidgets.tsx`)
@@ -20,14 +20,15 @@ Each EPC division has its own isolated folder under `portals/` with a `*Portal.t
 - `portals/electrical/` (`ElectricalEngineeringPortal.tsx` + `components/ElectricalBoqFocusCard.tsx`)
 - `portals/worker/` (`SiteWorkerPortal.tsx` + `components/WorkerFieldWidgets.tsx`)
 
-## 3. `features/` — 10 Menu Features (Orchestrator + Local `components/`)
+## 3. `features/` — 11 Menu Features (Orchestrator + Local `components/`)
 Every menu route has a feature module (`<Name>Page.tsx`) that owns page-level state and API orchestration, plus a dedicated `components/` subfolder for its tables, forms, filters, and modals (and `types.ts` where shared across sub-components):
 - `features/auth/` (`LoginPage.tsx` + `components/DemoPortalGrid.tsx`)
 - `features/absence/` (`AbsencePage.tsx` + `components/AttendanceIframeHost.tsx`, `PersonalAbsenceHistory.tsx`)
-- `features/attendance/` (`AttendanceMonitorPage.tsx` + `components/DivisionProgressStrip.tsx`, `AttendanceFilterBar.tsx`, `AttendanceRosterTable.tsx`, `PhotoPreviewModal.tsx`)
+- `features/attendance/` (`AttendanceMonitorPage.tsx` + `components/DivisionProgressStrip.tsx`, `AttendanceFilterBar.tsx`, `AttendanceRosterTable.tsx`, `PhotoPreviewModal.tsx`, `MonthlyRecapTab.tsx`, `AttendanceLocationsTab.tsx`, `LocationMapPicker.tsx`, `AttendanceCorrectionsTab.tsx`)
 - `features/audit/` (`AuditPage.tsx` + `components/HitlQueueTab.tsx`, `WebhookOutboxTab.tsx`, `EmailDispatchTab.tsx`, `SystemAuditTrailTab.tsx`)
-- `features/boq/` (`BoqPage.tsx` + `components/RegionalBpsBar.tsx`, `DivisionTrackerCards.tsx`, `BoqWorksheetTable.tsx`, `BoqItemForm.tsx`, `BoqRevisionModal.tsx`)
+- `features/boq/` (`BoqPage.tsx` + `components/RegionalBpsBar.tsx`, `DivisionTrackerCards.tsx`, `RabRecapitulationCard.tsx`, `BoqWorksheetTable.tsx`, `BoqItemForm.tsx`, `BoqRevisionModal.tsx`, `BoqExcelModal.tsx`, `BoqRevisionDiffModal.tsx`, `BoqConvertPrModal.tsx`)
 - `features/employees/` (`EmployeesPage.tsx` + `components/ManpowerHseTab.tsx`, `HrDocumentsTab.tsx`, `DocumentReviewModal.tsx`, `EmailPreviewModal.tsx`, `EmployeeFormModal.tsx`, `DocumentSubmitModal.tsx`)
+- `features/finance/` (`MyFinancePage.tsx` + `components/YtdIncomeCards.tsx`, `MonthlyEarningsChart.tsx`, `MonthlyPayslipLedger.tsx`, `TaxBpjsSummaryCard.tsx`, `ExpenseClaimsTab.tsx`)
 - `features/payroll/` (`PayrollPage.tsx` + `components/PayrollRunForm.tsx`, `PayslipTable.tsx`)
 - `features/procurement/` (`ProcurementPage.tsx` + `components/PrSummaryCard.tsx`, `VendorMatrixTable.tsx`, `AddQuoteModal.tsx`, `DoaApprovalModal.tsx`)
 - `features/projects/` (`ProjectsPage.tsx` + `components/ProjectCard.tsx`, `ProjectFormModal.tsx`)
