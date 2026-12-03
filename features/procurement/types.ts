@@ -32,7 +32,13 @@ export interface PurchaseRequestRow {
   approvedBy: { id: string; fullName: string; role: string } | null;
   createdAt: string;
   project: { id: string; code: string; name: string };
-  boqHeader: { id: string; title: string; version: number; grandTotal: number } | null;
+  boqHeader: {
+    id: string;
+    title: string;
+    version: number;
+    grandTotal: number;
+    grandTotalWithTax?: number;
+  } | null;
   vendorQuotes: VendorQuoteRow[];
 }
 

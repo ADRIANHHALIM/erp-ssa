@@ -2,16 +2,30 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Calculator, CheckCircle2, Cpu, Send } from 'lucide-react';
+import {
+  ArrowRight,
+  Calculator,
+  CheckCircle2,
+  Cpu,
+  Download,
+  FileSpreadsheet,
+  History,
+  Send,
+  ShoppingCart,
+} from 'lucide-react';
 import { useERP } from '@/lib/erpContext';
 import { BOQ_DIVISION_MAP } from '@/lib/businessModules';
 import { calculateRegionalUnitRates } from '@/lib/boqPricing';
 import { Alert, Button, Card, Input, PageHeader, Select } from '@/components/ui';
 import { RegionalBpsBar } from './components/RegionalBpsBar';
 import { DivisionTrackerCards } from './components/DivisionTrackerCards';
+import { RabRecapitulationCard } from './components/RabRecapitulationCard';
 import { BoqWorksheetTable } from './components/BoqWorksheetTable';
 import { BoqItemForm } from './components/BoqItemForm';
 import { BoqRevisionModal } from './components/BoqRevisionModal';
+import { BoqExcelModal } from './components/BoqExcelModal';
+import { BoqRevisionDiffModal } from './components/BoqRevisionDiffModal';
+import { BoqConvertPrModal } from './components/BoqConvertPrModal';
 import type {
   BoqItemRow,
   BoqRecord,
@@ -46,10 +60,14 @@ export function BoqPage() {
   const [addQty, setAddQty] = useState<string>('10');
   const [addMatRate, setAddMatRate] = useState<string>('0');
   const [addLabRate, setAddLabRate] = useState<string>('0');
+  const [addEqRate, setAddEqRate] = useState<string>('0');
   const [addNotes, setAddNotes] = useState<string>('');
 
   const [revisionModalSection, setRevisionModalSection] = useState<BoqSectionRecord | null>(null);
   const [revisionNoteInput, setRevisionNoteInput] = useState<string>('');
+  const [excelModalOpen, setExcelModalOpen] = useState(false);
+  const [revDiffModalOpen, setRevDiffModalOpen] = useState(false);
+  const [convertPrModalOpen, setConvertPrModalOpen] = useState(false);
   const [newBoqTitle, setNewBoqTitle] = useState('');
   const [creatingBoq, setCreatingBoq] = useState(false);
 
@@ -84,6 +102,7 @@ export function BoqPage() {
       setAddCatalogId(picked.id);
       setAddMatRate(String(defaults.defaultMaterialRate));
       setAddLabRate(String(defaults.defaultLaborRate));
+      setAddEqRate(String(Math.round(Number(picked.baseEquipmentRate) || 0)));
     },
     []
   );
@@ -298,12 +317,20 @@ export function BoqPage() {
     const qty = Number(addQty);
     const mat = Number(addMatRate);
     const lab = Number(addLabRate);
+    const eq = Number(addEqRate);
     if (!Number.isFinite(qty) || qty <= 0) {
       setErrorMsg('Volume must be greater than zero.');
       return;
     }
-    if (!Number.isFinite(mat) || mat < 0 || !Number.isFinite(lab) || lab < 0) {
-      setErrorMsg('Material and Upah unit rates must be valid non-negative numbers.');
+    if (
+      !Number.isFinite(mat) ||
+      mat < 0 ||
+      !Number.isFinite(lab) ||
+      lab < 0 ||
+      !Number.isFinite(eq) ||
+      eq < 0
+    ) {
+      setErrorMsg('Material, Upah, and Equipment unit rates must be valid non-negative numbers.');
       return;
     }
     if (addMode === 'custom' && (!addCustomName.trim() || !addCustomUnit.trim())) {
@@ -328,6 +355,7 @@ export function BoqPage() {
                   quantity: qty,
                   materialUnitRate: mat,
                   laborUnitRate: lab,
+                  equipmentUnitRate: eq,
                   notes: addNotes || undefined,
                 }
               : {
@@ -338,6 +366,7 @@ export function BoqPage() {
                   quantity: qty,
                   materialUnitRate: mat,
                   laborUnitRate: lab,
+                  equipmentUnitRate: eq,
                   notes: addNotes || undefined,
                 }
           ),
@@ -359,7 +388,12 @@ export function BoqPage() {
 
   const handleUpdateLineField = async (
     item: BoqItemRow,
-    patch: { quantity?: number; materialUnitRate?: number; laborUnitRate?: number }
+    patch: {
+      quantity?: number;
+      materialUnitRate?: number;
+      laborUnitRate?: number;
+      equipmentUnitRate?: number;
+    }
   ) => {
     if (!activeBoq || !activeSection) return;
     setBusyAction(`upd-${item.id}`);
@@ -589,6 +623,33 @@ export function BoqPage() {
     }
   };
 
+  const handleSaveRabRates = async (rates: {
+    ohpPercent: number;
+    contingencyPercent: number;
+    ppnPercent: number;
+  }) => {
+    if (!activeBoq) return;
+    setBusyAction('save-rab-rates');
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/boq/${activeBoq.id}/rab-rates`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(rates),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Failed to update RAB rates');
+        return;
+      }
+      showToast('RAB OHP, Contingency & PPN rates updated');
+      await loadData();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const handleConvertPr = async () => {
     if (!activeBoq) return;
     setBusyAction('convert-pr');
@@ -722,6 +783,13 @@ export function BoqPage() {
             onExportPdf={handleExportPdf}
           />
 
+          <RabRecapitulationCard
+            boq={activeBoq}
+            canEditRabRates={Boolean(user && ['ESTIMATOR', 'HR_ADMIN'].includes(user.role))}
+            busyAction={busyAction}
+            onSaveRabRates={handleSaveRabRates}
+          />
+
           {activeSection && (
             <BoqWorksheetTable
               activeSection={activeSection}
@@ -742,6 +810,7 @@ export function BoqPage() {
                   addQty={addQty}
                   addMatRate={addMatRate}
                   addLabRate={addLabRate}
+                  addEqRate={addEqRate}
                   catalogDropdownPool={catalogDropdownPool}
                   busyAction={busyAction}
                   onSwitchToCatalog={() => {
@@ -752,6 +821,7 @@ export function BoqPage() {
                     setAddMode('custom');
                     setAddMatRate('0');
                     setAddLabRate('0');
+                    setAddEqRate('0');
                   }}
                   onCatalogChange={handleCatalogSelect}
                   onCustomNameChange={setAddCustomName}
@@ -759,6 +829,7 @@ export function BoqPage() {
                   onQtyChange={setAddQty}
                   onMatRateChange={setAddMatRate}
                   onLabRateChange={setAddLabRate}
+                  onEqRateChange={setAddEqRate}
                   onSubmit={handleAddLine}
                 />
               )}
@@ -781,6 +852,38 @@ export function BoqPage() {
                   </span>
                 </Button>
               )}
+
+              {activeSection && canMutateActiveSection && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busyAction !== null}
+                  onClick={() => setExcelModalOpen(true)}
+                >
+                  <FileSpreadsheet size={15} aria-hidden="true" />
+                  <span>Import Excel (.xlsx)</span>
+                </Button>
+              )}
+
+              {activeSection && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busyAction !== null}
+                  onClick={() => setRevDiffModalOpen(true)}
+                >
+                  <History size={15} aria-hidden="true" />
+                  <span>Revision Diff</span>
+                </Button>
+              )}
+
+              <a
+                href={`/api/boq/${activeBoq.id}/excel/export`}
+                className="min-h-[44px] px-4 py-2 rounded-lg border border-[var(--ssa-border)] bg-[var(--ssa-surface)] hover:bg-[var(--ssa-amber-soft)] text-sm font-semibold text-[var(--ssa-ink)] inline-flex items-center gap-2"
+              >
+                <Download size={15} aria-hidden="true" />
+                <span>Export RAB (.xlsx)</span>
+              </a>
 
               {(isReviewer || canMutateActiveSection) && (
                 <Button variant="outline" disabled={busyAction !== null} onClick={handleRunAiAudit}>
@@ -811,10 +914,23 @@ export function BoqPage() {
                 </Button>
               )}
 
+              {canConvertPr &&
+                (activeBoq.status === 'APPROVED' || activeBoq.status === 'CONVERTED_TO_PR') && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busyAction !== null}
+                    onClick={() => setConvertPrModalOpen(true)}
+                  >
+                    <ShoppingCart size={15} aria-hidden="true" />
+                    <span>Partial MTO PR</span>
+                  </Button>
+                )}
+
               {canConvertPr && activeBoq.status === 'APPROVED' && (
                 <Button variant="accent" disabled={busyAction !== null} onClick={handleConvertPr}>
                   <span>
-                    {busyAction === 'convert-pr' ? 'Converting...' : 'Convert to Purchase Request'}
+                    {busyAction === 'convert-pr' ? 'Converting...' : 'Convert Full BoQ to PR'}
                   </span>
                   <ArrowRight size={16} aria-hidden="true" />
                 </Button>
@@ -844,6 +960,40 @@ export function BoqPage() {
           handleReviewSection(sectionId, 'REVISION_REQUESTED', note)
         }
       />
+
+      {activeBoq && activeSection && (
+        <BoqExcelModal
+          boqId={activeBoq.id}
+          section={activeSection}
+          isOpen={excelModalOpen}
+          onClose={() => setExcelModalOpen(false)}
+          onImported={async () => {
+            showToast('Excel BoQ items imported & RAB recalculated');
+            await loadData();
+          }}
+        />
+      )}
+
+      {activeBoq && activeSection && (
+        <BoqRevisionDiffModal
+          boqId={activeBoq.id}
+          section={activeSection}
+          isOpen={revDiffModalOpen}
+          onClose={() => setRevDiffModalOpen(false)}
+        />
+      )}
+
+      {activeBoq && (
+        <BoqConvertPrModal
+          boq={activeBoq}
+          isOpen={convertPrModalOpen}
+          onClose={() => setConvertPrModalOpen(false)}
+          onConverted={async (prNumber) => {
+            showToast(`Created Partial MTO PR ${prNumber}`);
+            await loadData();
+          }}
+        />
+      )}
     </div>
   );
 }

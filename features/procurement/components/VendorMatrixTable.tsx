@@ -31,7 +31,24 @@ export function VendorMatrixTable({
   const canBidOrRebid = pr.status === 'OPEN_BIDDING' || pr.status === 'REJECTED';
 
   return (
-    <TableContainer label={`Vendor Quotes for ${pr.prNumber}`} className="border-0 rounded-none">
+    <div className="space-y-2">
+      {pr.boqHeader && (
+        <div className="px-4 py-2 bg-[var(--ssa-canvas)] border-b border-[var(--ssa-border)] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+          <span className="text-[var(--ssa-ink-muted)]">
+            Pagu BoQ ({pr.boqHeader.title} v{pr.boqHeader.version}):{' '}
+            <strong className="text-[var(--ssa-ink)] tabular-nums">
+              {formatIdr(pr.boqHeader.grandTotal)}
+            </strong>
+          </span>
+          <span className="text-[var(--ssa-ink-muted)]">
+            Alokasi PR Ini:{' '}
+            <strong className="text-[var(--ssa-ink)] tabular-nums">
+              {formatIdr(pr.totalEstimate)}
+            </strong>
+          </span>
+        </div>
+      )}
+      <TableContainer label={`Vendor Quotes for ${pr.prNumber}`} className="border-0 rounded-none">
       <Table>
         <Thead>
           <tr>
@@ -133,5 +150,6 @@ export function VendorMatrixTable({
         </tbody>
       </Table>
     </TableContainer>
+    </div>
   );
 }
