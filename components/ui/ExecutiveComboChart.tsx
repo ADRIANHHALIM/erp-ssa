@@ -1,7 +1,14 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import { BarChart3, ChevronDown, ChevronUp } from 'lucide-react';
+
+export interface ComboCategoryItem {
+  label: string;
+  shortLabel?: string;
+  fullLabel?: string;
+  key?: string;
+}
 
 export interface ComboBarSeries {
   name: string;
@@ -21,11 +28,13 @@ export interface ExecutiveComboChartProps {
   subtitle?: string;
   leftAxisUnit: string;
   rightAxisUnit?: string;
-  categories: string[];
+  categories: Array<string | ComboCategoryItem>;
   bars: ComboBarSeries[];
   lines?: ComboLineSeries[];
   collapsible?: boolean;
   defaultOpen?: boolean;
+  selectedCategory?: string | null;
+  onSelectCategory?: (categoryKey: string | null) => void;
   formatLeftValue?: (val: number) => string;
   formatRightValue?: (val: number) => string;
 }
@@ -65,6 +74,31 @@ function formatCompactAxis(val: number): string {
   return Number.isInteger(val) ? String(val) : val.toFixed(1);
 }
 
+function wrapLabelTwoLines(text: string, maxChars = 11): [string, string | null] {
+  const clean = text.trim();
+  if (clean.length <= maxChars) return [clean, null];
+
+  const tokens = clean.split(/\s+/);
+  let line1 = '';
+  let idx = 0;
+  while (idx < tokens.length) {
+    const candidate = line1 ? `${line1} ${tokens[idx]}` : tokens[idx];
+    if (candidate.length <= maxChars || !line1) {
+      line1 = candidate;
+      idx += 1;
+    } else {
+      break;
+    }
+  }
+
+  const rest = tokens.slice(idx).join(' ');
+  if (!rest) {
+    return [line1.slice(0, maxChars), null];
+  }
+  const line2 = rest.length > maxChars ? `${rest.slice(0, maxChars - 1)}…` : rest;
+  return [line1, line2];
+}
+
 export function ExecutiveComboChart({
   title,
   subtitle,
@@ -75,43 +109,107 @@ export function ExecutiveComboChart({
   lines = [],
   collapsible = true,
   defaultOpen = true,
+  selectedCategory = null,
+  onSelectCategory,
   formatLeftValue = (v) => formatCompactAxis(v),
   formatRightValue = (v) => `${v.toFixed(1)}%`,
 }: ExecutiveComboChartProps) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const [hiddenSeries, setHiddenSeries] = useState<Record<string, boolean>>({});
+  const [tooltipPos, setTooltipPos] = useState<{ left: number; top: number } | null>(null);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const gradId = useId().replace(/:/g, '');
 
-  const W = 860;
-  const H = 320;
-  const PAD = { top: 36, right: 64, bottom: 48, left: 68 };
-  const plotW = W - PAD.left - PAD.right;
+  const normalizedCategories = useMemo(
+    () =>
+      categories.map((cat) =>
+        typeof cat === 'string'
+          ? { key: cat, shortLabel: cat, fullLabel: cat }
+          : {
+              key: cat.key ?? cat.label,
+              shortLabel: cat.shortLabel ?? cat.label,
+              fullLabel: cat.fullLabel ?? cat.label,
+            }
+      ),
+    [categories]
+  );
+
+  const visibleBars = useMemo(
+    () => bars.filter((b) => !hiddenSeries[b.name]),
+    [bars, hiddenSeries]
+  );
+  const visibleLines = useMemo(
+    () => lines.filter((l) => !hiddenSeries[l.name]),
+    [lines, hiddenSeries]
+  );
+
+  const PAD = { top: 34, right: 64, bottom: 54, left: 68 };
+  const colWidth = Math.max(96, Math.floor(740 / Math.max(normalizedCategories.length, 1)));
+  const plotWidth = Math.max(normalizedCategories.length, 1) * colWidth;
+  const W = PAD.left + plotWidth + PAD.right;
+  const H = 330;
   const plotH = H - PAD.top - PAD.bottom;
 
   const leftScale = useMemo(() => {
-    const allBarVals = bars.flatMap((b) => b.values);
+    const allBarVals = visibleBars.flatMap((b) => b.values);
     const maxVal = allBarVals.length > 0 ? Math.max(...allBarVals, 0) : 10;
     return computeNiceScale(maxVal * 1.08, 5);
-  }, [bars]);
+  }, [visibleBars]);
 
   const rightScale = useMemo(() => {
-    const allLineVals = lines.flatMap((l) => l.values);
+    const allLineVals = visibleLines.flatMap((l) => l.values);
     const maxVal = allLineVals.length > 0 ? Math.max(...allLineVals, 0) : 100;
     return computeNiceScale(Math.max(maxVal * 1.1, 10), 5);
-  }, [lines]);
+  }, [visibleLines]);
 
-  const count = Math.max(categories.length, 1);
-  const slotW = plotW / count;
-  const barGroupW = Math.min(54, slotW * 0.56);
-  const barCount = Math.max(bars.length, 1);
+  const barGroupW = Math.min(54, colWidth * 0.56);
+  const barCount = Math.max(visibleBars.length, 1);
   const singleBarW = barCount > 1 ? (barGroupW - 4) / barCount : barGroupW;
 
   const yLeft = (val: number) => PAD.top + plotH - (Math.max(0, val) / leftScale.max) * plotH;
   const yRight = (val: number) => PAD.top + plotH - (Math.max(0, val) / rightScale.max) * plotH;
-  const xCenter = (idx: number) => PAD.left + idx * slotW + slotW / 2;
+  const xCenter = (idx: number) => PAD.left + idx * colWidth + colWidth / 2;
 
-  const hasLines = lines.length > 0;
+  const hasVisibleLines = visibleLines.length > 0;
   const safeActiveIdx =
-    activeIdx !== null && activeIdx >= 0 && activeIdx < categories.length ? activeIdx : null;
+    activeIdx !== null && activeIdx >= 0 && activeIdx < normalizedCategories.length
+      ? activeIdx
+      : null;
+
+  const toggleSeries = (name: string) => {
+    setHiddenSeries((prev) => ({ ...prev, [name]: !prev[name] }));
+  };
+
+  const updateHover = (idx: number, clientX: number, clientY: number) => {
+    setActiveIdx(idx);
+    const rect = wrapperRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const rawLeft = clientX - rect.left + 14;
+    const clampedLeft = Math.max(12, Math.min(rawLeft, rect.width - 230));
+    const rawTop = clientY - rect.top - 12;
+    const clampedTop = Math.max(8, Math.min(rawTop, Math.max(8, rect.height - 150)));
+    setTooltipPos({ left: clampedLeft, top: clampedTop });
+  };
+
+  const handleSelectColumn = (key: string) => {
+    if (!onSelectCategory) return;
+    onSelectCategory(selectedCategory === key ? null : key);
+  };
+
+  const primaryLine = visibleLines[0];
+  const primaryLinePoints = primaryLine
+    ? normalizedCategories.map((_, idx) => ({
+        x: xCenter(idx),
+        y: yRight(primaryLine.values[idx] ?? 0),
+      }))
+    : [];
+  const primaryAreaPath =
+    primaryLinePoints.length > 1
+      ? `M ${primaryLinePoints[0].x},${PAD.top + plotH} ${primaryLinePoints
+          .map((p) => `L ${p.x},${p.y}`)
+          .join(' ')} L ${primaryLinePoints[primaryLinePoints.length - 1].x},${PAD.top + plotH} Z`
+      : '';
 
   return (
     <section className="rounded-xl border border-[#D4DDD7] bg-[#FFFFFF] overflow-hidden">
@@ -150,20 +248,39 @@ export function ExecutiveComboChart({
 
       {isOpen && (
         <div className="p-4 sm:p-5 space-y-3">
-          {categories.length === 0 ? (
+          {normalizedCategories.length === 0 ? (
             <p className="text-sm text-[#4B555E] text-center py-8">
               Belum ada data grafik untuk ditampilkan.
             </p>
           ) : (
-            <div className="relative overflow-x-auto">
-              <div className="min-w-[540px] relative">
+            <div ref={wrapperRef} className="relative">
+              <div className="overflow-x-auto">
                 <svg
                   viewBox={`0 0 ${W} ${H}`}
+                  style={{ minWidth: `${W}px` }}
                   className="w-full h-auto select-none"
                   role="img"
                   aria-label={title}
-                  onMouseLeave={() => setActiveIdx(null)}
+                  onMouseLeave={() => {
+                    setActiveIdx(null);
+                    setTooltipPos(null);
+                  }}
                 >
+                  <defs>
+                    <linearGradient id={`area-${gradId}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop
+                        offset="0%"
+                        stopColor={primaryLine?.color ?? '#FF5A22'}
+                        stopOpacity="0.14"
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor={primaryLine?.color ?? '#FF5A22'}
+                        stopOpacity="0"
+                      />
+                    </linearGradient>
+                  </defs>
+
                   {/* Axis Unit Headers */}
                   <text
                     x={PAD.left - 8}
@@ -173,7 +290,7 @@ export function ExecutiveComboChart({
                   >
                     {leftAxisUnit}
                   </text>
-                  {hasLines && (
+                  {hasVisibleLines && (
                     <text
                       x={W - PAD.right + 8}
                       y={18}
@@ -206,7 +323,7 @@ export function ExecutiveComboChart({
                         >
                           {formatCompactAxis(tickVal)}
                         </text>
-                        {hasLines && (
+                        {hasVisibleLines && (
                           <text
                             x={W - PAD.right + 10}
                             y={y + 4}
@@ -219,6 +336,28 @@ export function ExecutiveComboChart({
                       </g>
                     );
                   })}
+
+                  {/* Active Selected Column Band */}
+                  {normalizedCategories.map((cat, idx) =>
+                    selectedCategory === cat.key ? (
+                      <rect
+                        key={`sel-${cat.key}`}
+                        x={PAD.left + idx * colWidth + 4}
+                        y={PAD.top}
+                        width={colWidth - 8}
+                        height={plotH}
+                        rx={6}
+                        fill="#FF5A22"
+                        fillOpacity={0.08}
+                        stroke="#FF5A22"
+                        strokeOpacity={0.45}
+                        strokeWidth={1}
+                      />
+                    ) : null
+                  )}
+
+                  {/* Area Fill under Primary Line */}
+                  {primaryAreaPath && <path d={primaryAreaPath} fill={`url(#area-${gradId})`} />}
 
                   {/* Vertical Hover Crosshair */}
                   {safeActiveIdx !== null && (
@@ -233,18 +372,25 @@ export function ExecutiveComboChart({
                     />
                   )}
 
-                  {/* Clustered Bars */}
-                  {categories.map((cat, idx) => {
+                  {/* Clustered Bars & 2-Line Wrapped X-Axis Labels */}
+                  {normalizedCategories.map((cat, idx) => {
                     const cx = xCenter(idx);
                     const groupStart = cx - barGroupW / 2;
+                    const [line1, line2] = wrapLabelTwoLines(cat.shortLabel, 11);
+                    const isDimmed =
+                      (selectedCategory !== null && selectedCategory !== cat.key) ||
+                      (safeActiveIdx !== null && safeActiveIdx !== idx);
                     return (
-                      <g key={cat}>
-                        {bars.map((series, bIdx) => {
+                      <g key={cat.key}>
+                        {visibleBars.map((series) => {
+                          const origIdx = bars.findIndex((b) => b.name === series.name);
+                          const visIdx = visibleBars.findIndex((b) => b.name === series.name);
                           const val = series.values[idx] ?? 0;
                           const y = yLeft(val);
                           const barH = Math.max(0, PAD.top + plotH - y);
-                          const bx = groupStart + bIdx * (singleBarW + (barCount > 1 ? 4 : 0));
-                          const palette = DEFAULT_BAR_COLORS[bIdx % DEFAULT_BAR_COLORS.length];
+                          const bx = groupStart + visIdx * (singleBarW + (barCount > 1 ? 4 : 0));
+                          const palette =
+                            DEFAULT_BAR_COLORS[(origIdx >= 0 ? origIdx : visIdx) % DEFAULT_BAR_COLORS.length];
                           const fill = series.color ?? palette.fill;
                           const stroke = series.strokeColor ?? palette.stroke;
                           return (
@@ -254,32 +400,47 @@ export function ExecutiveComboChart({
                               y={y}
                               width={singleBarW}
                               height={barH}
-                              rx={2}
+                              rx={5}
                               fill={fill}
                               stroke={stroke}
                               strokeWidth={1}
-                              opacity={safeActiveIdx === null || safeActiveIdx === idx ? 1 : 0.65}
+                              className="transition-opacity duration-150"
+                              opacity={isDimmed ? 0.55 : 1}
                             />
                           );
                         })}
 
-                        {/* Single-Row X-Axis Label */}
                         <text
                           x={cx}
-                          y={H - 18}
+                          y={H - 30}
                           textAnchor="middle"
-                          className="fill-[#14171A] text-[11px] font-mono font-medium"
+                          fontSize="11"
+                          fontFamily="Inter, system-ui, sans-serif"
+                          fontWeight={selectedCategory === cat.key ? 700 : 500}
+                          className={
+                            selectedCategory === cat.key ? 'fill-[#C2410C]' : 'fill-[#14171A]'
+                          }
                         >
-                          {cat}
+                          <tspan x={cx} dy="0">
+                            {line1}
+                          </tspan>
+                          {line2 && (
+                            <tspan x={cx} dy="13">
+                              {line2}
+                            </tspan>
+                          )}
                         </text>
                       </g>
                     );
                   })}
 
                   {/* Multi-Series Line Overlays (Right Y-Axis) */}
-                  {lines.map((line, lIdx) => {
-                    const stroke = line.color ?? DEFAULT_LINE_COLORS[lIdx % DEFAULT_LINE_COLORS.length];
-                    const points = categories.map((_, idx) => ({
+                  {visibleLines.map((line) => {
+                    const origIdx = lines.findIndex((l) => l.name === line.name);
+                    const stroke =
+                      line.color ??
+                      DEFAULT_LINE_COLORS[(origIdx >= 0 ? origIdx : 0) % DEFAULT_LINE_COLORS.length];
+                    const points = normalizedCategories.map((_, idx) => ({
                       x: xCenter(idx),
                       y: yRight(line.values[idx] ?? 0),
                     }));
@@ -305,97 +466,108 @@ export function ExecutiveComboChart({
                             fill="#FFFFFF"
                             stroke={stroke}
                             strokeWidth={2.5}
+                            className="transition-all duration-150"
                           />
                         ))}
                       </g>
                     );
                   })}
 
-                  {/* Invisible Interactive Hit Targets per Category */}
-                  {categories.map((cat, idx) => (
+                  {/* Interactive Hit Targets */}
+                  {normalizedCategories.map((cat, idx) => (
                     <rect
-                      key={`hit-${cat}`}
-                      x={PAD.left + idx * slotW}
+                      key={`hit-${cat.key}`}
+                      x={PAD.left + idx * colWidth}
                       y={PAD.top}
-                      width={slotW}
+                      width={colWidth}
                       height={plotH + PAD.bottom}
                       fill="transparent"
-                      className="cursor-pointer"
-                      onMouseEnter={() => setActiveIdx(idx)}
-                      onClick={() => setActiveIdx((prev) => (prev === idx ? null : idx))}
+                      className={onSelectCategory ? 'cursor-pointer' : 'cursor-crosshair'}
+                      onMouseMove={(e) => updateHover(idx, e.clientX, e.clientY)}
+                      onMouseEnter={(e) => updateHover(idx, e.clientX, e.clientY)}
+                      onClick={() => handleSelectColumn(cat.key)}
                     />
                   ))}
                 </svg>
-
-                {/* Floating Tooltip */}
-                {safeActiveIdx !== null && (
-                  <div
-                    className="pointer-events-none absolute top-2 z-20 rounded-lg border border-[#D4DDD7] bg-[#FFFFFF]/95 px-3.5 py-2.5 shadow-md text-xs min-w-[190px]"
-                    style={{
-                      left:
-                        safeActiveIdx >= categories.length / 2
-                          ? 'auto'
-                          : `${((xCenter(safeActiveIdx) + 12) / W) * 100}%`,
-                      right:
-                        safeActiveIdx >= categories.length / 2
-                          ? `${((W - xCenter(safeActiveIdx) + 12) / W) * 100}%`
-                          : 'auto',
-                    }}
-                  >
-                    <p className="font-mono font-bold text-[#14171A] border-b border-[#E5ECE8] pb-1 mb-1.5">
-                      {categories[safeActiveIdx]}
-                    </p>
-                    <div className="space-y-1">
-                      {bars.map((series, bIdx) => {
-                        const palette = DEFAULT_BAR_COLORS[bIdx % DEFAULT_BAR_COLORS.length];
-                        const val = series.values[safeActiveIdx] ?? 0;
-                        return (
-                          <div key={series.name} className="flex items-center justify-between gap-4">
-                            <span className="inline-flex items-center gap-1.5 text-[#4B555E]">
-                              <span
-                                className="w-2.5 h-2.5 rounded-xs shrink-0"
-                                style={{ backgroundColor: series.color ?? palette.fill }}
-                              />
-                              {series.name}
-                            </span>
-                            <span className="font-mono font-semibold tabular-nums text-[#14171A]">
-                              {formatLeftValue(val)}
-                            </span>
-                          </div>
-                        );
-                      })}
-                      {lines.map((line, lIdx) => {
-                        const color =
-                          line.color ?? DEFAULT_LINE_COLORS[lIdx % DEFAULT_LINE_COLORS.length];
-                        const val = line.values[safeActiveIdx] ?? 0;
-                        return (
-                          <div key={line.name} className="flex items-center justify-between gap-4">
-                            <span className="inline-flex items-center gap-1.5 text-[#4B555E]">
-                              <span
-                                className="w-2.5 h-2.5 rounded-full border-2 bg-[#FFFFFF] shrink-0"
-                                style={{ borderColor: color }}
-                              />
-                              {line.name}
-                            </span>
-                            <span className="font-mono font-semibold tabular-nums text-[#14171A]">
-                              {formatRightValue(val)}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
               </div>
+
+              {/* Edge-Aware Floating HTML Tooltip */}
+              {safeActiveIdx !== null && tooltipPos && (
+                <div
+                  className="pointer-events-none absolute z-20 rounded-lg border border-[#D4DDD7] bg-[#FFFFFF]/95 px-3.5 py-2.5 shadow-lg text-xs min-w-[210px]"
+                  style={{ left: `${tooltipPos.left}px`, top: `${tooltipPos.top}px` }}
+                >
+                  <p className="font-semibold text-[#14171A] border-b border-[#E5ECE8] pb-1 mb-1.5">
+                    {normalizedCategories[safeActiveIdx].fullLabel}
+                  </p>
+                  <div className="space-y-1">
+                    {visibleBars.map((series) => {
+                      const origIdx = bars.findIndex((b) => b.name === series.name);
+                      const palette =
+                        DEFAULT_BAR_COLORS[(origIdx >= 0 ? origIdx : 0) % DEFAULT_BAR_COLORS.length];
+                      const val = series.values[safeActiveIdx] ?? 0;
+                      return (
+                        <div key={series.name} className="flex items-center justify-between gap-4">
+                          <span className="inline-flex items-center gap-1.5 text-[#4B555E]">
+                            <span
+                              className="w-2.5 h-2.5 rounded-xs shrink-0"
+                              style={{ backgroundColor: series.color ?? palette.fill }}
+                            />
+                            {series.name}
+                          </span>
+                          <span className="font-mono font-semibold tabular-nums text-[#14171A]">
+                            {formatLeftValue(val)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                    {visibleLines.map((line) => {
+                      const origIdx = lines.findIndex((l) => l.name === line.name);
+                      const color =
+                        line.color ??
+                        DEFAULT_LINE_COLORS[(origIdx >= 0 ? origIdx : 0) % DEFAULT_LINE_COLORS.length];
+                      const val = line.values[safeActiveIdx] ?? 0;
+                      return (
+                        <div key={line.name} className="flex items-center justify-between gap-4">
+                          <span className="inline-flex items-center gap-1.5 text-[#4B555E]">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full border-2 bg-[#FFFFFF] shrink-0"
+                              style={{ borderColor: color }}
+                            />
+                            {line.name}
+                          </span>
+                          <span className="font-mono font-semibold tabular-nums text-[#14171A]">
+                            {formatRightValue(val)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {onSelectCategory && (
+                    <p className="mt-1.5 pt-1 border-t border-[#E5ECE8] text-[10px] font-medium text-[#C2410C]">
+                      Klik kolom untuk filter
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
-          {/* Centered Bottom Legend */}
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-1 text-xs text-[#4B555E]">
+          {/* Interactive Clickable Bottom Legend */}
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-1 text-xs">
             {bars.map((series, bIdx) => {
               const palette = DEFAULT_BAR_COLORS[bIdx % DEFAULT_BAR_COLORS.length];
+              const isHidden = Boolean(hiddenSeries[series.name]);
               return (
-                <div key={series.name} className="inline-flex items-center gap-2">
+                <button
+                  key={series.name}
+                  type="button"
+                  onClick={() => toggleSeries(series.name)}
+                  aria-pressed={!isHidden}
+                  className={`min-h-[32px] px-2.5 py-1 rounded-md inline-flex items-center gap-2 transition-opacity cursor-pointer hover:bg-[#F8FAF9] ${
+                    isHidden ? 'opacity-45 line-through' : 'opacity-100'
+                  }`}
+                >
                   <span
                     className="w-3.5 h-2.5 rounded-xs border shrink-0"
                     style={{
@@ -404,13 +576,22 @@ export function ExecutiveComboChart({
                     }}
                   />
                   <span className="font-medium text-[#14171A]">{series.name}</span>
-                </div>
+                </button>
               );
             })}
             {lines.map((line, lIdx) => {
               const color = line.color ?? DEFAULT_LINE_COLORS[lIdx % DEFAULT_LINE_COLORS.length];
+              const isHidden = Boolean(hiddenSeries[line.name]);
               return (
-                <div key={line.name} className="inline-flex items-center gap-2">
+                <button
+                  key={line.name}
+                  type="button"
+                  onClick={() => toggleSeries(line.name)}
+                  aria-pressed={!isHidden}
+                  className={`min-h-[32px] px-2.5 py-1 rounded-md inline-flex items-center gap-2 transition-opacity cursor-pointer hover:bg-[#F8FAF9] ${
+                    isHidden ? 'opacity-45 line-through' : 'opacity-100'
+                  }`}
+                >
                   <span className="relative inline-flex items-center w-5 h-2.5 shrink-0">
                     <span className="w-full h-0.5" style={{ backgroundColor: color }} />
                     <span
@@ -419,7 +600,7 @@ export function ExecutiveComboChart({
                     />
                   </span>
                   <span className="font-medium text-[#14171A]">{line.name}</span>
-                </div>
+                </button>
               );
             })}
           </div>
