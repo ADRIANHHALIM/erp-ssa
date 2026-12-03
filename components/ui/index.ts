@@ -36,6 +36,13 @@ export type { TableContainerProps, ThProps, TdProps } from './DataTable';
 export { PageHeader } from './PageHeader';
 export type { PageHeaderProps } from './PageHeader';
 
+export { ExecutiveComboChart } from './ExecutiveComboChart';
+export type {
+  ExecutiveComboChartProps,
+  ComboBarSeries,
+  ComboLineSeries,
+} from './ExecutiveComboChart';
+
 export {
   EpcCommandIcon,
   EpcSteelFrameIcon,
