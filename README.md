@@ -5,7 +5,7 @@ Modular-monolith EPC Operations Portal + decoupled Field Attendance Micro-App fo
 ![PT SSA PoC Architecture](docs/architecture-ssa-poc.svg)
 
 - **Frontend Architecture**: [`docs/FOLDER-STRUCTURE.md`](docs/FOLDER-STRUCTURE.md) — 4-layer separation (`components/ui/`, `portals/` [8 division portals], `features/` [11 modular features with local `components/`], and thin `app/` route wrappers).
-- **Automated E2E UAT**: [`docs/UAT-REPORT.md`](docs/UAT-REPORT.md) — **32/32 PASS** across all modules, 4 EPC sites, RBAC boundaries, Excel/PDF generation, 1:1 biometric & liveness gates, authoritative WIB world clock, and photo storage security.
+- **Automated E2E UAT**: [`docs/UAT-REPORT.md`](docs/UAT-REPORT.md) — **33/33 PASS** across all modules, 52-user 1-year history, 4 EPC sites, RBAC boundaries, Excel/PDF generation, 1:1 biometric & liveness gates, authoritative WIB world clock, and photo storage security.
 
 ---
 
@@ -37,7 +37,7 @@ Modular-monolith EPC Operations Portal + decoupled Field Attendance Micro-App fo
 | 7 | **Absence** | Decoupled iframe micro-app with server-randomized 4-way head-pose liveness + one-time nonce, `@vladmandic/human` 1:1 face matching, 18h cross-midnight shift pairing, GPS Haversine geofencing, IndexedDB offline queue, and RBAC photo storage. |
 | 8 | **Employees & HRD Documents** | 52-user manpower/HSE roster + 5 HRD document types (`ANNUAL`, `SICK`, `PERMIT_TO_WORK`, `SITE_ASSIGNMENT`, `HSE_CLEARANCE`), duplicate `409` guard, SHA-256 stamped PDF, and auto email dispatch. |
 | 9 | **Payroll & Slips** | Attendance-linked monthly payroll run with `DDMMYYYY` password-encrypted PDF payslips and batch dispatch. |
-| 10 | **My Finance & Income** (`/dashboard/finance`) | 6-month payslip ledger (`2026-07`–`2026-12`), live MTD attendance-income projection, 1721-A1 tax/BPJS summary, employee expense/reimbursement claims, and interactive dual-axis `<ExecutiveComboChart />` for all 8 portals. |
+| 10 | **My Finance & Income** (`/dashboard/finance`) | 12-month payslip ledger (`12` closed months + live MTD), `6M \| 12M` interactive dual-axis `<ExecutiveComboChart />`, 1721-A1 tax/BPJS summary, and employee expense/reimbursement claims for all 8 portals. |
 | 11 | **Webhook & AI Audit** | HMAC-SHA256 `WebhookOutbox`, `local_simulator` / `n8n` switch, in-app Email Dispatch Log, and HITL decision queue. |
 
 ### Executive Analytics
@@ -68,7 +68,7 @@ Zero-dependency SVG + HTML `<ExecutiveComboChart />` (`components/ui/ExecutiveCo
 
 Password for all seeded accounts: `SsaDemo2026!`
 
-The seeded environment includes a **52-user, 6-month historical simulation (`2026-07`–`2026-12`)** across all 8 divisions and 4 EPC sites (attendance logs, payroll runs, payslips, and expense claims). All 52 accounts are searchable on `/login` via **Direktori Simulasi 52 Akun**, alongside the 8 primary role shortcuts:
+The seeded environment includes a **52-user, 1-year reconciled simulation (12 closed months + live MTD)** across all 8 divisions and 4 EPC sites (25,000+ attendance logs with `LATE`/`OVERTIME`/`EARLY_OUT`, 624 payslips, approved leaves/PTW, attendance corrections, and expense claims). All 52 accounts are searchable on `/login` via **Direktori Simulasi 52 Akun**, alongside the 8 primary role shortcuts:
 
 | Email | Role | Portal / Scope |
 |---|---|---|

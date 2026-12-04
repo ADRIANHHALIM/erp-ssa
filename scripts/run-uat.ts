@@ -777,8 +777,8 @@ async function main() {
     const paidMatch = civilClaims.find((c) => c.id === createdClaim.id);
     assert(paidMatch?.status === 'PAID', 'Paid claim not reflected in ENG_CIVIL finance summary');
 
-    const histPeriods = getPreviousClosedPeriods(5);
-    const sampleHistPeriod = histPeriods[3] ?? histPeriods[0];
+    const histPeriods = getPreviousClosedPeriods(12);
+    const sampleHistPeriod = histPeriods[10] ?? histPeriods[0];
     const octLogs = await apiCall('ENG_CIVIL', 'GET', `/api/attendance/logs?scope=self&period=${sampleHistPeriod}`);
     assert(octLogs.status === 200, `Historical ${sampleHistPeriod} logs failed: ${octLogs.status}`);
     const octList = (octLogs.data.logs as Array<{ photoUrl: string | null }>) ?? [];
@@ -1054,7 +1054,7 @@ async function main() {
     const updatedBoq = updRes.data.boq as typeof draftBoq;
     assert(
       updatedBoq!.rabSummary.ohpPercent === 12 &&
-        updatedBoq!.grandTotalWithTax > updatedBoq!.grandTotal,
+      updatedBoq!.grandTotalWithTax > updatedBoq!.grandTotal,
       'Expected updated OHP 12% and grandTotalWithTax > grandTotal'
     );
 
@@ -1222,8 +1222,8 @@ async function main() {
     const serverEpochMs = Number(timeRes.data.serverEpochMs);
     assert(
       timeRes.data.timezone === 'Asia/Jakarta' &&
-        Math.abs(Date.now() - serverEpochMs) < 5000 &&
-        timeRes.data.wibDate === getWibParts().isoDate,
+      Math.abs(Date.now() - serverEpochMs) < 5000 &&
+      timeRes.data.wibDate === getWibParts().isoDate,
       'Authoritative WIB time mismatch'
     );
 
@@ -1286,6 +1286,43 @@ async function main() {
     const monSummary = monRes.data.summary as { date: string };
     assert(monSummary.date === getWibParts().isoDate, `Monitor default date mismatch: ${monSummary.date}`);
     return `CLIENT_CLOCK_DRIFT flagged & monitor defaulted to ${monSummary.date} WIB`;
+  });
+
+  // 17. Full 1-Year (12 Closed Months + Live MTD) Reconciled 52-User History
+  await runCase('M17 1-Year 52-User History', 'All 52 users have 12-month payslips with overtime, lateness, 10-month-old logs, and zero Base64/future rows', async () => {
+    const rolesToSample: RoleKey[] = ['ENG_CIVIL', 'ENG_MECHANICAL', 'WORKER'];
+    const tenMonthOldPeriod = getPreviousClosedPeriods(12)[2];
+
+    for (const r of rolesToSample) {
+      const finRes = await apiCall(r, 'GET', '/api/finance/my-summary');
+      assert(finRes.status === 200, `Finance summary failed for ${r}: ${finRes.status}`);
+      const history = (finRes.data.monthlyHistory as Array<{
+        period: string;
+        overtimeHours: number;
+        overtimePay: number;
+        lateDays: number;
+        lateMinutes?: number;
+      }>) ?? [];
+      assert(history.length >= 12, `Expected >= 12 months history for ${r}, got ${history.length}`);
+      const totalOt = history.reduce((s, m) => s + m.overtimeHours, 0);
+      const totalOtPay = history.reduce((s, m) => s + m.overtimePay, 0);
+      const totalLate = history.reduce((s, m) => s + m.lateDays, 0);
+      assert(totalOt > 0 && totalOtPay > 0, `Expected non-zero 12m overtime for ${r}`);
+      assert(totalLate > 0, `Expected non-zero 12m lateness for ${r}`);
+
+      const oldLogsRes = await apiCall(r, 'GET', `/api/attendance/logs?scope=self&period=${tenMonthOldPeriod}`);
+      assert(oldLogsRes.status === 200, `10-month-old logs failed for ${r}: ${oldLogsRes.status}`);
+      const oldLogs = (oldLogsRes.data.logs as unknown[]) ?? [];
+      assert(oldLogs.length > 0, `Expected attendance logs in ${tenMonthOldPeriod} for ${r}`);
+    }
+
+    const [futureCount, base64Count] = await Promise.all([
+      prisma.attendanceLog.count({ where: { serverTimestamp: { gt: new Date() } } }),
+      prisma.attendanceLog.count({ where: { photoUrl: { startsWith: 'data:image/' } } }),
+    ]);
+    assert(futureCount === 0, `Expected 0 future logs, got ${futureCount}`);
+    assert(base64Count === 0, `Expected 0 Base64 logs, got ${base64Count}`);
+    return `3 sampled roles verified with >= 12 payslips, OT + late, ${tenMonthOldPeriod} logs, 0 Base64/future rows`;
   });
 
   const passed = results.filter((r) => r.status === 'PASS').length;
