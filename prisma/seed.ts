@@ -1339,7 +1339,20 @@ async function main() {
   ];
 
   const wibYearNow = getWibYear();
+  const prevYear = wibYearNow - 1;
   const holidaySeeds = [
+    // Previous calendar year (for rolling 12-month recap accuracy)
+    { holidayDate: `${prevYear}-12-25`, name: `Hari Raya Natal ${prevYear}`, isNational: true },
+    // Current calendar year Indonesian national holidays
+    { holidayDate: `${wibYearNow}-01-01`, name: `Tahun Baru ${wibYearNow}`, isNational: true },
+    { holidayDate: `${wibYearNow}-01-27`, name: 'Isra Mi’raj Nabi Muhammad SAW', isNational: true },
+    { holidayDate: `${wibYearNow}-03-19`, name: 'Hari Suci Nyepi', isNational: true },
+    { holidayDate: `${wibYearNow}-03-21`, name: 'Idul Fitri 1447 H (Hari 1)', isNational: true },
+    { holidayDate: `${wibYearNow}-03-22`, name: 'Idul Fitri 1447 H (Hari 2)', isNational: true },
+    { holidayDate: `${wibYearNow}-05-01`, name: 'Hari Buruh Internasional', isNational: true },
+    { holidayDate: `${wibYearNow}-05-31`, name: 'Hari Raya Waisak', isNational: true },
+    { holidayDate: `${wibYearNow}-06-01`, name: 'Hari Lahir Pancasila', isNational: true },
+    { holidayDate: `${wibYearNow}-06-27`, name: 'Idul Adha 1447 H', isNational: true },
     { holidayDate: `${wibYearNow}-08-17`, name: 'Hari Kemerdekaan RI', isNational: true },
     { holidayDate: `${wibYearNow}-09-04`, name: 'Maulid Nabi Muhammad SAW', isNational: true },
     { holidayDate: `${wibYearNow}-12-25`, name: `Hari Raya Natal ${wibYearNow}`, isNational: true },
