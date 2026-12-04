@@ -2,11 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
 import { computeMonthlyAttendanceRecap } from '@/lib/attendanceRecap';
-
-function getCurrentJakartaPeriod(): string {
-  const jakartaNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
-  return jakartaNow.toISOString().slice(0, 7);
-}
+import { getWibParts } from '@/lib/worldTime';
 
 function escapeCsv(val: string | number): string {
   const str = String(val);
@@ -23,7 +19,7 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const rawPeriod = searchParams.get('period');
   const period =
-    rawPeriod && /^\d{4}-\d{2}$/.test(rawPeriod) ? rawPeriod : getCurrentJakartaPeriod();
+    rawPeriod && /^\d{4}-\d{2}$/.test(rawPeriod) ? rawPeriod : getWibParts().period;
   const division = searchParams.get('division') || undefined;
   const locationId = searchParams.get('locationId') || undefined;
   const format = searchParams.get('format');

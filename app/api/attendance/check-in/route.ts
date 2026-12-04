@@ -504,7 +504,7 @@ export async function POST(request: NextRequest) {
           projectId: project.id,
           projectCode: project.code,
           hseCertName: employee.hseCertName,
-          hseCertExpiry: employee.hseCertExpiry?.toISOString().slice(0, 10) ?? null,
+          hseCertExpiry: employee.hseCertExpiry ? getWibParts(employee.hseCertExpiry).isoDate : null,
         },
       });
       queuedOutboxId = outbox.id;

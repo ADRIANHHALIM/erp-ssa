@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
 import { enqueueOutboxEvent, dispatchOutboxById } from '@/lib/webhook';
+import { getWibDayBoundsUtc, getWibParts } from '@/lib/worldTime';
 
 const createLeaveSchema = z.object({
   employeeId: z.string().uuid().optional(),
@@ -117,10 +118,12 @@ export async function POST(request: NextRequest) {
   }
 
   // Duplicate Guard: block identical PENDING submission for same employee + type + date window
-  const dayStartMin = new Date(startDt.toISOString().slice(0, 10) + 'T00:00:00.000Z');
-  const dayStartMax = new Date(startDt.toISOString().slice(0, 10) + 'T23:59:59.999Z');
-  const dayEndMin = new Date(endDt.toISOString().slice(0, 10) + 'T00:00:00.000Z');
-  const dayEndMax = new Date(endDt.toISOString().slice(0, 10) + 'T23:59:59.999Z');
+  const { startUtc: dayStartMin, endUtc: dayStartMax } = getWibDayBoundsUtc(
+    getWibParts(startDt).isoDate
+  );
+  const { startUtc: dayEndMin, endUtc: dayEndMax } = getWibDayBoundsUtc(
+    getWibParts(endDt).isoDate
+  );
 
   const duplicatePending = await prisma.leaveRequest.findFirst({
     where: {

@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { getWibParts, getWibPeriodBoundsUtc } from './worldTime';
 
 export interface EmployeeRecapRow {
   employeeId: string;
@@ -30,7 +31,7 @@ export interface MonthlyRecapResult {
 }
 
 function toWibDateStr(date: Date): string {
-  return new Date(date.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return getWibParts(date).isoDate;
 }
 
 function getMonthWeekdaysElapsed(period: string): {
@@ -38,14 +39,8 @@ function getMonthWeekdaysElapsed(period: string): {
   monthEndUtc: Date;
   weekdays: string[];
 } {
-  const [yearStr, monthStr] = period.split('-');
-  const year = Number(yearStr);
-  const month = Number(monthStr);
-  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-
-  const monthStartUtc = new Date(`${period}-01T00:00:00+07:00`);
-  const lastDayPadded = String(daysInMonth).padStart(2, '0');
-  const monthEndUtc = new Date(`${period}-${lastDayPadded}T23:59:59.999+07:00`);
+  const { startUtc: monthStartUtc, endUtc: monthEndUtc, daysInMonth } =
+    getWibPeriodBoundsUtc(period);
 
   const todayWib = toWibDateStr(new Date());
   const weekdays: string[] = [];

@@ -1,3 +1,5 @@
+import { formatWibDate, getWibParts } from './worldTime';
+
 export type HrDocumentType =
   | 'ANNUAL'
   | 'SICK'
@@ -93,8 +95,9 @@ export function formatHrDocumentNumber(
     SICK: 'MED',
   };
   const prefix = prefixMap[leaveType] ?? 'HRD';
-  const yyyy = issuedAt.getUTCFullYear();
-  const mm = String(issuedAt.getUTCMonth() + 1).padStart(2, '0');
+  const parts = getWibParts(issuedAt);
+  const yyyy = parts.year;
+  const mm = String(parts.month).padStart(2, '0');
   const seq = id.replace(/-/g, '').slice(0, 4).toUpperCase();
   return `${prefix}/SSA/${yyyy}/${mm}/${seq}`;
 }
@@ -126,7 +129,7 @@ export function buildHrDocumentEmailHtml(params: {
         <p>Pengajuan dokumen Anda untuk proyek <strong>${params.projectCode} (${params.projectName})</strong> telah diproses dengan status: <strong>${statusLabel}</strong>.</p>
         <table style="width:100%;border-collapse:collapse;font-size:13px;margin:14px 0;">
           <tr><td style="padding:6px 0;color:#4B555E;">Nomor Dokumen</td><td style="padding:6px 0;font-family:monospace;font-weight:bold;">${params.documentNumber}</td></tr>
-          <tr><td style="padding:6px 0;color:#4B555E;">Periode Berlaku</td><td style="padding:6px 0;font-family:monospace;">${params.startDate.slice(0, 10)} s/d ${params.endDate.slice(0, 10)}</td></tr>
+          <tr><td style="padding:6px 0;color:#4B555E;">Periode Berlaku</td><td style="padding:6px 0;font-family:monospace;">${formatWibDate(params.startDate)} s/d ${formatWibDate(params.endDate)}</td></tr>
           ${params.verificationCode ? `<tr><td style="padding:6px 0;color:#4B555E;">Kode Verifikasi</td><td style="padding:6px 0;font-family:monospace;">${params.verificationCode}</td></tr>` : ''}
           ${params.reviewNotes ? `<tr><td style="padding:6px 0;color:#4B555E;">Catatan Approver</td><td style="padding:6px 0;">${params.reviewNotes}</td></tr>` : ''}
         </table>

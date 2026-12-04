@@ -1,3 +1,5 @@
+import { formatWibTimestamp } from './worldTime';
+
 export interface PayslipPdfInput {
   period: string;
   nik: string;
@@ -65,7 +67,7 @@ export function buildPayslipPdfBuffer(data: PayslipPdfInput): Buffer {
     { y: 412, size: 10, text: `Total Deductions                   : -${fmtIdr(data.deductions)}` },
     { y: 392, size: 9, text: '--------------------------------------------------------------------------' },
     { y: 370, size: 13, text: `NET TAKE-HOME PAY                  : ${fmtIdr(data.netSalary)}`, bold: true },
-    { y: 336, size: 8, text: 'Confidential document. Protected by PT SSA Payroll Command Center.' },
+    { y: 336, size: 8, text: `Confidential document. Generated ${formatWibTimestamp(new Date())} | PT SSA Payroll Command Center.` },
   ];
 
   const streamOps = lines

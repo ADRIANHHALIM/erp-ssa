@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
+import { getWibYear } from '@/lib/worldTime';
 
 const convertPrSchema = z
   .object({
@@ -102,7 +103,7 @@ export async function POST(
   }
 
   const prCount = await prisma.purchaseRequest.count();
-  const prNumber = `PR-SSA-2026-${String(prCount + 101).padStart(3, '0')}`;
+  const prNumber = `PR-SSA-${getWibYear()}-${String(prCount + 101).padStart(3, '0')}`;
 
   const pr = await prisma.$transaction(async (tx) => {
     if (isPartialMode) {

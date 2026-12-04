@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
+import { getWibPeriodBoundsUtc } from '@/lib/worldTime';
 
 export async function GET(request: NextRequest) {
   const auth = await requireApiSession();
@@ -14,11 +15,10 @@ export async function GET(request: NextRequest) {
 
   let periodBounds: { gte: Date; lte: Date } | undefined;
   if (period) {
-    const [y, m] = period.split('-').map(Number);
-    const lastDay = String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0');
+    const bounds = getWibPeriodBoundsUtc(period);
     periodBounds = {
-      gte: new Date(`${period}-01T00:00:00+07:00`),
-      lte: new Date(`${period}-${lastDay}T23:59:59.999+07:00`),
+      gte: bounds.startUtc,
+      lte: bounds.endUtc,
     };
   }
 

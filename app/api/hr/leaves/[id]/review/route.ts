@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createHash, randomUUID } from 'crypto';
 import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
+import { formatWibDate } from '@/lib/worldTime';
 import {
   buildHrDocumentEmailHtml,
   buildHrDocumentPdf,
@@ -136,7 +137,7 @@ export async function PATCH(
           senderId: auth.session.sub,
           type: 'HR_DOCUMENT_DECISION',
           title: `Dokumen ${documentNumber} ${decision}`,
-          message: `Pengajuan ${leave.leaveType} Anda (${leave.startDate.toISOString().slice(0, 10)}) berstatus ${decision}. Klik untuk melihat PDF resmi.`,
+          message: `Pengajuan ${leave.leaveType} Anda (${formatWibDate(leave.startDate)}) berstatus ${decision}. Klik untuk melihat PDF resmi.`,
           actionUrl: `/dashboard/employees?tab=leaves&docId=${leave.id}`,
         },
       });

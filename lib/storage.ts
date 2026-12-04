@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto';
+import { getWibParts } from './worldTime';
 import { promises as fs } from 'fs';
 import path from 'path';
 
@@ -117,7 +118,7 @@ export async function saveAttendancePhoto(params: {
 
   const safeProject = sanitizePathToken(params.projectCode, 'SITE');
   const safeNik = sanitizePathToken(params.employeeNik, 'EMP');
-  const yearMonth = new Date().toISOString().slice(0, 7);
+  const yearMonth = getWibParts().period;
   const timestamp = Date.now();
   const randomHex = randomBytes(6).toString('hex');
   const filename = `${timestamp}-${safeNik}-${randomHex}.${params.ext}`;

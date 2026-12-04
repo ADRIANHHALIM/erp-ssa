@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
 import { computeMonthlyAttendanceRecap } from '@/lib/attendanceRecap';
+import { getWibParts } from '@/lib/worldTime';
 
 function maskBankAccount(raw: string | null): string {
   if (!raw) return 'N/A';
@@ -27,7 +28,7 @@ export async function GET() {
     );
   }
 
-  const currentWibMonth = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 7);
+  const currentWibMonth = getWibParts().period;
 
   const [payslips, expenseClaims, currentRecap] = await Promise.all([
     prisma.payslip.findMany({
