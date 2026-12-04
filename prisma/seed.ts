@@ -4,6 +4,7 @@ import { BoqDivision, DivisionSubmissionStatus, UserRole } from '@prisma/client'
 import prisma from '../lib/prisma';
 import { calculateBoqItemLine, calculateBoqRabSummary } from '../lib/boqPricing';
 import { parseAndValidateImageDataUrl, saveAttendancePhoto } from '../lib/storage';
+import { getWibDayBoundsUtc, getWibParts, getWibYear, isWibWeekend } from '../lib/worldTime';
 import { seedBulkSimulation } from './seedBulkSimulation';
 
 const MINIMAL_SEED_JPEG = Buffer.from(
@@ -1337,10 +1338,11 @@ async function main() {
     },
   ];
 
+  const wibYearNow = getWibYear();
   const holidaySeeds = [
-    { holidayDate: '2026-08-17', name: 'Hari Kemerdekaan RI ke-81', isNational: true },
-    { holidayDate: '2026-09-04', name: 'Maulid Nabi Muhammad SAW', isNational: true },
-    { holidayDate: '2026-12-25', name: 'Hari Raya Natal 2026', isNational: true },
+    { holidayDate: `${wibYearNow}-08-17`, name: 'Hari Kemerdekaan RI', isNational: true },
+    { holidayDate: `${wibYearNow}-09-04`, name: 'Maulid Nabi Muhammad SAW', isNational: true },
+    { holidayDate: `${wibYearNow}-12-25`, name: `Hari Raya Natal ${wibYearNow}`, isNational: true },
   ];
 
   for (const hol of holidaySeeds) {
@@ -1371,10 +1373,13 @@ async function main() {
     completedMs: 3550,
   };
 
-  const nowJakarta = new Date(Date.now() + 7 * 60 * 60 * 1000);
-  const jakartaDateStr = nowJakarta.toISOString().slice(0, 10);
-  const todayStartUtc = new Date(`${jakartaDateStr}T00:00:00+07:00`);
-  const todayEndUtc = new Date(`${jakartaDateStr}T23:59:59.999+07:00`);
+  const now = new Date();
+  const wibParts = getWibParts(now);
+  const jakartaDateStr = wibParts.isoDate;
+  const { startUtc: todayStartUtc, endUtc: todayEndUtc } = getWibDayBoundsUtc(jakartaDateStr);
+  const nowWibMinutes = wibParts.hour * 60 + wibParts.minute;
+  const seedTodayEnabled = process.env.SEED_TODAY_ATTENDANCE !== 'false';
+  const isTodayHoliday = holidaySeeds.some((h) => h.holidayDate === jakartaDateStr);
 
   const todayAttendanceCount = await prisma.attendanceLog.count({
     where: {
@@ -1385,7 +1390,13 @@ async function main() {
     },
   });
 
-  if (todayAttendanceCount === 0) {
+  if (
+    todayAttendanceCount === 0 &&
+    seedTodayEnabled &&
+    !isWibWeekend(now) &&
+    !isTodayHoliday &&
+    nowWibMinutes >= 7 * 60 + 30
+  ) {
     const seededEmployees = await prisma.employee.findMany({
       where: { nik: { in: ['SSA-2024-091', 'SSA-2023-028', 'SSA-2022-019', 'SSA-2023-055'] } },
       select: { id: true, nik: true, assignedProjectId: true },
@@ -1411,8 +1422,9 @@ async function main() {
       const proj = projectMap.get(targetProjectId);
       const locMeta = locationByProjectId.get(targetProjectId);
       const telemetry = siteTelemetry[emp.nik] ?? { minuteOffset: 480, distanceM: 25.0 };
-      const checkInTime = new Date(todayStartUtc.getTime() + telemetry.minuteOffset * 60 * 1000);
-      const lateMinutes = Math.max(0, telemetry.minuteOffset - (8 * 60 + 15));
+      const checkInMinute = Math.min(telemetry.minuteOffset, nowWibMinutes - 2);
+      const checkInTime = new Date(todayStartUtc.getTime() + checkInMinute * 60 * 1000);
+      const lateMinutes = Math.max(0, checkInMinute - (8 * 60 + 15));
       const { photoUrl } = await saveAttendancePhoto({
         projectCode: proj?.code ?? 'SSA-SITE',
         employeeNik: emp.nik,
@@ -1441,6 +1453,36 @@ async function main() {
           serverTimestamp: checkInTime,
         },
       });
+
+      // After 17:00 WIB, pair 3 of 4 shifts with CLOCK_OUT (<= now), leaving 1 genuine open shift
+      if (nowWibMinutes > 17 * 60 && emp.nik !== 'SSA-2023-055') {
+        const outMinute = Math.min(17 * 60 + 15, nowWibMinutes - 1);
+        const checkOutTime = new Date(todayStartUtc.getTime() + outMinute * 60 * 1000);
+        if (checkOutTime > checkInTime) {
+          await prisma.attendanceLog.create({
+            data: {
+              employeeId: emp.id,
+              projectId: targetProjectId,
+              locationId: locMeta?.id ?? null,
+              locationName: locMeta?.name ?? proj?.code ?? 'EPC Site',
+              type: 'CLOCK_OUT',
+              lat: proj?.siteLat ?? -6.2146,
+              lng: proj?.siteLng ?? 106.3827,
+              distanceM: telemetry.distanceM,
+              gpsAccuracyM: 11.0,
+              withinGeofence: true,
+              livenessScore: 0.95,
+              livenessDirections: defaultLivenessDirections,
+              shiftStatus: 'ON_TIME',
+              lateMinutes: 0,
+              overtimeMinutes: 0,
+              hseWarning: false,
+              photoUrl,
+              serverTimestamp: checkOutTime,
+            },
+          });
+        }
+      }
     }
   }
 

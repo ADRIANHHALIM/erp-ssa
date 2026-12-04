@@ -1,5 +1,11 @@
 import type { PrismaClient, UserRole } from '@prisma/client';
 import { saveAttendancePhoto } from '../lib/storage';
+import {
+  getPreviousClosedPeriods,
+  getWibDayBoundsUtc,
+  getWibParts,
+  getWibPeriodBoundsUtc,
+} from '../lib/worldTime';
 
 const MINIMAL_SEED_JPEG = Buffer.from(
   '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
@@ -171,8 +177,10 @@ export async function seedBulkSimulation(params: {
     });
   }
 
-  // Skip heavy 6-month historical generation if closed historical runs 2026-07..2026-11 already exist
-  const closedPeriods = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
+  // Skip heavy 6-month historical generation if 5 previous closed runs already exist
+  const now = new Date();
+  const todayParts = getWibParts(now);
+  const closedPeriods = getPreviousClosedPeriods(5, now);
   const existingClosedCount = await prisma.payrollRun.count({
     where: { period: { in: closedPeriods } },
   });
@@ -221,12 +229,10 @@ export async function seedBulkSimulation(params: {
     completedMs: 3100,
   };
 
-  // Generate 6-month weekdays from 2026-07-01 up to yesterday (WIB)
-  const nowJakarta = new Date(Date.now() + 7 * 60 * 60 * 1000);
-  const todayWibStr = nowJakarta.toISOString().slice(0, 10);
-
-  const histStartUtc = new Date('2026-07-01T00:00:00+07:00');
-  const todayStartUtc = new Date(`${todayWibStr}T00:00:00+07:00`);
+  // Generate rolling 6-month weekdays up to yesterday (WIB), strictly <= now
+  const todayWibStr = todayParts.isoDate;
+  const histStartUtc = getWibPeriodBoundsUtc(closedPeriods[0]).startUtc;
+  const todayStartUtc = getWibDayBoundsUtc(todayWibStr).startUtc;
 
   // Clean prior historical attendance logs before today so re-seed stays clean
   await prisma.attendanceLog.deleteMany({
@@ -236,7 +242,8 @@ export async function seedBulkSimulation(params: {
   });
 
   const weekdaysByMonth = new Map<string, string[]>();
-  const cursor = new Date('2026-07-01T12:00:00Z');
+  const histStartWibStr = getWibParts(histStartUtc).isoDate;
+  const cursor = new Date(`${histStartWibStr}T12:00:00Z`);
   const endCursor = new Date(`${todayWibStr}T12:00:00Z`);
   while (cursor < endCursor) {
     const dateStr = cursor.toISOString().slice(0, 10);
@@ -444,7 +451,7 @@ export async function seedBulkSimulation(params: {
     }
   }
 
-  // Seed 2-3 historical ExpenseClaims per user across 2026-07..2026-12
+  // Seed 2-3 historical ExpenseClaims per user across rolling closed + current WIB periods
   if (existingExpenseCount < 50) {
     const expenseBatch: Array<{
       claimNumber: string;
@@ -464,13 +471,13 @@ export async function seedBulkSimulation(params: {
     }> = [];
 
     let claimSeq = 1;
+    const claimPeriods = [closedPeriods[1], closedPeriods[3], todayParts.period];
     for (const emp of allEmployees) {
-      const claimPeriods = ['2026-08', '2026-10', '2026-12'];
       for (let k = 0; k < claimPeriods.length; k++) {
         const p = claimPeriods[k];
         const cat = EXPENSE_CATEGORIES[(claimSeq + k) % EXPENSE_CATEGORIES.length];
         const amount = 150_000 + ((claimSeq * 75_000) % 950_000);
-        const isCurrentMonth = p === '2026-12';
+        const isCurrentMonth = p === todayParts.period;
         const status = isCurrentMonth
           ? claimSeq % 2 === 0
             ? 'PENDING'
@@ -479,26 +486,33 @@ export async function seedBulkSimulation(params: {
           ? 'REJECTED'
           : 'PAID';
 
+        const clampToNow = (target: Date) =>
+          target.getTime() > now.getTime() ? new Date(now.getTime() - 60_000) : target;
+
+        const expDate = clampToNow(new Date(`${p}-15T12:00:00+07:00`));
+        const revDate = clampToNow(new Date(`${p}-20T14:00:00+07:00`));
+        const paidDate = clampToNow(new Date(`${p}-28T16:00:00+07:00`));
+
         expenseBatch.push({
           claimNumber: `CLM/SSA/${p.replace('-', '/')}/${String(claimSeq).padStart(4, '0')}`,
           employeeId: emp.id,
           projectId: emp.assignedProjectId ?? projectIds[0],
           category: cat,
           period: p,
-          expenseDate: new Date(`${p}-15T12:00:00+07:00`),
+          expenseDate: expDate,
           amount,
           description: `${cat.replace('_', ' ')} operasional lapangan ${emp.nik}`,
           receiptRef: `INV-GA-${p.replace('-', '')}-${String(claimSeq).padStart(4, '0')}`,
           status,
           reviewedById: status === 'PENDING' ? null : hrReviewerId,
-          reviewedAt: status === 'PENDING' ? null : new Date(`${p}-20T14:00:00+07:00`),
+          reviewedAt: status === 'PENDING' ? null : revDate,
           reviewNotes:
             status === 'REJECTED'
               ? 'Struk tidak terbaca, mohon ajukan ulang.'
               : status === 'PENDING'
               ? null
               : 'Terverifikasi oleh HR & Finance.',
-          paidAt: status === 'PAID' ? new Date(`${p}-28T16:00:00+07:00`) : null,
+          paidAt: status === 'PAID' ? paidDate : null,
         });
         claimSeq++;
       }
