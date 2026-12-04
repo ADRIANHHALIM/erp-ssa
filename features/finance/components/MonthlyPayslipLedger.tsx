@@ -28,12 +28,11 @@ export function MonthlyPayslipLedger({ rows, highlightedPeriod }: MonthlyPayslip
           <Thead>
             <tr>
               <Th>Periode</Th>
-              <Th numeric>Hadir / Telat / OT</Th>
-              <Th numeric>Gaji Pokok</Th>
-              <Th numeric>Tunj. Site &amp; OT</Th>
-              <Th numeric>Reimburse Paid</Th>
-              <Th numeric>BPJS &amp; Potongan</Th>
-              <Th numeric>PPh 21</Th>
+              <Th numeric>Hadir / Telat (m) / Alpha</Th>
+              <Th numeric>Lembur (Jam &amp; Rp)</Th>
+              <Th numeric>Gaji Pokok + Site</Th>
+              <Th numeric>Reimburse</Th>
+              <Th numeric>Alpha / BPJS / PPh 21</Th>
               <Th numeric>Take-Home Pay</Th>
               <Th>Status</Th>
               <Th numeric>Slip PDF</Th>
@@ -42,7 +41,7 @@ export function MonthlyPayslipLedger({ rows, highlightedPeriod }: MonthlyPayslip
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <Td colSpan={10} className="text-center py-8 text-[var(--ssa-ink-muted)]">
+                <Td colSpan={9} className="text-center py-8 text-[var(--ssa-ink-muted)]">
                   Belum ada riwayat slip gaji final.
                 </Td>
               </tr>
@@ -58,22 +57,19 @@ export function MonthlyPayslipLedger({ rows, highlightedPeriod }: MonthlyPayslip
                 >
                   <Td className="font-mono font-bold text-[var(--ssa-ink)]">{r.period}</Td>
                   <Td numeric className="font-mono text-xs text-[var(--ssa-ink)]">
-                    {r.presentDays}d / {r.lateDays}d / {r.overtimeHours.toFixed(1)}h
+                    {r.presentDays}d / {r.lateDays}d ({r.lateMinutes ?? 0}m) / {r.absentDays}d
+                  </Td>
+                  <Td numeric className="font-mono text-xs text-[#166534]">
+                    {r.overtimeHours.toFixed(1)}j (+{formatIdr(r.overtimePay)})
                   </Td>
                   <Td numeric className="text-[var(--ssa-ink)]">
-                    {formatIdr(r.baseSalary)}
-                  </Td>
-                  <Td numeric className="text-[#166534]">
-                    +{formatIdr(r.attendanceAllowance + r.overtimePay)}
+                    {formatIdr(r.baseSalary + r.attendanceAllowance)}
                   </Td>
                   <Td numeric className="text-[#166534]">
                     {r.reimbursementsPaid > 0 ? `+${formatIdr(r.reimbursementsPaid)}` : '-'}
                   </Td>
                   <Td numeric className="text-[var(--ssa-ink-muted)]">
-                    -{formatIdr(r.bpjsKesehatan + r.bpjsTk + r.attendanceDeduction)}
-                  </Td>
-                  <Td numeric className="text-[var(--ssa-ink-muted)]">
-                    -{formatIdr(r.pph21)}
+                    -{formatIdr(r.attendanceDeduction + r.bpjsKesehatan + r.bpjsTk + r.pph21)}
                   </Td>
                   <Td numeric className="font-bold text-[var(--ssa-ink)]">
                     {formatIdr(r.netSalary)}

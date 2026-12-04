@@ -27,7 +27,10 @@ export function PayrollPage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch('/api/hr/payroll', { credentials: 'include' });
+      const res = await fetch(
+        `/api/hr/payroll${period ? `?period=${encodeURIComponent(period)}` : ''}`,
+        { credentials: 'include' }
+      );
       if (res.ok) {
         const data = await res.json();
         setRuns(data.payrollRuns ?? []);
@@ -37,7 +40,7 @@ export function PayrollPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [period]);
 
   useEffect(() => {
     const timer = setTimeout(() => {

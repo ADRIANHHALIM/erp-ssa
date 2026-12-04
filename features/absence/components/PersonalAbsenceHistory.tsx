@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Camera, CheckCircle2, Clock, ExternalLink, ShieldAlert } from 'lucide-react';
-import { formatIdr } from '@/lib/format';
+import { formatIdr, formatWibTimestampWithSeconds } from '@/lib/format';
 import { getRollingPeriods } from '@/lib/worldTime';
 import { Badge, Card, Modal, Select } from '@/components/ui';
 
@@ -43,7 +43,7 @@ export interface PersonalRecapSummary {
   estimatedDeduction: number;
 }
 
-const HISTORY_PERIODS = [...getRollingPeriods(6)].reverse();
+const HISTORY_PERIODS = [...getRollingPeriods(13)].reverse();
 
 function AbsenceThumbnail({ src, alt }: { src: string; alt: string }) {
   const [failed, setFailed] = useState(false);
@@ -217,7 +217,7 @@ export function PersonalAbsenceHistory({
                   <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs font-mono text-[var(--ssa-ink-muted)] tabular-nums">
                     <span className="inline-flex items-center gap-1">
                       <Clock size={12} aria-hidden="true" />
-                      {log.serverTimestamp.slice(0, 19).replace('T', ' ')}
+                      {formatWibTimestampWithSeconds(log.serverTimestamp)}
                     </span>
                     <span>Dist: {Math.round(log.distanceM)}m</span>
                     <span>Liveness: {(log.livenessScore * 100).toFixed(0)}%</span>
@@ -238,9 +238,9 @@ export function PersonalAbsenceHistory({
                         }
                       >
                         {log.shiftStatus === 'LATE'
-                          ? `LATE (${log.lateMinutes ?? 0}m)`
+                          ? `Telat (+${log.lateMinutes ?? 0} m)`
                           : log.shiftStatus === 'OVERTIME'
-                          ? `OVERTIME (${log.overtimeMinutes ?? 0}m)`
+                          ? `Lembur (+${((log.overtimeMinutes ?? 0) / 60).toFixed(1)} j)`
                           : log.shiftStatus}
                       </Badge>
                     )}

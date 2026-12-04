@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { ExecutiveComboChart } from '@/components/ui';
 import type { CurrentMonthProjection, MonthlyFinanceRow } from '../types';
 
@@ -64,12 +64,16 @@ export function MonthlyEarningsChart({
   selectedPeriod = null,
   onSelectPeriod,
 }: MonthlyEarningsChartProps) {
+  const [range, setRange] = useState<'6M' | '12M'>('12M');
+
   const closedAsc = [...history]
     .filter((h) => h.period !== mtd.period)
     .sort((a, b) => a.period.localeCompare(b.period));
 
+  const slicedClosed = range === '6M' ? closedAsc.slice(-5) : closedAsc.slice(-12);
+
   const points = [
-    ...closedAsc.map((h) => {
+    ...slicedClosed.map((h) => {
       const gross = Math.max(h.grossSalary, 1);
       const allowanceAndOt = h.attendanceAllowance + h.overtimePay;
       const taxAndBpjs = h.pph21 + h.bpjsKesehatan + h.bpjsTk;
@@ -99,9 +103,36 @@ export function MonthlyEarningsChart({
   ];
 
   return (
-    <ExecutiveComboChart
-      title="Tren Pendapatan 6 Bulan & Proyeksi MTD"
-      subtitle="Perbandingan Gaji Pokok vs Take-Home Pay (Rp Juta) dengan rasio Tunjangan Site/Lembur & PPh 21/BPJS (%)."
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-end gap-1.5">
+        {(
+          [
+            { id: '6M', label: '6 Bulan' },
+            { id: '12M', label: '12 Bulan (1 Tahun)' },
+          ] as const
+        ).map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => setRange(opt.id)}
+            className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-mono font-semibold border cursor-pointer ${
+              range === opt.id
+                ? 'bg-[var(--ssa-amber)] text-[var(--ssa-ink)] border-[var(--ssa-amber)]'
+                : 'bg-[var(--ssa-surface)] text-[var(--ssa-ink-muted)] border-[var(--ssa-border)] hover:text-[var(--ssa-ink)]'
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      <ExecutiveComboChart
+        title={
+          range === '12M'
+            ? 'Tren Pendapatan 12 Bulan (1 Tahun) & Proyeksi MTD'
+            : 'Tren Pendapatan 6 Bulan & Proyeksi MTD'
+        }
+        subtitle="Perbandingan Gaji Pokok vs Take-Home Pay (Rp Juta) dengan rasio Tunjangan Site/Lembur & PPh 21/BPJS (%)."
       leftAxisUnit="Rp Juta"
       rightAxisUnit="%"
       selectedCategory={selectedPeriod}
@@ -140,6 +171,7 @@ export function MonthlyEarningsChart({
       ]}
       formatLeftValue={(v) => `Rp ${v.toFixed(2)} Jt`}
       formatRightValue={(v) => `${v.toFixed(1)}%`}
-    />
+      />
+    </div>
   );
 }

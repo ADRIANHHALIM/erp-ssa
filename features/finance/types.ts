@@ -29,6 +29,7 @@ export interface CurrentMonthProjection {
   workingDaysElapsed: number;
   presentDays: number;
   lateDays: number;
+  lateMinutes?: number;
   absentDays: number;
   overtimeHours: number;
   projectedSiteAllowance: number;
@@ -47,6 +48,7 @@ export interface MonthlyFinanceRow {
   baseSalary: number;
   presentDays: number;
   lateDays: number;
+  lateMinutes?: number;
   absentDays: number;
   approvedLeaveDays: number;
   overtimeHours: number;

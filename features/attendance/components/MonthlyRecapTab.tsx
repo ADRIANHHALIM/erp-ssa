@@ -3,14 +3,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Download } from 'lucide-react';
-import { formatIdr } from '@/lib/format';
-import { getWibParts } from '@/lib/worldTime';
+import { formatIdr, formatWibPeriodLabel } from '@/lib/format';
+import { getRollingPeriods, getWibParts } from '@/lib/worldTime';
 import {
   Alert,
   Badge,
   Card,
   Field,
-  Input,
   Select,
   StatCard,
   Table,
@@ -96,13 +95,18 @@ export function MonthlyRecapTab({ divisions }: MonthlyRecapTabProps) {
     <div className="space-y-4">
       <Card className="p-4 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full lg:w-auto">
-          <Field id="recap-period" label="Periode Bulan">
-            <Input
+          <Field id="recap-period" label="Periode Bulan (1 Tahun)">
+            <Select
               id="recap-period"
-              type="month"
               value={period}
               onChange={(e) => setPeriod(e.target.value)}
-            />
+            >
+              {[...getRollingPeriods(13)].reverse().map((p) => (
+                <option key={p} value={p}>
+                  {p} ({formatWibPeriodLabel(p, 'short')})
+                </option>
+              ))}
+            </Select>
           </Field>
           <Field id="recap-division" label="Filter Divisi">
             <Select
