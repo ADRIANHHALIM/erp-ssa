@@ -6,6 +6,7 @@ Modular-monolith EPC Operations Portal + decoupled Field Attendance Micro-App fo
 
 - **Frontend Architecture**: [`docs/FOLDER-STRUCTURE.md`](docs/FOLDER-STRUCTURE.md) — 4-layer separation (`components/ui/`, `portals/` [8 division portals], `features/` [11 modular features with local `components/`], and thin `app/` route wrappers).
 - **Automated E2E UAT**: [`docs/UAT-REPORT.md`](docs/UAT-REPORT.md) — **33/33 PASS** across all modules, 52-user 1-year history, 4 EPC sites, RBAC boundaries, Excel/PDF generation, 1:1 biometric & liveness gates, authoritative WIB world clock, and photo storage security.
+- **Executive Visual Showcase**: [`docs/PT-SSA-EPC-Operations-Portal-Showcase.docx`](docs/PT-SSA-EPC-Operations-Portal-Showcase.docx) — 15 high-resolution operational screenshots across all 11 modules & mobile view (zero login screens), compiled via `npm run showcase:capture && npm run showcase:docx`.
 
 ---
 

@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "uat": "tsx scripts/run-uat.ts"
+    "uat": "tsx scripts/run-uat.ts",
+    "showcase:capture": "tsx scripts/capture-showcase.ts",
+    "showcase:docx": "tsx scripts/build-showcase-docx.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
