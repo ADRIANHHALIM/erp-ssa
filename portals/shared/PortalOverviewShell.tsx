@@ -83,14 +83,23 @@ export function PortalOverviewShell({
 }: PortalOverviewShellProps) {
   const {
     user,
+    authStatus,
     activeProject,
     visibleModules,
     notifications,
     markNotificationRead,
-    loading,
   } = useERP();
 
-  const portalMeta = user ? SSA_PORTAL_META[user.role] : null;
+  if (authStatus !== 'authenticated' || !user) {
+    return (
+      <Card className="p-6 space-y-3" aria-busy="true">
+        <div className="h-5 w-44 rounded-lg bg-[#E2E8F0] animate-pulse" />
+        <div className="h-7 w-72 rounded-lg bg-[#E2E8F0] animate-pulse" />
+      </Card>
+    );
+  }
+
+  const portalMeta = SSA_PORTAL_META[user.role];
   const unreadNotifs = notifications.filter((n) => !n.isRead);
   const approvedDivCount = stats?.boqSections
     ? stats.boqSections.filter((s) => s.status === 'APPROVED').length
@@ -112,9 +121,7 @@ export function PortalOverviewShell({
               )}
             </div>
             <h2 className="text-xl sm:text-2xl font-bold text-[var(--ssa-ink)] mt-2">
-              {loading
-                ? 'Loading workspace...'
-                : `Selamat datang, ${user?.fullName ?? 'Operator'}`}
+              {`Selamat datang, ${user.fullName}`}
             </h2>
             {portalMeta && (
               <p className="text-sm text-[var(--ssa-ink-muted)] mt-1">{portalMeta.focusSummary}</p>

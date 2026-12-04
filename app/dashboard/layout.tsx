@@ -35,6 +35,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
 
   const {
     user,
+    authStatus,
     projects,
     activeProjectId,
     setActiveProjectId,
@@ -50,11 +51,12 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   } = useERP();
 
   useEffect(() => {
+    if (authStatus !== 'authenticated') return;
     const interval = setInterval(() => {
       refreshNotifications();
     }, 30000);
     return () => clearInterval(interval);
-  }, [refreshNotifications]);
+  }, [authStatus, refreshNotifications]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -85,6 +87,33 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   }, [notifOpen, mobileDrawerOpen]);
 
   const portalMeta = user ? SSA_PORTAL_META[user.role] : null;
+
+  if (authStatus !== 'authenticated' || !user) {
+    return (
+      <div
+        aria-busy="true"
+        aria-label="Memuat sesi portal"
+        className="flex min-h-dvh w-full bg-[#F3F6F4] text-[#14171A] font-sans p-3 gap-4"
+      >
+        <div className="hidden lg:flex w-[268px] shrink-0 rounded-[20px] bg-[#E2E8F0]/75 p-4 flex-col gap-3 animate-pulse">
+          <div className="h-10 rounded-xl bg-white/70" />
+          <div className="h-10 rounded-xl bg-white/50" />
+          <div className="h-10 rounded-xl bg-white/50" />
+          <div className="h-10 rounded-xl bg-white/50" />
+          <div className="mt-auto h-10 rounded-xl bg-white/50" />
+        </div>
+        <div className="flex-1 flex flex-col gap-4 p-2 sm:p-4">
+          <div className="h-12 rounded-2xl bg-white border border-[#D4DDD7] animate-pulse" />
+          <div className="h-44 rounded-2xl bg-white border border-[#D4DDD7] animate-pulse" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="h-32 rounded-2xl bg-white border border-[#D4DDD7] animate-pulse" />
+            <div className="h-32 rounded-2xl bg-white border border-[#D4DDD7] animate-pulse" />
+            <div className="h-32 rounded-2xl bg-white border border-[#D4DDD7] animate-pulse" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-dvh lg:h-screen w-full overflow-x-clip lg:overflow-hidden bg-[#F3F6F4] text-[#14171A] font-sans">
@@ -355,7 +384,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                   className="min-h-[36px] w-full min-w-0 bg-transparent border-0 text-sm font-medium text-[#14171A] tabular-nums focus:outline-none cursor-pointer truncate"
                 >
                   {projects.length === 0 ? (
-                    <option value="">Loading projects...</option>
+                    <option value="">
+                      {loading ? 'Loading projects...' : 'Belum ada proyek'}
+                    </option>
                   ) : (
                     projects.map((proj) => (
                       <option key={proj.id} value={proj.id}>

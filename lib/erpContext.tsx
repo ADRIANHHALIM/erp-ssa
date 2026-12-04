@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import type { SsaRole } from './auth';
-import { getModulesForRole, SsaNavModule, SSA_MODULES } from './businessModules';
+import { getModulesForRole, SsaNavModule } from './businessModules';
 import { CLOCK_DRIFT_THRESHOLD_MS, getWibParts } from './worldTime';
 
 export interface SsaUser {
@@ -56,8 +56,11 @@ export interface SsaNotification {
   sender?: { fullName: string; role: SsaRole } | null;
 }
 
+export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
+
 interface ERPContextType {
   user: SsaUser | null;
+  authStatus: AuthStatus;
   projects: SsaProject[];
   regions: SsaRegion[];
   activeProjectId: string;
@@ -90,6 +93,7 @@ const ERPContext = createContext<ERPContextType | undefined>(undefined);
 export function ERPProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<SsaUser | null>(null);
+  const [authStatus, setAuthStatus] = useState<AuthStatus>('loading');
   const [projects, setProjects] = useState<SsaProject[]>([]);
   const [regions, setRegions] = useState<SsaRegion[]>([]);
   const [activeProjectId, setActiveProjectIdState] = useState<string>('');
@@ -177,22 +181,46 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const redirectToLogin = useCallback(async () => {
+    setAuthStatus('unauthenticated');
+    setUser(null);
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+    if (typeof window !== 'undefined') {
+      window.location.replace('/login');
+    } else {
+      router.replace('/login');
+    }
+  }, [router]);
+
   const refreshContext = useCallback(async () => {
     try {
-      const [meRes, projRes, notifRes] = await Promise.all([
-        fetch('/api/auth/me', { credentials: 'include' }),
-        fetch('/api/projects', { credentials: 'include' }),
-        fetch('/api/notifications', { credentials: 'include' }),
-      ]);
+      const meRes = await fetch('/api/auth/me', {
+        credentials: 'include',
+        cache: 'no-store',
+      });
 
-      if (meRes.status === 401) {
-        router.replace('/login');
+      if (meRes.status === 401 || !meRes.ok) {
+        await redirectToLogin();
         return;
       }
 
-      if (meRes.ok) {
-        const meData = await meRes.json();
-        setUser(meData.user);
+      const meData = await meRes.json();
+      if (!meData?.user) {
+        await redirectToLogin();
+        return;
+      }
+
+      setUser(meData.user);
+      setAuthStatus('authenticated');
+
+      const [projRes, notifRes] = await Promise.all([
+        fetch('/api/projects', { credentials: 'include', cache: 'no-store' }),
+        fetch('/api/notifications', { credentials: 'include', cache: 'no-store' }),
+      ]);
+
+      if (projRes.status === 401 || notifRes.status === 401) {
+        await redirectToLogin();
+        return;
       }
 
       if (projRes.ok) {
@@ -219,7 +247,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [redirectToLogin]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -245,13 +273,14 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? null;
-  const visibleModules = user ? getModulesForRole(user.role) : [SSA_MODULES[0]];
+  const visibleModules = user ? getModulesForRole(user.role) : [];
   const hasClockDrift = Math.abs(clockDriftMs) > CLOCK_DRIFT_THRESHOLD_MS;
 
   return (
     <ERPContext.Provider
       value={{
         user,
+        authStatus,
         projects,
         regions,
         activeProjectId,

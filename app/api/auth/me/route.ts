@@ -1,10 +1,23 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { requireApiSession } from '@/lib/auth';
+import { requireApiSession, SESSION_COOKIE_NAME } from '@/lib/auth';
+
+function unauthorizedWithCookieClear(message: string): NextResponse {
+  const response = NextResponse.json({ error: message }, { status: 401 });
+  response.cookies.set(SESSION_COOKIE_NAME, '', {
+    path: '/',
+    maxAge: 0,
+    httpOnly: true,
+    sameSite: 'lax',
+  });
+  return response;
+}
 
 export async function GET() {
   const auth = await requireApiSession();
-  if (auth.errorResponse) return auth.errorResponse;
+  if (auth.errorResponse) {
+    return unauthorizedWithCookieClear('Invalid or expired session');
+  }
 
   const user = await prisma.user.findUnique({
     where: { id: auth.session.sub },
@@ -31,7 +44,7 @@ export async function GET() {
   });
 
   if (!user || !user.isActive) {
-    return NextResponse.json({ error: 'Account not found or inactive' }, { status: 401 });
+    return unauthorizedWithCookieClear('Account not found or inactive');
   }
 
   return NextResponse.json({ user });

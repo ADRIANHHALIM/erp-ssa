@@ -12,18 +12,34 @@ import { MechanicalEngineeringPortal } from './mechanical/MechanicalEngineeringP
 import { ElectricalEngineeringPortal } from './electrical/ElectricalEngineeringPortal';
 import { SiteWorkerPortal } from './worker/SiteWorkerPortal';
 
-export function PortalRouter() {
-  const { user, loading } = useERP();
-
-  if (loading && !user) {
-    return (
-      <Card className="p-8 text-center text-sm text-[var(--ssa-ink-muted)]">
-        Loading division portal...
+function PortalLoadingSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-label="Memuat portal divisi">
+      <Card className="p-6 space-y-3">
+        <div className="h-5 w-40 rounded-lg bg-[#E2E8F0] animate-pulse" />
+        <div className="h-7 w-72 rounded-lg bg-[#E2E8F0] animate-pulse" />
+        <div className="h-4 w-96 max-w-full rounded-lg bg-[#E2E8F0] animate-pulse" />
       </Card>
-    );
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        {[1, 2, 3, 4].map((slot) => (
+          <Card key={slot} className="p-5 space-y-3">
+            <div className="h-4 w-24 rounded bg-[#E2E8F0] animate-pulse" />
+            <div className="h-8 w-32 rounded bg-[#E2E8F0] animate-pulse" />
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function PortalRouter() {
+  const { user, authStatus } = useERP();
+
+  if (authStatus !== 'authenticated' || !user) {
+    return <PortalLoadingSkeleton />;
   }
 
-  switch (user?.role) {
+  switch (user.role) {
     case 'HR_ADMIN':
       return <HrAdminPortal />;
     case 'DIRECTOR':
@@ -39,7 +55,8 @@ export function PortalRouter() {
     case 'ENG_ELECTRICAL':
       return <ElectricalEngineeringPortal />;
     case 'WORKER':
-    default:
       return <SiteWorkerPortal />;
+    default:
+      return <PortalLoadingSkeleton />;
   }
 }
