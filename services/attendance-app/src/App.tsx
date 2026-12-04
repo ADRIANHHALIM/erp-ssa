@@ -181,6 +181,43 @@ export default function App() {
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+  const [serverOffsetMs, setServerOffsetMs] = useState<number>(0);
+  const [wibClockLabel, setWibClockLabel] = useState<string>('--:--:-- WIB');
+
+  useEffect(() => {
+    let active = true;
+    const syncTime = async () => {
+      try {
+        const t0 = Date.now();
+        const res = await fetch('/api/system/time', { cache: 'no-store' });
+        if (!res.ok) return;
+        const t1 = Date.now();
+        const data = await res.json();
+        const serverMs = Number(data.serverEpochMs);
+        if (active && Number.isFinite(serverMs)) {
+          setServerOffsetMs(serverMs - Math.round((t0 + t1) / 2));
+        }
+      } catch {
+        // Offline fallback
+      }
+    };
+    void syncTime();
+    const timer = setInterval(() => {
+      const synced = new Date(Date.now() + serverOffsetMs);
+      const timeStr = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Jakarta',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+      }).format(synced);
+      setWibClockLabel(`${timeStr} WIB`);
+    }, 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [serverOffsetMs]);
   const [queue, setQueue] = useState<OfflineCheckInRecord[]>([]);
 
   const [cameraReady, setCameraReady] = useState(false);
@@ -685,6 +722,7 @@ export default function App() {
       deviceFingerprint: getDeviceFingerprint(),
       photoDataUrl: captureWatermarkedPhoto(activeCoords.lat, activeCoords.lng),
       clientRecordedAt: new Date().toISOString(),
+      clientTimestampMs: Date.now(),
     };
 
     if (!isOnline) {
@@ -774,6 +812,11 @@ export default function App() {
               {context?.projectCode ?? 'CONNECTING PORTAL...'}
             </span>
           </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 10, fontFamily: 'monospace', fontWeight: 600, color: '#4B555E' }}>
+              {wibClockLabel}
+              {Math.abs(serverOffsetMs) > 120_000 ? ' (DRIFT)' : ''}
+            </span>
           <span
             style={{
               fontSize: 11,
@@ -796,6 +839,7 @@ export default function App() {
             />
             {isOnline ? 'ONLINE' : 'OFFLINE'}
           </span>
+          </div>
         </div>
         <div style={{ fontSize: 15, fontWeight: 700, color: '#14171A' }}>
           {context?.fullName ?? 'Awaiting Portal Handshake'}

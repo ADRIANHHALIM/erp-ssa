@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
+import { publishAttendanceEvent } from '@/lib/attendanceEvents';
+import { formatWibDate, getWibParts } from '@/lib/worldTime';
 
 const reviewSchema = z.object({
   decision: z.enum(['APPROVED', 'REJECTED']),
@@ -87,7 +89,7 @@ export async function PATCH(
           senderId: auth.session.sub,
           type: 'HR_DOCUMENT_DECISION',
           title: `Koreksi Absensi ${parsed.data.decision}`,
-          message: `Pengajuan ${corr.correctionType} tanggal ${corr.workDate.toISOString().slice(0, 10)} telah ${parsed.data.decision === 'APPROVED' ? 'disetujui' : 'ditolak'} oleh HR Admin.`,
+          message: `Pengajuan ${corr.correctionType} tanggal ${formatWibDate(corr.workDate)} telah ${parsed.data.decision === 'APPROVED' ? 'disetujui' : 'ditolak'} oleh HR Admin.`,
           actionUrl: '/dashboard/absence',
         },
       });
@@ -95,6 +97,17 @@ export async function PATCH(
 
     return corr;
   });
+
+  if (parsed.data.decision === 'APPROVED') {
+    publishAttendanceEvent({
+      type: 'CORRECTION_APPROVED',
+      wibDate: getWibParts(updated.workDate).isoDate,
+      employeeId: updated.employee.id,
+      employeeName: updated.employee.fullName,
+      projectId: updated.projectId,
+      timestampIso: new Date().toISOString(),
+    });
+  }
 
   return NextResponse.json({ correction: updated });
 }

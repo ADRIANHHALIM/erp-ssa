@@ -1,12 +1,20 @@
 import { NextResponse } from 'next/server';
 import { requireApiSession } from '@/lib/auth';
 import prisma from '@/lib/prisma';
+import {
+  formatWibTime,
+  getWibDayBoundsUtc,
+  getWibParts,
+  isWibWeekend,
+} from '@/lib/worldTime';
 
 type MonitorStatusFilter = 'ALL' | 'PRESENT' | 'NOT_YET' | 'HSE_WARNING';
 
-function getJakartaTodayString(): string {
-  const jakartaNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
-  return jakartaNow.toISOString().slice(0, 10);
+function parseHhmmToMinutes(hhmm?: string | null, fallback = 17 * 60): number {
+  if (!hhmm) return fallback;
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m) return fallback;
+  return Number(m[1]) * 60 + Number(m[2]);
 }
 
 function getHseStatus(expiry: Date | null, now: Date): 'VALID' | 'EXPIRING_SOON' | 'EXPIRED' {
@@ -23,7 +31,10 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const rawDate = searchParams.get('date');
-  const dateStr = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : getJakartaTodayString();
+  const now = new Date();
+  const todayParts = getWibParts(now);
+  const dateStr =
+    rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : todayParts.isoDate;
   const divisionFilter = searchParams.get('division');
   const projectFilter = searchParams.get('projectId');
   const rawStatus = searchParams.get('status') ?? 'ALL';
@@ -32,11 +43,9 @@ export async function GET(request: Request) {
       ? rawStatus
       : 'ALL';
 
-  const dayStart = new Date(`${dateStr}T00:00:00+07:00`);
-  const dayEnd = new Date(`${dateStr}T23:59:59.999+07:00`);
-  const now = new Date();
+  const { startUtc: dayStart, endUtc: dayEnd } = getWibDayBoundsUtc(dateStr);
 
-  const [employees, dayLogs, projects] = await Promise.all([
+  const [employees, dayLogs, projects, approvedLeaves, holiday, locations] = await Promise.all([
     prisma.employee.findMany({
       where: projectFilter && projectFilter !== 'ALL' ? { assignedProjectId: projectFilter } : undefined,
       include: {
@@ -71,7 +80,31 @@ export async function GET(request: Request) {
       select: { id: true, code: true, name: true },
       orderBy: { code: 'asc' },
     }),
+    prisma.leaveRequest.findMany({
+      where: {
+        status: 'APPROVED',
+        startDate: { lte: dayEnd },
+        endDate: { gte: dayStart },
+      },
+      select: { employeeId: true, leaveType: true },
+    }),
+    prisma.publicHoliday.findFirst({
+      where: { holidayDate: dateStr },
+      select: { name: true },
+    }),
+    prisma.attendanceLocation.findMany({
+      select: { id: true, shiftEnd: true },
+    }),
   ]);
+
+  const leaveByEmployee = new Map(
+    approvedLeaves.map((l) => [l.employeeId, l.leaveType])
+  );
+  const shiftEndByLocation = new Map(
+    locations.map((loc) => [loc.id, parseHhmmToMinutes(loc.shiftEnd, 17 * 60)])
+  );
+  const nowMinutesWib = todayParts.hour * 60 + todayParts.minute;
+  const isSelectedToday = dateStr === todayParts.isoDate;
 
   const logsByEmployee = new Map<string, typeof dayLogs>();
   for (const log of dayLogs) {
@@ -91,7 +124,27 @@ export async function GET(request: Request) {
     const latestLog = empLogs.length > 0 ? empLogs[empLogs.length - 1] : null;
     const hseStatus = getHseStatus(emp.hseCertExpiry, now);
     const hasCheckedIn = checkInLog !== null || empLogs.length > 0;
+    const hasCheckedOut = checkOutLog !== null;
     const hasHseWarning = hseStatus !== 'VALID' || empLogs.some((l) => l.hseWarning);
+    const leaveType = leaveByEmployee.get(emp.id) ?? null;
+    const onLeaveOrPtw = !hasCheckedIn && leaveType !== null;
+    const workedMinutesSoFar = checkInLog
+      ? Math.max(
+          0,
+          Math.round(
+            ((checkOutLog ? checkOutLog.serverTimestamp.getTime() : now.getTime()) -
+              checkInLog.serverTimestamp.getTime()) /
+              60_000
+          )
+        )
+      : 0;
+    const shiftEndMin =
+      (checkInLog?.locationId ? shiftEndByLocation.get(checkInLog.locationId) : undefined) ??
+      17 * 60;
+    const missingClockOut =
+      hasCheckedIn &&
+      !hasCheckedOut &&
+      (!isSelectedToday || nowMinutesWib > shiftEndMin + 120);
 
     return {
       employeeId: emp.id,
@@ -104,9 +157,17 @@ export async function GET(request: Request) {
       hseCertExpiry: emp.hseCertExpiry ? emp.hseCertExpiry.toISOString() : null,
       hseStatus,
       hasHseWarning,
-      attendanceStatus: hasCheckedIn ? ('PRESENT' as const) : ('NOT_YET' as const),
+      attendanceStatus: hasCheckedIn
+        ? ('PRESENT' as const)
+        : onLeaveOrPtw
+        ? ('ON_LEAVE' as const)
+        : ('NOT_YET' as const),
+      leaveType,
+      onLeaveOrPtw,
+      workedMinutesSoFar,
+      missingClockOut,
       hasCheckedIn,
-      hasCheckedOut: checkOutLog !== null,
+      hasCheckedOut,
       checkInAt: checkInLog ? checkInLog.serverTimestamp.toISOString() : null,
       checkOutAt: checkOutLog ? checkOutLog.serverTimestamp.toISOString() : null,
       latestLog: latestLog
@@ -206,6 +267,13 @@ export async function GET(request: Request) {
       notYetCount,
       hseWarningCount,
       attendanceRatePct,
+    },
+    serverTime: {
+      wibDate: todayParts.isoDate,
+      wibTime: formatWibTime(now, true),
+      isHoliday: Boolean(holiday),
+      holidayName: holiday?.name ?? null,
+      isWeekend: isWibWeekend(dayStart),
     },
     byDivision,
     roster: filteredRoster,

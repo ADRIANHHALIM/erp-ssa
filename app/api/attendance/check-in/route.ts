@@ -15,6 +15,8 @@ import {
   cosineSimilarity,
   roundDescriptor,
 } from '@/lib/livenessNonceStore';
+import { publishAttendanceEvent } from '@/lib/attendanceEvents';
+import { CLOCK_DRIFT_THRESHOLD_MS, getWibParts } from '@/lib/worldTime';
 
 const directionStepSchema = z.object({
   passed: z.boolean(),
@@ -45,6 +47,7 @@ const checkInSchema = z.object({
   deviceFingerprint: z.string().max(128).optional(),
   photoDataUrl: z.string().min(20).max(3_000_000),
   clientRecordedAt: z.string().optional(),
+  clientTimestampMs: z.number().optional(),
   isOfflineSync: z.boolean().optional(),
   projectId: z.string().uuid().optional(),
 });
@@ -56,8 +59,8 @@ function parseTimeToMinutes(hhmm: string, fallbackMin: number): number {
 }
 
 function getJakartaClockMinutes(now: Date): number {
-  const jakartaNow = new Date(now.getTime() + 7 * 60 * 60 * 1000);
-  return jakartaNow.getUTCHours() * 60 + jakartaNow.getUTCMinutes();
+  const p = getWibParts(now);
+  return p.hour * 60 + p.minute;
 }
 
 export async function POST(request: NextRequest) {
@@ -366,6 +369,12 @@ export async function POST(request: NextRequest) {
   if (hseWarning) {
     anomalyFlags.push('HSE_EXPIRED');
   }
+  const clientMs =
+    parsed.data.clientTimestampMs ??
+    (parsed.data.clientRecordedAt ? Date.parse(parsed.data.clientRecordedAt) : NaN);
+  if (Number.isFinite(clientMs) && Math.abs(now.getTime() - clientMs) > CLOCK_DRIFT_THRESHOLD_MS) {
+    anomalyFlags.push('CLIENT_CLOCK_DRIFT');
+  }
 
   const fourHoursAgo = new Date(now.getTime() - 4 * 60 * 60 * 1000);
   if (latestLog && latestLog.serverTimestamp >= fourHoursAgo) {
@@ -507,6 +516,15 @@ export async function POST(request: NextRequest) {
   if (outboxId) {
     dispatchOutboxById(outboxId).catch(() => {});
   }
+
+  publishAttendanceEvent({
+    type: parsed.data.type,
+    wibDate: getWibParts(now).isoDate,
+    employeeId: employee.id,
+    employeeName: employee.fullName,
+    projectId: project.id,
+    timestampIso: now.toISOString(),
+  });
 
   return NextResponse.json(
     {
