@@ -1,7 +1,10 @@
+import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import * as XLSX from 'xlsx';
+import prisma from '../lib/prisma';
+import { getPreviousClosedPeriods, getWibParts } from '../lib/worldTime';
 
 const BASE_URL = (process.env.UAT_BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
 const DEMO_PASSWORD = process.env.UAT_PASSWORD || 'SsaDemo2026!';
@@ -746,7 +749,7 @@ async function main() {
 
     const expRes = await apiCall('ENG_CIVIL', 'POST', '/api/hr/expenses', {
       category: 'SITE_TRANSPORT',
-      expenseDate: '2026-12-02',
+      expenseDate: getWibParts().isoDate,
       amount: 325000,
       description: 'UAT site inspection transport Batang',
       receiptRef: 'INV-UAT-EXP-01',
@@ -774,19 +777,21 @@ async function main() {
     const paidMatch = civilClaims.find((c) => c.id === createdClaim.id);
     assert(paidMatch?.status === 'PAID', 'Paid claim not reflected in ENG_CIVIL finance summary');
 
-    const octLogs = await apiCall('ENG_CIVIL', 'GET', '/api/attendance/logs?scope=self&period=2026-10');
-    assert(octLogs.status === 200, `Oct 2026 logs failed: ${octLogs.status}`);
+    const histPeriods = getPreviousClosedPeriods(5);
+    const sampleHistPeriod = histPeriods[3] ?? histPeriods[0];
+    const octLogs = await apiCall('ENG_CIVIL', 'GET', `/api/attendance/logs?scope=self&period=${sampleHistPeriod}`);
+    assert(octLogs.status === 200, `Historical ${sampleHistPeriod} logs failed: ${octLogs.status}`);
     const octList = (octLogs.data.logs as Array<{ photoUrl: string | null }>) ?? [];
-    assert(octList.length > 0, 'Expected historical attendance rows for 2026-10');
+    assert(octList.length > 0, `Expected historical attendance rows for ${sampleHistPeriod}`);
     const octPhotoUrl = octList.find((l) => l.photoUrl)?.photoUrl;
-    assert(Boolean(octPhotoUrl), 'Expected photoUrl on 2026-10 historical attendance log');
+    assert(Boolean(octPhotoUrl), `Expected photoUrl on ${sampleHistPeriod} historical attendance log`);
 
     const ownerPhotoRes = await apiCall('ENG_CIVIL', 'GET', octPhotoUrl!);
     assert(ownerPhotoRes.status === 200, `Owner photo GET expected 200, got ${ownerPhotoRes.status}`);
     const otherPhotoRes = await apiCall('ENG_MECHANICAL', 'GET', octPhotoUrl!);
     assert(otherPhotoRes.status === 403, `Non-owner photo GET expected 403, got ${otherPhotoRes.status}`);
 
-    return `${emps.length} employees, 3-role YTD finance, expense RBAC, & Oct 2026 photo 200/403 verified`;
+    return `${emps.length} employees, 3-role YTD finance, expense RBAC, & ${sampleHistPeriod} photo 200/403 verified`;
   });
 
   await runCase('M13 Biometric 1:1, Nonce, HSE Block & Holidays', 'Randomized sequence/nonce replay (422), 1:1 face match & reset, BLOCK_CHECK_IN (422), & PublicHoliday recap', async () => {
@@ -923,16 +928,27 @@ async function main() {
     assert(blockRes.status === 422, `Expected 422 HSE BLOCK_CHECK_IN on Balikpapan, got ${blockRes.status}`);
 
     // 3. PublicHoliday excludes date from workingDaysElapsed in recap
-    const baseRecap = await apiCall('HR_ADMIN', 'GET', '/api/attendance/recap?period=2026-08');
+    const holPeriod = getPreviousClosedPeriods(5)[1];
+    let testHolidayDate = `${holPeriod}-18`;
+    for (let d = 10; d <= 22; d++) {
+      if (d === 17) continue;
+      const candidate = `${holPeriod}-${String(d).padStart(2, '0')}`;
+      const dow = new Date(`${candidate}T12:00:00Z`).getUTCDay();
+      if (dow >= 1 && dow <= 5) {
+        testHolidayDate = candidate;
+        break;
+      }
+    }
+    const baseRecap = await apiCall('HR_ADMIN', 'GET', `/api/attendance/recap?period=${holPeriod}`);
     const baseDays = Number(baseRecap.data.workingDaysElapsed ?? 0);
     const holPost = await apiCall('HR_ADMIN', 'POST', '/api/attendance/holidays', {
-      holidayDate: '2026-08-18',
+      holidayDate: testHolidayDate,
       name: 'UAT Holiday Test',
       isNational: true,
     });
     assert(holPost.status === 201, `Holiday POST failed: ${holPost.status}`);
     const holId = (holPost.data.holiday as { id: string }).id;
-    const afterRecap = await apiCall('HR_ADMIN', 'GET', '/api/attendance/recap?period=2026-08');
+    const afterRecap = await apiCall('HR_ADMIN', 'GET', `/api/attendance/recap?period=${holPeriod}`);
     const afterDays = Number(afterRecap.data.workingDaysElapsed ?? 0);
     assert(afterDays === baseDays - 1, `Expected workingDaysElapsed to drop by 1 (${baseDays} -> ${afterDays})`);
     await apiCall('HR_ADMIN', 'DELETE', `/api/attendance/holidays?id=${encodeURIComponent(holId)}`);
@@ -1197,6 +1213,79 @@ async function main() {
     assert(partialRes.status === 201, `Partial MTO PR failed: ${partialRes.status}`);
     const createdPr = partialRes.data.purchaseRequest as { prNumber: string };
     return `Over-budget rejected (400), partial PR ${createdPr.prNumber} created`;
+  });
+
+  // 16. System-Wide Authoritative WIB World Clock, Zero Future Timestamps & Clock-Drift Guard
+  await runCase('M16 Authoritative World Clock', 'GET /api/system/time returns Asia/Jakarta WIB within 5s & DB has zero future timestamps', async () => {
+    const timeRes = await apiCall(null, 'GET', '/api/system/time');
+    assert(timeRes.status === 200, `GET /api/system/time failed: ${timeRes.status}`);
+    const serverEpochMs = Number(timeRes.data.serverEpochMs);
+    assert(
+      timeRes.data.timezone === 'Asia/Jakarta' &&
+        Math.abs(Date.now() - serverEpochMs) < 5000 &&
+        timeRes.data.wibDate === getWibParts().isoDate,
+      'Authoritative WIB time mismatch'
+    );
+
+    const futureLogs = await prisma.attendanceLog.count({
+      where: { serverTimestamp: { gt: new Date() } },
+    });
+    assert(futureLogs === 0, `Expected 0 future AttendanceLog rows, found ${futureLogs}`);
+    return `WIB ${timeRes.data.wibDate} ${timeRes.data.wibFormattedTime} verified; 0 future timestamps`;
+  });
+
+  await runCase('M16 Authoritative World Clock', 'Tampered clientTimestampMs (-3h) flags CLIENT_CLOCK_DRIFT & monitor reflects real WIB date', async () => {
+    const tokRes = await apiCall('ESTIMATOR', 'POST', '/api/attendance/embed-token', {
+      projectId: prj001.id,
+    });
+    assert(tokRes.status === 200, `Embed token failed: ${tokRes.status}`);
+    const embedToken = tokRes.data.token as string;
+    const seq = tokRes.data.livenessSequence as Array<'UP' | 'DOWN' | 'LEFT' | 'RIGHT'>;
+    const nonce = tokRes.data.challengeNonce as string;
+
+    const tamperedMs = Date.now() - 3 * 60 * 60 * 1000;
+    const checkRes = await apiCall(
+      null,
+      'POST',
+      '/api/attendance/check-in',
+      {
+        type: 'CLOCK_IN',
+        lat: -6.2148,
+        lng: 106.3829,
+        accuracyM: 12,
+        livenessScore: 0.94,
+        livenessChallenge: {
+          sequence: seq,
+          up: { passed: true, angle: -0.22, at: 500 },
+          down: { passed: true, angle: 0.22, at: 1000 },
+          left: { passed: true, angle: -0.24, at: 1500 },
+          right: { passed: true, angle: 0.24, at: 2000 },
+          completedMs: 2000,
+        },
+        challengeNonce: nonce,
+        photoDataUrl: SAMPLE_JPEG_DATA_URL,
+        clientTimestampMs: tamperedMs,
+      },
+      { Authorization: `Bearer ${embedToken}` }
+    );
+    assert(checkRes.status === 201 || checkRes.status === 409, `Unexpected check-in status: ${checkRes.status}`);
+    if (checkRes.status === 201) {
+      const att = checkRes.data.attendance as { anomalyFlags?: string[]; serverTimestamp: string };
+      assert(
+        Array.isArray(att.anomalyFlags) && att.anomalyFlags.includes('CLIENT_CLOCK_DRIFT'),
+        'Expected CLIENT_CLOCK_DRIFT flag for -3h tampered clientTimestampMs'
+      );
+      assert(
+        Math.abs(Date.now() - new Date(att.serverTimestamp).getTime()) < 30_000,
+        'Expected serverTimestamp to use authoritative server time'
+      );
+    }
+
+    const monRes = await apiCall('HR_ADMIN', 'GET', '/api/attendance/monitor');
+    assert(monRes.status === 200, `Monitor GET failed: ${monRes.status}`);
+    const monSummary = monRes.data.summary as { date: string };
+    assert(monSummary.date === getWibParts().isoDate, `Monitor default date mismatch: ${monSummary.date}`);
+    return `CLIENT_CLOCK_DRIFT flagged & monitor defaulted to ${monSummary.date} WIB`;
   });
 
   const passed = results.filter((r) => r.status === 'PASS').length;

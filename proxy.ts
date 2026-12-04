@@ -6,6 +6,7 @@ const PUBLIC_API_PATHS = new Set([
   '/api/auth/logout',
   '/api/callbacks/n8n',
   '/api/attendance/check-in',
+  '/api/system/time',
 ]);
 
 export async function proxy(request: NextRequest) {

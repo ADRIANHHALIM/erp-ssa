@@ -5,7 +5,7 @@ Modular-monolith EPC Operations Portal + decoupled Field Attendance Micro-App fo
 ![PT SSA PoC Architecture](docs/architecture-ssa-poc.svg)
 
 - **Frontend Architecture**: [`docs/FOLDER-STRUCTURE.md`](docs/FOLDER-STRUCTURE.md) — 4-layer separation (`components/ui/`, `portals/` [8 division portals], `features/` [11 modular features with local `components/`], and thin `app/` route wrappers).
-- **Automated E2E UAT**: [`docs/UAT-REPORT.md`](docs/UAT-REPORT.md) — **30/30 PASS** across all modules, 4 EPC sites, RBAC boundaries, Excel/PDF generation, 1:1 biometric & liveness gates, and photo storage security.
+- **Automated E2E UAT**: [`docs/UAT-REPORT.md`](docs/UAT-REPORT.md) — **32/32 PASS** across all modules, 4 EPC sites, RBAC boundaries, Excel/PDF generation, 1:1 biometric & liveness gates, authoritative WIB world clock, and photo storage security.
 
 ---
 
@@ -49,7 +49,7 @@ Zero-dependency SVG + HTML `<ExecutiveComboChart />` (`components/ui/ExecutiveCo
 
 - **Zero Base64 Blobs in PostgreSQL**: `lib/storage.ts` validates uploaded images (`<= 2 MB`, JPEG `FF D8 FF` / PNG `89 50 4E 47` magic bytes), writes binary files to `STORAGE_LOCAL_DIR` (S3/MinIO-ready via `STORAGE_DRIVER`), and stores only `/api/attendance/photos/...` in `hr.AttendanceLog.photoUrl`.
 - **RBAC Photo Streaming**: `GET /api/attendance/photos/[...key]` enforces `requireApiSession` (`401` unauthenticated, `403` non-owner non-HR/Director, `400` on path traversal / invalid segments) and streams with `X-Content-Type-Options: nosniff` and `Cache-Control: private, max-age=3600`.
-- **API & Webhook Hardening**: `requireApiSession` role checks on all routes, HMAC-SHA256 + 5-minute replay-window verification on `/api/callbacks/n8n`, and same-origin `postMessage` handshake for the attendance iframe.
+- **API, Webhook & Time Hardening**: `requireApiSession` role checks on all routes, HMAC-SHA256 + 5-minute replay-window verification on `/api/callbacks/n8n`, same-origin `postMessage` handshake for the attendance iframe, and **Authoritative WIB World Clock** (`lib/worldTime.ts`, `/api/system/time`, `LiveWorldClock`, SSE `/api/attendance/stream`, `CLIENT_CLOCK_DRIFT` guard, and `SEED_TODAY_ATTENDANCE="false"` pure live mode).
 
 ---
 
