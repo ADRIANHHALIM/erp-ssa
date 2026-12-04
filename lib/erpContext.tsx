@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { useRouter } from 'next/navigation';
 import type { SsaRole } from './auth';
 import { getModulesForRole, SsaNavModule, SSA_MODULES } from './businessModules';
+import { CLOCK_DRIFT_THRESHOLD_MS, getWibParts } from './worldTime';
 
 export interface SsaUser {
   id: string;
@@ -73,6 +74,13 @@ interface ERPContextType {
   dismissToast: () => void;
   logout: () => Promise<void>;
   refreshContext: () => Promise<void>;
+  serverOffsetMs: number;
+  clockDriftMs: number;
+  hasClockDrift: boolean;
+  getSyncedNow: () => Date;
+  wibDate: string;
+  wibPeriod: string;
+  wibYear: number;
 }
 
 const STORAGE_KEY_PROJECT = 'ssa_active_project_id';
@@ -89,6 +97,46 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [serverOffsetMs, setServerOffsetMs] = useState(0);
+  const [clockDriftMs, setClockDriftMs] = useState(0);
+  const [wibPartsState, setWibPartsState] = useState(() => getWibParts());
+
+  const syncServerTime = useCallback(async () => {
+    try {
+      const t0 = Date.now();
+      const res = await fetch('/api/system/time', { cache: 'no-store' });
+      if (!res.ok) return;
+      const t1 = Date.now();
+      const data = await res.json();
+      const serverEpoch = Number(data.serverEpochMs);
+      if (!Number.isFinite(serverEpoch)) return;
+      const midpoint = Math.round((t0 + t1) / 2);
+      const offset = serverEpoch - midpoint;
+      setServerOffsetMs(offset);
+      setClockDriftMs(offset);
+      setWibPartsState(getWibParts(new Date(serverEpoch)));
+    } catch {
+      // Keep last known offset if offline
+    }
+  }, []);
+
+  useEffect(() => {
+    const initTimer = setTimeout(() => {
+      void syncServerTime();
+    }, 0);
+    const interval = setInterval(() => {
+      void syncServerTime();
+    }, 5 * 60 * 1000);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(interval);
+    };
+  }, [syncServerTime]);
+
+  const getSyncedNow = useCallback(
+    () => new Date(Date.now() + serverOffsetMs),
+    [serverOffsetMs]
+  );
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -198,6 +246,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? null;
   const visibleModules = user ? getModulesForRole(user.role) : [SSA_MODULES[0]];
+  const hasClockDrift = Math.abs(clockDriftMs) > CLOCK_DRIFT_THRESHOLD_MS;
 
   return (
     <ERPContext.Provider
@@ -219,6 +268,13 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         dismissToast,
         logout,
         refreshContext,
+        serverOffsetMs,
+        clockDriftMs,
+        hasClockDrift,
+        getSyncedNow,
+        wibDate: wibPartsState.isoDate,
+        wibPeriod: wibPartsState.period,
+        wibYear: wibPartsState.year,
       }}
     >
       {children}
@@ -233,3 +289,5 @@ export function useERP() {
   }
   return context;
 }
+
+export const useErpContext = useERP;

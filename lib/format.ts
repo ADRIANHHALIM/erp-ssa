@@ -1,3 +1,11 @@
+import {
+  formatWibDate,
+  formatWibPeriodLabel,
+  formatWibTime,
+  formatWibTimestamp,
+  formatWibTimestampWithSeconds,
+} from './worldTime';
+
 export function formatIdr(amount: number | string): string {
   const num = Math.round(Number(amount) || 0);
   return `Rp ${num.toLocaleString('id-ID')}`;
@@ -32,5 +40,13 @@ export function getBpsSyncSourceMeta(syncSource?: string | null): {
 
 export function formatSyncTimestamp(iso?: string | null): string {
   if (!iso) return 'Not synced yet';
-  return `${iso.slice(0, 16).replace('T', ' ')} UTC`;
+  return formatWibTimestamp(iso);
 }
+
+export {
+  formatWibDate,
+  formatWibPeriodLabel,
+  formatWibTime,
+  formatWibTimestamp,
+  formatWibTimestampWithSeconds,
+};

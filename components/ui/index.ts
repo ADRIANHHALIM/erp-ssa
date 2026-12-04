@@ -36,6 +36,8 @@ export type { TableContainerProps, ThProps, TdProps } from './DataTable';
 export { PageHeader } from './PageHeader';
 export type { PageHeaderProps } from './PageHeader';
 
+export { LiveWorldClock } from './LiveWorldClock';
+
 export { ExecutiveComboChart } from './ExecutiveComboChart';
 export type {
   ExecutiveComboChartProps,

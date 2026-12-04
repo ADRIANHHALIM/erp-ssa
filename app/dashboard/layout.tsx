@@ -16,6 +16,7 @@ import {
   EpcCommandIcon,
   EpcSignOutIcon,
   EpcSitePinIcon,
+  LiveWorldClock,
 } from '@/components/ui';
 
 function getInitials(name?: string): string {
@@ -367,6 +368,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <LiveWorldClock />
               <div ref={notifRef} className="relative">
                 <button
                   type="button"
