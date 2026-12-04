@@ -177,16 +177,16 @@ export async function seedBulkSimulation(params: {
     });
   }
 
-  // Skip heavy 6-month historical generation if 5 previous closed runs already exist
+  // Skip heavy 12-month historical generation if 12 closed runs already exist
   const now = new Date();
   const todayParts = getWibParts(now);
-  const closedPeriods = getPreviousClosedPeriods(5, now);
+  const closedPeriods = getPreviousClosedPeriods(12, now);
   const existingClosedCount = await prisma.payrollRun.count({
     where: { period: { in: closedPeriods } },
   });
   const existingExpenseCount = await prisma.expenseClaim.count();
 
-  if (existingClosedCount >= 5 && existingExpenseCount >= 50) {
+  if (existingClosedCount >= 12 && existingExpenseCount >= 200) {
     return;
   }
 
@@ -241,6 +241,11 @@ export async function seedBulkSimulation(params: {
     },
   });
 
+  const holidayRows = await prisma.publicHoliday.findMany({
+    select: { holidayDate: true },
+  });
+  const holidaySet = new Set(holidayRows.map((h) => h.holidayDate));
+
   const weekdaysByMonth = new Map<string, string[]>();
   const histStartWibStr = getWibParts(histStartUtc).isoDate;
   const cursor = new Date(`${histStartWibStr}T12:00:00Z`);
@@ -248,7 +253,7 @@ export async function seedBulkSimulation(params: {
   while (cursor < endCursor) {
     const dateStr = cursor.toISOString().slice(0, 10);
     const dow = cursor.getUTCDay();
-    if (dow >= 1 && dow <= 5) {
+    if (dow >= 1 && dow <= 5 && !holidaySet.has(dateStr)) {
       const m = dateStr.slice(0, 7);
       const arr = weekdaysByMonth.get(m) ?? [];
       arr.push(dateStr);
@@ -288,13 +293,55 @@ export async function seedBulkSimulation(params: {
     overtimeMinutes: number;
   };
   const statsByEmpMonth = new Map<string, MonthStats>();
+  const leaveBatch: Array<{
+    employeeId: string;
+    projectId: string;
+    leaveType: 'ANNUAL' | 'SICK' | 'PERMIT_TO_WORK' | 'SITE_ASSIGNMENT';
+    startDate: Date;
+    endDate: Date;
+    reason: string;
+    status: 'APPROVED';
+    reviewedById: string;
+    reviewedAt: Date;
+    reviewNotes: string;
+    documentNumber: string;
+    emailStatus: string;
+  }> = [];
+  const correctionBatch: Array<{
+    employeeId: string;
+    projectId: string;
+    locationId: string | null;
+    workDate: Date;
+    correctionType: string;
+    requestedClockOut: Date;
+    requestedOvertimeMinutes: number;
+    reason: string;
+    status: string;
+    reviewedById: string;
+    reviewedAt: Date;
+    reviewNotes: string;
+  }> = [];
 
-  for (const emp of allEmployees) {
+  const LEAVE_TYPES: Array<'ANNUAL' | 'SICK' | 'PERMIT_TO_WORK' | 'SITE_ASSIGNMENT'> = [
+    'ANNUAL',
+    'SICK',
+    'PERMIT_TO_WORK',
+    'SITE_ASSIGNMENT',
+  ];
+  let leaveSeq = 1;
+
+  for (let empIdx = 0; empIdx < allEmployees.length; empIdx++) {
+    const emp = allEmployees[empIdx];
     const targetProjectId = emp.assignedProjectId ?? projectIds[0];
     const loc = locByProject.get(targetProjectId) ?? hqLocation;
     const photoUrl = (loc && photoUrlByLocId.get(loc.id)) || '/api/attendance/photos/seed.jpg';
     const isHighOtSite =
       targetProjectId === projectIds[2] || targetProjectId === projectIds[3];
+
+    let empLateTotal = 0;
+    let empOtTotal = 0;
+    let empLeavesTotal = 0;
+    let empCorrectionTotal = 0;
 
     for (const [monthKey, days] of weekdaysByMonth.entries()) {
       const st: MonthStats = {
@@ -305,25 +352,54 @@ export async function seedBulkSimulation(params: {
         overtimeMinutes: 0,
       };
 
-      for (const dayStr of days) {
+      for (let dIdx = 0; dIdx < days.length; dIdx++) {
+        const dayStr = days[dIdx];
         const roll = rng();
-        if (roll < 0.04) {
+
+        // Occasional Alpha (0-2 days/month)
+        if (roll < 0.03 && st.absentDays < 2) {
           st.absentDays++;
           continue;
         }
-        if (roll < 0.09) {
+
+        // Approved Leave / PTW (2-5 days across the year)
+        if (roll < 0.075 && empLeavesTotal < 5 && monthKey !== todayParts.period) {
           st.approvedLeaveDays++;
+          empLeavesTotal++;
+          const lType = LEAVE_TYPES[(empIdx + leaveSeq) % LEAVE_TYPES.length];
+          const startDt = new Date(`${dayStr}T08:00:00+07:00`);
+          const endDt = new Date(`${dayStr}T17:00:00+07:00`);
+          leaveBatch.push({
+            employeeId: emp.id,
+            projectId: targetProjectId,
+            leaveType: lType,
+            startDate: startDt,
+            endDate: endDt,
+            reason: `${lType.replace(/_/g, ' ')} terjadwal (${emp.nik})`,
+            status: 'APPROVED',
+            reviewedById: hrReviewerId,
+            reviewedAt: new Date(startDt.getTime() - 12 * 3600 * 1000),
+            reviewNotes: 'Disetujui sesuai jadwal operasional EPC.',
+            documentNumber: `HRD/SSA/${monthKey.replace('-', '/')}/${String(leaveSeq).padStart(4, '0')}`,
+            emailStatus: 'SIMULATED_LOCAL',
+          });
+          leaveSeq++;
           continue;
         }
 
         st.presentDays++;
-        const isLate = rng() < 0.12;
-        const lateMinutes = isLate ? Math.floor(16 + rng() * 28) : 0;
-        if (isLate) st.lateDays++;
+        const forceLate = empLateTotal === 0 && dIdx === days.length - 2 && monthKey === closedPeriods[closedPeriods.length - 1];
+        const isLate = forceLate || rng() < 0.13;
+        const lateMinutes = isLate ? Math.floor(16 + rng() * 58) : 0;
+        if (isLate) {
+          st.lateDays++;
+          empLateTotal++;
+        }
 
         const inMin = isLate ? 8 * 60 + lateMinutes : 7 * 60 + Math.floor(35 + rng() * 25);
         const dayStart = new Date(`${dayStr}T00:00:00+07:00`);
         const clockInTs = new Date(dayStart.getTime() + inMin * 60_000);
+        if (clockInTs > now) continue;
 
         logBatch.push({
           employeeId: emp.id,
@@ -347,35 +423,61 @@ export async function seedBulkSimulation(params: {
           serverTimestamp: clockInTs,
         });
 
-        // 96% have paired CLOCK_OUT
-        if (rng() < 0.96) {
-          const hasOt = rng() < (isHighOtSite ? 0.32 : 0.16);
-          const otMin = hasOt ? Math.floor(60 + rng() * 120) : 0;
+        // 97% have paired CLOCK_OUT
+        if (rng() < 0.97) {
+          const forceOt = empOtTotal === 0 && dIdx === days.length - 1 && monthKey === closedPeriods[closedPeriods.length - 1];
+          const hasOt = forceOt || rng() < (isHighOtSite ? 0.34 : 0.18);
+          const otMin = hasOt ? Math.floor(60 + rng() * 150) : 0;
+          const isEarlyOut = !hasOt && rng() < 0.03;
           st.overtimeMinutes += otMin;
-          const outMin = 17 * 60 + otMin + Math.floor(rng() * 12);
-          const clockOutTs = new Date(dayStart.getTime() + outMin * 60_000);
+          if (otMin > 0) empOtTotal++;
 
-          logBatch.push({
-            employeeId: emp.id,
-            projectId: targetProjectId,
-            locationId: loc?.id ?? null,
-            locationName: loc?.name ?? 'EPC Site',
-            type: 'CLOCK_OUT',
-            lat: loc?.latitude ?? -6.2146,
-            lng: loc?.longitude ?? 106.3827,
-            distanceM: Number((12 + rng() * 65).toFixed(1)),
-            gpsAccuracyM: Number((6 + rng() * 14).toFixed(1)),
-            withinGeofence: true,
-            livenessScore: Number((0.91 + rng() * 0.08).toFixed(2)),
-            livenessDirections: defaultLiveness,
-            shiftStatus: otMin >= 30 ? 'OVERTIME' : 'ON_TIME',
-            lateMinutes: 0,
-            overtimeMinutes: otMin,
-            anomalyFlags: [],
-            hseWarning: false,
-            photoUrl,
-            serverTimestamp: clockOutTs,
-          });
+          const outMin = isEarlyOut
+            ? 16 * 60 + Math.floor(10 + rng() * 25)
+            : 17 * 60 + otMin + Math.floor(rng() * 12);
+          const clockOutTs = new Date(dayStart.getTime() + outMin * 60_000);
+          if (clockOutTs <= now) {
+            logBatch.push({
+              employeeId: emp.id,
+              projectId: targetProjectId,
+              locationId: loc?.id ?? null,
+              locationName: loc?.name ?? 'EPC Site',
+              type: 'CLOCK_OUT',
+              lat: loc?.latitude ?? -6.2146,
+              lng: loc?.longitude ?? 106.3827,
+              distanceM: Number((12 + rng() * 65).toFixed(1)),
+              gpsAccuracyM: Number((6 + rng() * 14).toFixed(1)),
+              withinGeofence: true,
+              livenessScore: Number((0.91 + rng() * 0.08).toFixed(2)),
+              livenessDirections: defaultLiveness,
+              shiftStatus: otMin >= 30 ? 'OVERTIME' : isEarlyOut ? 'EARLY_OUT' : 'ON_TIME',
+              lateMinutes: 0,
+              overtimeMinutes: otMin,
+              anomalyFlags: [],
+              hseWarning: false,
+              photoUrl,
+              serverTimestamp: clockOutTs,
+            });
+          }
+        } else if (empCorrectionTotal < 2 && monthKey !== todayParts.period) {
+          empCorrectionTotal++;
+          const corrOut = new Date(dayStart.getTime() + 17 * 60 * 60_000);
+          if (corrOut <= now) {
+            correctionBatch.push({
+              employeeId: emp.id,
+              projectId: targetProjectId,
+              locationId: loc?.id ?? null,
+              workDate: dayStart,
+              correctionType: 'MISSED_CLOCK_OUT',
+              requestedClockOut: corrOut,
+              requestedOvertimeMinutes: 0,
+              reason: `Lupa clock-out setelah briefing sore (${dayStr})`,
+              status: 'APPROVED',
+              reviewedById: hrReviewerId,
+              reviewedAt: new Date(Math.min(now.getTime(), dayStart.getTime() + 20 * 3600 * 1000)),
+              reviewNotes: 'Diverifikasi supervisor site.',
+            });
+          }
         }
       }
 
@@ -383,16 +485,24 @@ export async function seedBulkSimulation(params: {
     }
   }
 
-  // Batch-insert attendance logs in chunks of 1000
-  for (let i = 0; i < logBatch.length; i += 1000) {
-    await prisma.attendanceLog.createMany({
-      data: logBatch.slice(i, i + 1000),
-      skipDuplicates: true,
-    });
+  async function createManyChunked<T>(rows: T[], insertFn: (chunk: T[]) => Promise<unknown>) {
+    for (let i = 0; i < rows.length; i += 1000) {
+      await insertFn(rows.slice(i, i + 1000));
+    }
   }
 
-  // Seed 5 closed PayrollRuns (2026-07 .. 2026-11) for all 52 users (= 260 payslips)
-  if (existingClosedCount < 5) {
+  await createManyChunked(logBatch, (chunk) =>
+    prisma.attendanceLog.createMany({ data: chunk, skipDuplicates: true })
+  );
+  await createManyChunked(leaveBatch, (chunk) =>
+    prisma.leaveRequest.createMany({ data: chunk, skipDuplicates: true })
+  );
+  await createManyChunked(correctionBatch, (chunk) =>
+    prisma.attendanceCorrection.createMany({ data: chunk, skipDuplicates: true })
+  );
+
+  // Seed 12 closed PayrollRuns for all 52 users (= 624 payslips)
+  if (existingClosedCount < 12) {
     await prisma.payrollRun.deleteMany({
       where: { period: { in: closedPeriods } },
     });
@@ -438,21 +548,24 @@ export async function seedBulkSimulation(params: {
       });
 
       const totalNet = payslipRows.reduce((s, r) => s + r.netSalary, 0);
-      await prisma.payrollRun.create({
+      const run = await prisma.payrollRun.create({
         data: {
           period,
           status: 'DISPATCHED',
           totalNet,
           createdById: hrReviewerId,
           createdAt: new Date(`${period}-28T09:00:00+07:00`),
-          payslips: { create: payslipRows },
         },
       });
+      await createManyChunked(
+        payslipRows.map((p) => ({ ...p, payrollRunId: run.id })),
+        (chunk) => prisma.payslip.createMany({ data: chunk })
+      );
     }
   }
 
-  // Seed 2-3 historical ExpenseClaims per user across rolling closed + current WIB periods
-  if (existingExpenseCount < 50) {
+  // Seed 5 historical ExpenseClaims per user across the 12-month window
+  if (existingExpenseCount < 200) {
     const expenseBatch: Array<{
       claimNumber: string;
       employeeId: string;
@@ -471,7 +584,13 @@ export async function seedBulkSimulation(params: {
     }> = [];
 
     let claimSeq = 1;
-    const claimPeriods = [closedPeriods[1], closedPeriods[3], todayParts.period];
+    const claimPeriods = [
+      closedPeriods[1],
+      closedPeriods[4],
+      closedPeriods[7],
+      closedPeriods[10],
+      todayParts.period,
+    ];
     for (const emp of allEmployees) {
       for (let k = 0; k < claimPeriods.length; k++) {
         const p = claimPeriods[k];
@@ -518,9 +637,8 @@ export async function seedBulkSimulation(params: {
       }
     }
 
-    await prisma.expenseClaim.createMany({
-      data: expenseBatch,
-      skipDuplicates: true,
-    });
+    await createManyChunked(expenseBatch, (chunk) =>
+      prisma.expenseClaim.createMany({ data: chunk, skipDuplicates: true })
+    );
   }
 }
