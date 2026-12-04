@@ -4,7 +4,7 @@ import React from 'react';
 import { Bell, CheckCircle2, FileDown, XCircle } from 'lucide-react';
 import { Badge, Button, Card } from '@/components/ui';
 import { BOQ_DIVISION_MAP } from '@/lib/businessModules';
-import { formatIdr } from '@/lib/format';
+import { formatIdr, formatWibTimestamp } from '@/lib/format';
 import {
   SECTION_STATUS_VARIANT,
   type BoqRecord,
@@ -119,7 +119,7 @@ export function DivisionTrackerCards({
 
                 {sec.lastRemindedAt && needsSubmission && (
                   <p className="text-[11px] font-mono text-[var(--ssa-warning)] mt-1.5 tabular-nums">
-                    Reminded: {sec.lastRemindedAt.slice(0, 16).replace('T', ' ')}
+                    Reminded: {formatWibTimestamp(sec.lastRemindedAt)}
                   </p>
                 )}
                 {sec.reviewNotes && (

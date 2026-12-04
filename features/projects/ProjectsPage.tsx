@@ -8,7 +8,7 @@ import { ProjectCard } from './components/ProjectCard';
 import { ProjectFormModal, ProjectFormValues } from './components/ProjectFormModal';
 
 export function ProjectsPage() {
-  const { user, projects, regions, activeProjectId, setActiveProjectId, refreshContext, showToast } =
+  const { user, projects, regions, activeProjectId, setActiveProjectId, refreshContext, showToast, wibYear } =
     useERP();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<SsaProject | null>(null);
@@ -36,7 +36,7 @@ export function ProjectsPage() {
     setEditing(null);
     setErrorMsg(null);
     setForm({
-      code: `PRJ-SSA-2026-00${projects.length + 1}`,
+      code: `PRJ-SSA-${wibYear}-00${projects.length + 1}`,
       name: '',
       clientName: '',
       regionId: regions[0]?.id ?? '',

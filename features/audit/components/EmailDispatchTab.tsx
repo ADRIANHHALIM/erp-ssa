@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Eye } from 'lucide-react';
 import { Alert, Badge, Button, Modal, Table, TableContainer, Td, Th, Thead } from '@/components/ui';
+import { formatWibTimestampWithSeconds } from '@/lib/format';
 import type { EmailDispatchRow } from '../types';
 
 interface EmailDispatchTabProps {
@@ -44,7 +45,7 @@ export function EmailDispatchTab({ emailLogs }: EmailDispatchTabProps) {
               emailLogs.map((em) => (
                 <tr key={em.id} className="hover:bg-[var(--ssa-amber-soft)]/50 align-top">
                   <Td className="font-mono text-[var(--ssa-ink-muted)] tabular-nums">
-                    {em.createdAt.slice(0, 19).replace('T', ' ')}
+                    {formatWibTimestampWithSeconds(em.createdAt)}
                   </Td>
                   <Td>
                     <div className="font-mono font-semibold text-[var(--ssa-ink)] break-all">

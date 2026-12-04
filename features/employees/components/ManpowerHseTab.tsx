@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { RotateCcw, ShieldAlert } from 'lucide-react';
-import { formatIdr } from '@/lib/format';
+import { formatIdr, formatWibDate } from '@/lib/format';
 import {
   Badge,
   Button,
@@ -103,7 +103,7 @@ export function ManpowerHseTab({
                 </div>
                 {emp.hseCertExpiry && (
                   <span className="block text-[11px] font-mono text-[var(--ssa-ink-muted)] mt-0.5 tabular-nums">
-                    Exp: {emp.hseCertExpiry.slice(0, 10)}
+                    Exp: {formatWibDate(emp.hseCertExpiry)}
                   </span>
                 )}
               </Td>

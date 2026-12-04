@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { CheckCircle2, Lock, Plus, XCircle } from 'lucide-react';
-import { formatIdr } from '@/lib/format';
+import { formatIdr, formatWibTimestamp } from '@/lib/format';
 import { Badge, Button } from '@/components/ui';
 import { PR_STATUS_VARIANT, PurchaseRequestRow, VendorQuoteRow } from '../types';
 
@@ -135,7 +135,7 @@ export function PrSummaryCard({
           <span className="font-mono text-[var(--ssa-ink)]">
             {pr.status === 'PO_ISSUED' ? 'PO Approved by' : 'PO Rejected by'}{' '}
             <strong>{pr.approvedBy.fullName}</strong> ({pr.approvedBy.role})
-            {pr.approvedAt ? ` · ${pr.approvedAt.slice(0, 16).replace('T', ' ')}` : ''}
+            {pr.approvedAt ? ` · ${formatWibTimestamp(pr.approvedAt)}` : ''}
           </span>
           {pr.approvalNotes && (
             <span className="text-[var(--ssa-ink-muted)]">Note: {pr.approvalNotes}</span>

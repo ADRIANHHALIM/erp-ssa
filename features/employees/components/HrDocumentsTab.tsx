@@ -3,6 +3,7 @@
 import React from 'react';
 import { CheckCircle2, Cpu, Eye, FileDown, Mail, XCircle } from 'lucide-react';
 import { Badge, Button, Card, Table, TableContainer, Td, Th, Thead } from '@/components/ui';
+import { formatWibDate } from '@/lib/format';
 import type { LeaveRow } from '../types';
 
 const LEAVE_VARIANT: Record<LeaveRow['status'], 'warning' | 'success' | 'danger'> = {
@@ -71,7 +72,7 @@ export function HrDocumentsTab({
                   {lv.leaveType}
                 </span>
                 <span className="text-xs font-mono text-[var(--ssa-ink-muted)] tabular-nums">
-                  {lv.startDate.slice(0, 10)} s/d {lv.endDate.slice(0, 10)}
+                  {formatWibDate(lv.startDate)} s/d {formatWibDate(lv.endDate)}
                 </span>
               </Td>
               <Td className="max-w-md">

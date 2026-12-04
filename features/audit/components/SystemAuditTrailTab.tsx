@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Table, TableContainer, Td, Th, Thead } from '@/components/ui';
+import { formatWibTimestampWithSeconds } from '@/lib/format';
 import type { AuditLogRow } from '../types';
 
 interface SystemAuditTrailTabProps {
@@ -25,7 +26,7 @@ export function SystemAuditTrailTab({ auditLogs }: SystemAuditTrailTabProps) {
           {auditLogs.map((log) => (
             <tr key={log.id} className="hover:bg-[var(--ssa-amber-soft)]/50">
               <Td className="text-[var(--ssa-ink-muted)] tabular-nums">
-                {log.createdAt.slice(0, 19).replace('T', ' ')}
+                {formatWibTimestampWithSeconds(log.createdAt)}
               </Td>
               <Td className="font-sans font-medium text-[var(--ssa-ink)]">
                 {log.actor?.fullName ?? log.actorRole ?? 'SYSTEM'}

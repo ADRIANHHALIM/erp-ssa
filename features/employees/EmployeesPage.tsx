@@ -13,7 +13,7 @@ import { EmployeeFormModal } from './components/EmployeeFormModal';
 import { DocumentSubmitModal } from './components/DocumentSubmitModal';
 
 export function EmployeesPage() {
-  const { user, projects, activeProjectId, activeProject, showToast } = useERP();
+  const { user, projects, activeProjectId, activeProject, showToast, wibDate, wibYear } = useERP();
   const [activeTab, setActiveTab] = useState<'manpower' | 'leaves'>('manpower');
   const [filterByProject, setFilterByProject] = useState(false);
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
@@ -40,8 +40,8 @@ export function EmployeesPage() {
     employeeId: '',
     projectId: '',
     leaveType: 'PERMIT_TO_WORK',
-    startDate: new Date().toISOString().split('T')[0],
-    endDate: new Date().toISOString().split('T')[0],
+    startDate: wibDate,
+    endDate: wibDate,
     reason: '',
     recipientEmail: '',
   });
@@ -266,7 +266,7 @@ export function EmployeesPage() {
                 onClick={() => {
                   setEmpForm((p) => ({
                     ...p,
-                    nik: `SSA-2026-0${employees.length + 10}`,
+                    nik: `SSA-${wibYear}-0${employees.length + 10}`,
                     assignedProjectId: activeProjectId,
                   }));
                   setEmpModalOpen(true);
