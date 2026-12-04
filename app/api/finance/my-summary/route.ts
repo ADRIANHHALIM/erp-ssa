@@ -30,7 +30,7 @@ export async function GET() {
 
   const currentWibMonth = getWibParts().period;
 
-  const [payslips, expenseClaims, currentRecap] = await Promise.all([
+  const [payslips, expenseClaims, currentRecap, lateLogs] = await Promise.all([
     prisma.payslip.findMany({
       where: { employeeId: employee.id },
       include: {
@@ -50,7 +50,17 @@ export async function GET() {
       period: currentWibMonth,
       employeeId: employee.id,
     }),
+    prisma.attendanceLog.findMany({
+      where: { employeeId: employee.id, lateMinutes: { gt: 0 } },
+      select: { serverTimestamp: true, lateMinutes: true },
+    }),
   ]);
+
+  const lateMinutesByPeriod = new Map<string, number>();
+  for (const log of lateLogs) {
+    const p = getWibParts(log.serverTimestamp).period;
+    lateMinutesByPeriod.set(p, (lateMinutesByPeriod.get(p) ?? 0) + log.lateMinutes);
+  }
 
   const baseSalary = Math.round(Number(employee.baseSalary));
 
@@ -83,7 +93,9 @@ export async function GET() {
   let totalPresentDays = 0;
   let totalOvertimeHours = 0;
 
-  const monthlyHistory = uniquePayslips.map((p) => {
+  let totalLateMinutes = 0;
+
+  const monthlyHistory = uniquePayslips.slice(0, 12).map((p) => {
     const grossSalary = Number(p.grossSalary);
     const deductions = Number(p.deductions);
     const netSalary = Number(p.netSalary);
@@ -94,6 +106,7 @@ export async function GET() {
     const bpjsTk = Math.round(baseSalary * 0.03);
     const pph21 = Math.round(Math.max(0, grossSalary - 4_500_000) * 0.05);
     const reimbursementsPaid = paidClaimsByPeriod.get(p.payrollRun.period) ?? 0;
+    const lateMinutes = lateMinutesByPeriod.get(p.payrollRun.period) ?? 0;
 
     totalGross += grossSalary;
     totalNet += netSalary;
@@ -105,6 +118,7 @@ export async function GET() {
     totalAttendanceDeduction += attendanceDeduction;
     totalPresentDays += p.presentDays;
     totalOvertimeHours += p.overtimeHours;
+    totalLateMinutes += lateMinutes;
 
     return {
       payslipId: p.id,
@@ -114,6 +128,7 @@ export async function GET() {
       baseSalary,
       presentDays: p.presentDays,
       lateDays: p.lateDays,
+      lateMinutes,
       absentDays: p.absentDays,
       approvedLeaveDays: p.approvedLeaveDays,
       overtimeHours: p.overtimeHours,
@@ -176,7 +191,20 @@ export async function GET() {
       totalAttendanceDeduction,
       totalPresentDays,
       totalOvertimeHours: Number(totalOvertimeHours.toFixed(2)),
-      monthsPaid: uniquePayslips.length,
+      totalLateMinutes,
+      monthsPaid: monthlyHistory.length,
+    },
+    rolling12m: {
+      totalGross,
+      totalNet,
+      totalSiteAllowance,
+      totalOvertimePay,
+      totalReimbursementsPaid,
+      totalAttendanceDeduction,
+      totalPresentDays,
+      totalOvertimeHours: Number(totalOvertimeHours.toFixed(2)),
+      totalLateMinutes,
+      monthsCount: monthlyHistory.length,
     },
     currentMonthProjection: {
       period: currentWibMonth,
