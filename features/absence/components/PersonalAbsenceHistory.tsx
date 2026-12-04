@@ -95,7 +95,7 @@ export function PersonalAbsenceHistory({
         <div className="px-5 py-4 border-b border-[var(--ssa-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-[var(--ssa-ink)]">
-              Riwayat Absence Pribadi (6 Bulan)
+              Riwayat Absence Pribadi (1 Tahun)
             </h3>
             <p className="text-xs text-[var(--ssa-ink-muted)]">
               Catatan check-in &amp; check-out pribadi pada proyek {activeProjectCode ?? 'aktif'}.
@@ -106,7 +106,7 @@ export function PersonalAbsenceHistory({
               aria-label="Pilih Bulan Riwayat"
               value={selectedPeriod}
               onChange={(e) => onPeriodChange(e.target.value)}
-              className="w-auto font-mono text-xs"
+              className="min-w-[140px] w-auto font-mono text-xs"
             >
               {HISTORY_PERIODS.map((p) => (
                 <option key={p} value={p}>

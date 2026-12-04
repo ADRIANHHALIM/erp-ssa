@@ -145,7 +145,10 @@ export function ExecutiveComboChart({
   );
 
   const PAD = { top: 34, right: 64, bottom: 54, left: 68 };
-  const colWidth = Math.max(96, Math.floor(740 / Math.max(normalizedCategories.length, 1)));
+  const colWidth =
+    normalizedCategories.length > 8
+      ? Math.max(66, Math.floor(820 / normalizedCategories.length))
+      : Math.max(96, Math.floor(740 / Math.max(normalizedCategories.length, 1)));
   const plotWidth = Math.max(normalizedCategories.length, 1) * colWidth;
   const W = PAD.left + plotWidth + PAD.right;
   const H = 330;
@@ -257,7 +260,7 @@ export function ExecutiveComboChart({
               <div className="overflow-x-auto">
                 <svg
                   viewBox={`0 0 ${W} ${H}`}
-                  style={{ minWidth: `${W}px` }}
+                  style={{ minWidth: '540px' }}
                   className="w-full h-auto select-none"
                   role="img"
                   aria-label={title}
