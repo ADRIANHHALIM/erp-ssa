@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useERP } from '@/lib/erpContext';
 import { Alert, Button, Field, Input, Modal, Select, Textarea } from '@/components/ui';
 
 interface CorrectionRequestModalProps {
@@ -16,9 +17,8 @@ export function CorrectionRequestModal({
   activeProjectId,
   onSubmitted,
 }: CorrectionRequestModalProps) {
-  const [workDate, setWorkDate] = useState(() =>
-    new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10)
-  );
+  const { wibDate } = useERP();
+  const [workDate, setWorkDate] = useState(wibDate);
   const [correctionType, setCorrectionType] = useState<
     'MISSED_CLOCK_OUT' | 'MISSED_CLOCK_IN' | 'OVERTIME_CLAIM' | 'SITE_OVERRIDE'
   >('MISSED_CLOCK_OUT');

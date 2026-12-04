@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Camera, CheckCircle2, Clock, ExternalLink, ShieldAlert } from 'lucide-react';
 import { formatIdr } from '@/lib/format';
+import { getRollingPeriods } from '@/lib/worldTime';
 import { Badge, Card, Modal, Select } from '@/components/ui';
 
 export interface AbsenceLogRow {
@@ -42,7 +43,7 @@ export interface PersonalRecapSummary {
   estimatedDeduction: number;
 }
 
-const HISTORY_PERIODS = ['2026-12', '2026-11', '2026-10', '2026-09', '2026-08', '2026-07'];
+const HISTORY_PERIODS = [...getRollingPeriods(6)].reverse();
 
 function AbsenceThumbnail({ src, alt }: { src: string; alt: string }) {
   const [failed, setFailed] = useState(false);

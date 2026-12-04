@@ -49,6 +49,8 @@ interface AttendanceRosterTableProps {
   roster: RosterRow[];
   loading: boolean;
   dateLabel: string;
+  isHolidayOrWeekend?: boolean;
+  holidayName?: string | null;
   onPreviewPhoto: (row: RosterRow) => void;
 }
 
@@ -56,6 +58,8 @@ export function AttendanceRosterTable({
   roster,
   loading,
   dateLabel,
+  isHolidayOrWeekend = false,
+  holidayName = null,
   onPreviewPhoto,
 }: AttendanceRosterTableProps) {
   const [search, setSearch] = useState('');
@@ -140,9 +144,19 @@ export function AttendanceRosterTable({
                 <Td>
                   {row.hasCheckedIn ? (
                     <div className="space-y-1">
-                      <Badge variant="success">
-                        <CheckCircle2 size={11} aria-hidden="true" /> Sudah Absen
-                      </Badge>
+                      {row.hasCheckedOut ? (
+                        <Badge variant="success">
+                          <CheckCircle2 size={11} aria-hidden="true" /> Selesai Shift
+                        </Badge>
+                      ) : row.missingClockOut ? (
+                        <Badge variant="danger">
+                          <Clock size={11} aria-hidden="true" /> Belum Clock-Out
+                        </Badge>
+                      ) : (
+                        <Badge variant="sage">
+                          <CheckCircle2 size={11} aria-hidden="true" /> Sedang Bekerja
+                        </Badge>
+                      )}
                       {row.latestLog?.shiftStatus && (
                         <div>
                           <Badge
@@ -175,6 +189,14 @@ export function AttendanceRosterTable({
                         </div>
                       )}
                     </div>
+                  ) : row.onLeaveOrPtw ? (
+                    <Badge variant="olive">
+                      Cuti / PTW{row.leaveType ? ` (${row.leaveType})` : ''}
+                    </Badge>
+                  ) : isHolidayOrWeekend ? (
+                    <Badge variant="neutral">
+                      {holidayName ? `Hari Libur (${holidayName})` : 'Akhir Pekan'}
+                    </Badge>
                   ) : (
                     <Badge variant="warning">
                       <Clock size={11} aria-hidden="true" /> Belum Absen

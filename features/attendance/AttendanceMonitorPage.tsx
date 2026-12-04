@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { CalendarDays, ClipboardCheck, MapPin, RefreshCw, Users } from 'lucide-react';
 import { useERP } from '@/lib/erpContext';
+import { formatWibTime } from '@/lib/worldTime';
 import {
   Alert,
   Button,
@@ -27,15 +28,11 @@ import { AttendanceCorrectionsTab } from './components/AttendanceCorrectionsTab'
 
 type MonitorTab = 'TODAY' | 'RECAP' | 'LOCATIONS' | 'CORRECTIONS';
 
-function getJakartaDateInputDefault(): string {
-  const jakartaNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
-  return jakartaNow.toISOString().slice(0, 10);
-}
-
 export function AttendanceMonitorPage() {
-  const { user, activeProjectId } = useERP();
+  const { user, activeProjectId, wibDate } = useERP();
   const [activeTab, setActiveTab] = useState<MonitorTab>('TODAY');
-  const [date, setDate] = useState<string>(getJakartaDateInputDefault);
+  const [date, setDate] = useState<string>(wibDate);
+  const [lastLiveSyncAt, setLastLiveSyncAt] = useState<string | null>(null);
   const [division, setDivision] = useState<string>('ALL');
   const [chartDivisionFilter, setChartDivisionFilter] = useState<CanonicalDivisionBucket | null>(null);
   const [status, setStatus] = useState<string>('ALL');
@@ -66,6 +63,7 @@ export function AttendanceMonitorPage() {
       }
       const json: MonitorResponse = await res.json();
       setData(json);
+      setLastLiveSyncAt(formatWibTime(new Date(), true));
     } catch {
       setErrorMsg('Koneksi ke server monitoring terputus.');
     } finally {
@@ -79,6 +77,32 @@ export function AttendanceMonitorPage() {
     }, 0);
     return () => clearTimeout(timer);
   }, [loadMonitor]);
+
+  useEffect(() => {
+    if (!isHrAdmin || activeTab !== 'TODAY') return;
+    const es = new EventSource('/api/attendance/stream');
+    es.onmessage = (ev) => {
+      try {
+        const parsed = JSON.parse(ev.data) as { type?: string };
+        if (
+          parsed.type === 'CLOCK_IN' ||
+          parsed.type === 'CLOCK_OUT' ||
+          parsed.type === 'CORRECTION_APPROVED'
+        ) {
+          void loadMonitor();
+        }
+      } catch {
+        // Ignore malformed event
+      }
+    };
+    const fallbackInterval = setInterval(() => {
+      void loadMonitor();
+    }, 30_000);
+    return () => {
+      es.close();
+      clearInterval(fallbackInterval);
+    };
+  }, [isHrAdmin, activeTab, loadMonitor]);
 
   if (user && !isHrAdmin) {
     return (
@@ -122,6 +146,12 @@ export function AttendanceMonitorPage() {
         icon={<EpcAttendanceRosterIcon size={18} />}
         actions={
           <>
+            {lastLiveSyncAt && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F0FDF4] border border-[#86EFAC] text-[#166534] text-xs font-mono font-semibold">
+                <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" aria-hidden="true" />
+                Live Real-Time · {lastLiveSyncAt}
+              </span>
+            )}
             <Link href="/dashboard/absence">
               <Button variant="outline">
                 <EpcSiteGateIcon size={15} />
@@ -228,6 +258,10 @@ export function AttendanceMonitorPage() {
             }
             loading={loading}
             dateLabel={summary?.date ?? date}
+            isHolidayOrWeekend={Boolean(
+              data?.serverTime?.isHoliday || data?.serverTime?.isWeekend
+            )}
+            holidayName={data?.serverTime?.holidayName ?? null}
             onPreviewPhoto={setPreviewRow}
           />
 

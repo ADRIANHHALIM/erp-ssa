@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Download } from 'lucide-react';
 import { formatIdr } from '@/lib/format';
+import { getWibParts } from '@/lib/worldTime';
 import {
   Alert,
   Badge,
@@ -22,17 +23,12 @@ import {
 } from '@/components/ui';
 import type { MonthlyRecapRow } from '../types';
 
-function getCurrentPeriod(): string {
-  const jakartaNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
-  return jakartaNow.toISOString().slice(0, 7);
-}
-
 interface MonthlyRecapTabProps {
   divisions: string[];
 }
 
 export function MonthlyRecapTab({ divisions }: MonthlyRecapTabProps) {
-  const [period, setPeriod] = useState<string>(getCurrentPeriod);
+  const [period, setPeriod] = useState<string>(() => getWibParts().period);
   const [division, setDivision] = useState<string>('ALL');
   const [workingDays, setWorkingDays] = useState<number>(0);
   const [rows, setRows] = useState<MonthlyRecapRow[]>([]);

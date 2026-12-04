@@ -29,13 +29,11 @@ interface EmployeeOption {
 }
 
 export function AbsencePage() {
-  const { user, activeProjectId, activeProject, showToast } = useERP();
+  const { user, activeProjectId, activeProject, showToast, wibPeriod } = useERP();
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
   const [logs, setLogs] = useState<AbsenceLogRow[]>([]);
-  const [selectedPeriod, setSelectedPeriod] = useState<string>(() =>
-    new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 7)
-  );
+  const [selectedPeriod, setSelectedPeriod] = useState<string>(wibPeriod);
   const [personalRecap, setPersonalRecap] = useState<PersonalRecapSummary | null>(null);
   const [loadingLogs, setLoadingLogs] = useState(true);
   const [logsError, setLogsError] = useState<string | null>(null);

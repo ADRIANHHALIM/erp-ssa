@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { CheckCircle2, Plus, XCircle } from 'lucide-react';
+import { useERP } from '@/lib/erpContext';
 import { formatIdr } from '@/lib/format';
 import {
   Alert,
@@ -32,6 +33,7 @@ export function ExpenseClaimsTab({
   isPrivileged,
   onRefreshSummary,
 }: ExpenseClaimsTabProps) {
+  const { wibDate, wibYear } = useERP();
   const [scope, setScope] = useState<'self' | 'all'>('self');
   const [allClaims, setAllClaims] = useState<ExpenseClaimRow[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
@@ -46,9 +48,7 @@ export function ExpenseClaimsTab({
     | 'VENDOR_TRAVEL'
     | 'MEDICAL_REIMBURSE'
   >('SITE_TRANSPORT');
-  const [expenseDate, setExpenseDate] = useState(() =>
-    new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10)
-  );
+  const [expenseDate, setExpenseDate] = useState(wibDate);
   const [amount, setAmount] = useState('250000');
   const [receiptRef, setReceiptRef] = useState('');
   const [description, setDescription] = useState('');
@@ -359,7 +359,7 @@ export function ExpenseClaimsTab({
                 id="exp-ref"
                 value={receiptRef}
                 onChange={(e) => setReceiptRef(e.target.value)}
-                placeholder="INV-2026-8812"
+                placeholder={`INV-${wibYear}-8812`}
               />
             </Field>
           </div>

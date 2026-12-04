@@ -17,7 +17,11 @@ export interface RosterRow {
   hseCertExpiry: string | null;
   hseStatus: 'VALID' | 'EXPIRING_SOON' | 'EXPIRED';
   hasHseWarning: boolean;
-  attendanceStatus: 'PRESENT' | 'NOT_YET';
+  attendanceStatus: 'PRESENT' | 'ON_LEAVE' | 'NOT_YET';
+  leaveType?: string | null;
+  onLeaveOrPtw?: boolean;
+  workedMinutesSoFar?: number;
+  missingClockOut?: boolean;
   hasCheckedIn: boolean;
   hasCheckedOut: boolean;
   checkInAt: string | null;
@@ -48,6 +52,13 @@ export interface MonitorResponse {
     notYetCount: number;
     hseWarningCount: number;
     attendanceRatePct: number;
+  };
+  serverTime?: {
+    wibDate: string;
+    wibTime: string;
+    isHoliday: boolean;
+    holidayName: string | null;
+    isWeekend: boolean;
   };
   byDivision: DivisionSummary[];
   roster: RosterRow[];
