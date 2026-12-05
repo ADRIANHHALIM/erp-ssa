@@ -119,6 +119,18 @@ export async function requireApiSession(allowedRoles?: SsaRole[]): Promise<
   return { session };
 }
 
+export async function requireVendorSession(): Promise<
+  | { session: SessionPayload & { role: 'VENDOR'; supplierId: string }; errorResponse?: never }
+  | { session?: never; errorResponse: NextResponse }
+> {
+  const auth = await requireApiSession();
+  if (auth.errorResponse) return auth;
+  if (auth.session.role !== 'VENDOR' || !auth.session.supplierId?.trim()) {
+    return { errorResponse: NextResponse.json({ error: 'Vendor session required' }, { status: 403 }) };
+  }
+  return { session: auth.session as SessionPayload & { role: 'VENDOR'; supplierId: string } };
+}
+
 export function buildSessionCookieOptions(maxAge = SESSION_TTL_SECONDS, isHttps = false) {
   const forceSecure = process.env.COOKIE_SECURE === 'true';
   const forceInsecure = process.env.COOKIE_SECURE === 'false';
