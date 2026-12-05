@@ -311,6 +311,10 @@ model Supplier {
   kycReviewedBy String?
   kycReviewedAt DateTime?
   legalDocsJson Json?
+  picName       String?   @db.VarChar(150)
+  bankName      String?   @db.VarChar(150)
+  bankAccountName String? @db.VarChar(150)
+  bankAccountNumber String? @db.VarChar(80)
 
   vendorQuotes     VendorQuote[]
   users            User[]
@@ -554,10 +558,28 @@ model NegotiationRound {
   mode        NegotiationMode
   deadline    DateTime
   createdAt   DateTime             @default(now())
+  responses   VendorBafoResponse[]
   messages    NegotiationMessage[]
 
   @@unique([inquiryId, roundNumber])
   @@map("negotiation_rounds")
+  @@schema("procurement")
+}
+
+model VendorBafoResponse {
+  id             String           @id @default(uuid())
+  roundId        String
+  supplierId     String
+  response       String           @db.VarChar(30)
+  revisedPrices  Json?
+  paymentTerms   String?          @db.VarChar(100)
+  leadTimeDays   Int?
+  createdAt      DateTime         @default(now())
+  round          NegotiationRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+
+  @@unique([roundId, supplierId])
+  @@index([supplierId, createdAt])
+  @@map("vendor_bafo_responses")
   @@schema("procurement")
 }
 

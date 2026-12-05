@@ -41,6 +41,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  if (pathname === '/vendor/register' || pathname.startsWith('/vendor/register/')) return NextResponse.next();
+
   if (pathname === '/vendor' || pathname.startsWith('/vendor/')) {
     if (!session) return NextResponse.redirect(new URL('/login', request.url));
     if (session.role !== 'VENDOR') return NextResponse.redirect(new URL('/dashboard', request.url));
