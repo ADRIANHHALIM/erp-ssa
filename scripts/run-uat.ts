@@ -19,6 +19,10 @@ const PORTAL_ACCOUNTS = [
   { role: 'ENG_MECHANICAL', email: 'mechanical@ptssa.co.id' },
   { role: 'ENG_ELECTRICAL', email: 'electrical@ptssa.co.id' },
   { role: 'WORKER', email: 'worker.welder@ptssa.co.id' },
+  { role: 'DOC_CONTROL', email: 'doc.control@ptssa.co.id' },
+  { role: 'LEGAL', email: 'legal@ptssa.co.id' },
+  { role: 'ACCOUNTING', email: 'accounting@ptssa.co.id' },
+  { role: 'VENDOR', email: 'vendor.sbf@vendor-demo.id' },
 ] as const;
 
 type RoleKey = (typeof PORTAL_ACCOUNTS)[number]['role'];
@@ -125,7 +129,7 @@ async function main() {
     return 'HTTP 401 enforced';
   });
 
-  await runCase('M1 Overview & Auth', 'Login all 8 portal accounts', async () => {
+  await runCase('M1 Overview & Auth', 'Login all 12 internal and vendor accounts', async () => {
     for (const acc of PORTAL_ACCOUNTS) {
       const res = await fetch(`${BASE_URL}/api/auth/login`, {
         method: 'POST',
@@ -137,7 +141,7 @@ async function main() {
       assert(cookie.length > 0, `No session cookie returned for ${acc.email}`);
       cookieJars.set(acc.role, cookie);
     }
-    return '8/8 portal sessions active';
+    return '12/12 internal and vendor sessions active';
   });
 
   // 2. Projects (4-Site Verification)

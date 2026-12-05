@@ -81,6 +81,11 @@ The seeded environment includes a **52-user, 1-year reconciled simulation (12 cl
 | `mechanical@ptssa.co.id` | `ENG_MECHANICAL` | Mechanical & Piping BoQ Division + Self Absence |
 | `electrical@ptssa.co.id` | `ENG_ELECTRICAL` | Electrical & Instrumentation BoQ Division + Self Absence |
 | `worker.welder@ptssa.co.id` | `WORKER` | Field GPS Absence Check-In, HSE Gate, Personal Payslips |
+| `doc.control@ptssa.co.id` | `DOC_CONTROL` | Controlled Documents & Delivery Verification |
+| `legal@ptssa.co.id` | `LEGAL` | Vendor KYC, Contracts & Guarantee Radar |
+| `accounting@ptssa.co.id` | `ACCOUNTING` | Three-Way Match, AP & Project P&L |
+
+Vendor portal accounts (same seeded password): `vendor.grp@vendor-demo.id`, `vendor.sbf@vendor-demo.id`, and `vendor.schneider@vendor-demo.id`.
 
 ---
 

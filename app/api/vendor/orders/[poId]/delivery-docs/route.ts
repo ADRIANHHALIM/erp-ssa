@@ -17,7 +17,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
   const key = buildCategorizedKey('documents', poId, `${documentType}-${randomBytes(8).toString('hex')}.${ext}`);
   await putObject({ key, body: Buffer.from(await file.arrayBuffer()), contentType: file.type || 'application/octet-stream' });
-  const doc = await prisma.vendorDeliveryDoc.create({ data: { supplierId: auth.session.supplierId, purchaseOrderId: poId, fileKey: key, status: documentType } });
+  const doc = await prisma.vendorDeliveryDoc.create({ data: { supplierId: auth.session.supplierId, purchaseOrderId: poId, fileKey: key, documentType, status: 'PENDING' } });
   await prisma.auditLog.create({ data: { actorId: auth.session.sub, actorRole: 'VENDOR', action: 'VENDOR_DELIVERY_DOC_UPLOADED', entityType: 'VendorDeliveryDoc', entityId: doc.id, metadata: { purchaseOrderId: poId, documentType, timezone: 'Asia/Jakarta' } } });
   return NextResponse.json({ document: { id: doc.id, status: doc.status, createdAt: doc.createdAt.toISOString() } }, { status: 201 });
 }
