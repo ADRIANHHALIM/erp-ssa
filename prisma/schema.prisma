@@ -266,9 +266,10 @@ model BoqItem {
   aiFlag              String? @db.VarChar(255)
   notes               String? @db.Text
 
-  boqHeader BoqHeader           @relation(fields: [boqHeaderId], references: [id], onDelete: Cascade)
-  section   BoqDivisionSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
-  catalog   MaterialCatalog?    @relation(fields: [catalogId], references: [id])
+  boqHeader      BoqHeader           @relation(fields: [boqHeaderId], references: [id], onDelete: Cascade)
+  section        BoqDivisionSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  catalog        MaterialCatalog?    @relation(fields: [catalogId], references: [id])
+  vendorBidLines VendorBidLine[]
 
   @@map("boq_items")
   @@schema("epc")
@@ -316,6 +317,7 @@ model Supplier {
   bidSubmissions   VendorBidSubmission[]
   historicalPrices HistoricalUnitPrice[]
   columnProfiles   VendorColumnProfile[]
+  rfqInvites       VendorRfqInvite[]
 
   @@map("suppliers")
   @@schema("epc")
@@ -434,6 +436,7 @@ model TenderInquiry {
   selectedAwardMode AwardMode?
   tender            TenderPackage         @relation(fields: [tenderId], references: [id], onDelete: Cascade)
   submissions       VendorBidSubmission[]
+  invites           VendorRfqInvite[]
 
   @@index([tenderId, status])
   @@map("tender_inquiries")
@@ -441,10 +444,12 @@ model TenderInquiry {
 }
 
 model VendorRfqInvite {
-  id         String   @id @default(uuid())
+  id         String        @id @default(uuid())
   inquiryId  String
   supplierId String
-  invitedAt  DateTime @default(now())
+  invitedAt  DateTime      @default(now())
+  inquiry    TenderInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  supplier   Supplier      @relation(fields: [supplierId], references: [id], onDelete: Cascade)
 
   @@unique([inquiryId, supplierId])
   @@index([supplierId, invitedAt])
@@ -501,6 +506,7 @@ model VendorBidLine {
   formulaErrorFlag Boolean             @default(false)
   isAbnormallyLow  Boolean             @default(false)
   submission       VendorBidSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  boqItem          BoqItem             @relation(fields: [boqItemId], references: [id], onDelete: Cascade)
 
   @@index([boqItemId])
   @@map("vendor_bid_lines")
