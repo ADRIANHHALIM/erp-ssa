@@ -252,6 +252,7 @@ export function BoqWorksheetTable({
                       {item.catalog?.code ?? 'CUSTOM LINE'}
                       {item.notes ? ` · ${item.notes}` : ''}
                     </span>
+                    <HistoricalPriceLookup query={item.catalog?.code ?? item.itemName} />
                     {item.isManuallyEdited && (
                       <span className="block text-[11px] font-mono text-[var(--ssa-ink-muted)] mt-0.5 tabular-nums">
                         Est. Regional: Mat {formatIdr(item.defaultMaterialRate)} / Upah{' '}
@@ -424,4 +425,16 @@ export function BoqWorksheetTable({
       {children}
     </Card>
   );
+}
+
+function HistoricalPriceLookup({ query }: { query: string }) {
+  const [open, setOpen] = useState(false);
+  const [result, setResult] = useState<{ lowest: { unitPrice: number; supplier?: { name: string } } | null; median: number | null; latest: { unitPrice: number; recordedDateWib: string } | null } | null>(null);
+  async function lookup() {
+    setOpen((value) => !value);
+    if (result) return;
+    const response = await fetch('/api/prices/history?q=' + encodeURIComponent(query), { cache: 'no-store' });
+    if (response.ok) setResult(await response.json());
+  }
+  return <div className="mt-1"><button type="button" onClick={() => void lookup()} className="text-xs font-semibold text-[var(--ssa-orange-text)] underline">Historical price</button>{open && <div className="mt-1 rounded-lg border border-[var(--ssa-border)] bg-white p-2 text-xs shadow-sm">{result ? <p>Lowest {result.lowest ? formatIdr(result.lowest.unitPrice) : '—'} · Median {result.median == null ? '—' : formatIdr(result.median)} · Latest {result.latest ? formatIdr(result.latest.unitPrice) + ' (' + result.latest.recordedDateWib + ')' : '—'}</p> : <span>Loading prices…</span>}</div>}</div>;
 }

@@ -129,6 +129,7 @@ export const BOQ_DIVISION_MAP: Record<BoqDivision, BoqDivisionMeta> = {
 };
 
 export const SSA_MODULES: SsaNavModule[] = [
+  { id: 'tenders', label: 'Tender Lifecycle', shortDesc: 'Tender pipeline, addendum deltas and inquiry dispatch', href: '/dashboard/tenders', iconName: 'EpcCraneHookIcon', allowedRoles: ['ESTIMATOR', 'DIRECTOR', 'PROCUREMENT'] },
   { id: 'doc-control', label: 'Document Control', shortDesc: 'Controlled revisions, transmittals & BAST', href: '/dashboard/doc-control', iconName: 'EpcBoqDraftingIcon', allowedRoles: ['DOC_CONTROL'] },
   { id: 'legal', label: 'Legal & Contracts', shortDesc: 'Contract reviews and bank guarantees', href: '/dashboard/legal', iconName: 'EpcPayslipVaultIcon', allowedRoles: ['LEGAL'] },
   { id: 'accounting', label: 'Accounting & AP', shortDesc: 'Vendor invoices and three-way matching', href: '/dashboard/accounting', iconName: 'EpcFinanceLedgerIcon', allowedRoles: ['ACCOUNTING'] },
