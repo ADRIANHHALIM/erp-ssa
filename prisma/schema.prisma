@@ -4,7 +4,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["public", "hr", "epc", "audit"]
+  schemas  = ["public", "hr", "epc", "audit", "procurement", "doccontrol", "legal", "accounting"]
 }
 
 enum UserRole {
@@ -16,6 +16,10 @@ enum UserRole {
   ENG_MECHANICAL
   ENG_ELECTRICAL
   WORKER
+  DOC_CONTROL
+  LEGAL
+  ACCOUNTING
+  VENDOR
 
   @@schema("public")
 }
@@ -39,27 +43,31 @@ model User {
   role           UserRole @default(WORKER)
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
+  supplierId     String?
 
-  organization          Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization          Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supplier              Supplier?              @relation(fields: [supplierId], references: [id])
   employee              Employee?
-  boqsCreated           BoqHeader[]          @relation("BoqCreatedBy")
-  boqsApproved          BoqHeader[]          @relation("BoqApprovedBy")
-  boqSectionsSubmitted  BoqDivisionSection[] @relation("BoqSectionSubmittedBy")
-  boqSectionsApproved   BoqDivisionSection[] @relation("BoqSectionApprovedBy")
-  prsRequested          PurchaseRequest[]    @relation("PrRequestedBy")
-  prsApproved           PurchaseRequest[]    @relation("PrApprovedBy")
-  leavesReviewed        LeaveRequest[]       @relation("LeaveReviewedBy")
-  leavesSubmitted       LeaveRequest[]       @relation("LeaveSubmittedBy")
+  boqsCreated           BoqHeader[]            @relation("BoqCreatedBy")
+  boqsApproved          BoqHeader[]            @relation("BoqApprovedBy")
+  boqSectionsSubmitted  BoqDivisionSection[]   @relation("BoqSectionSubmittedBy")
+  boqSectionsApproved   BoqDivisionSection[]   @relation("BoqSectionApprovedBy")
+  prsRequested          PurchaseRequest[]      @relation("PrRequestedBy")
+  prsApproved           PurchaseRequest[]      @relation("PrApprovedBy")
+  leavesReviewed        LeaveRequest[]         @relation("LeaveReviewedBy")
+  leavesSubmitted       LeaveRequest[]         @relation("LeaveSubmittedBy")
   emailsSent            EmailDispatchLog[]     @relation("EmailSentBy")
   payrollsCreated       PayrollRun[]           @relation("PayrollCreatedBy")
   aiTasksReviewed       AiApprovalTask[]       @relation("AiTaskReviewedBy")
   locationsCreated      AttendanceLocation[]   @relation("LocationCreatedBy")
   correctionsReviewed   AttendanceCorrection[] @relation("CorrectionReviewedBy")
   expensesReviewed      ExpenseClaim[]         @relation("ExpenseReviewedBy")
-  auditLogs             AuditLog[]           @relation("AuditActor")
-  notificationsReceived Notification[]       @relation("NotificationTargetUser")
-  notificationsSent     Notification[]       @relation("NotificationSender")
+  auditLogs             AuditLog[]             @relation("AuditActor")
+  notificationsReceived Notification[]         @relation("NotificationTargetUser")
+  notificationsSent     Notification[]         @relation("NotificationSender")
+  tendersCreated        TenderPackage[]        @relation("TenderCreatedBy")
 
+  @@index([supplierId])
   @@map("users")
   @@schema("public")
 }
@@ -140,16 +148,17 @@ model Project {
   region                Region                 @relation(fields: [regionId], references: [id])
   boqHeaders            BoqHeader[]
   purchaseRequests      PurchaseRequest[]
+  tenders               TenderPackage[]
   employees             Employee[]
   attendanceLogs        AttendanceLog[]
   attendanceLocations   AttendanceLocation[]
   attendanceCorrections AttendanceCorrection[]
   expenseClaims         ExpenseClaim[]
   leaveRequests         LeaveRequest[]
-  webhookOutboxes  WebhookOutbox[]
-  aiApprovalTasks  AiApprovalTask[]
-  auditLogs        AuditLog[]
-  notifications    Notification[]
+  webhookOutboxes       WebhookOutbox[]
+  aiApprovalTasks       AiApprovalTask[]
+  auditLogs             AuditLog[]
+  notifications         Notification[]
 
   @@map("projects")
   @@schema("epc")
@@ -174,12 +183,12 @@ model MaterialCatalog {
 }
 
 model BoqHeader {
-  id                String    @id @default(uuid())
-  projectId         String
-  version           Int       @default(1)
-  title             String    @db.VarChar(255)
-  status            BoqStatus @default(DRAFT)
-  regionId          String
+  id                 String    @id @default(uuid())
+  projectId          String
+  version            Int       @default(1)
+  title              String    @db.VarChar(255)
+  status             BoqStatus @default(DRAFT)
+  regionId           String
   subtotalDirect     Decimal   @default(0) @db.Decimal(16, 2)
   mobilizationTotal  Decimal   @default(0) @db.Decimal(16, 2)
   grandTotal         Decimal   @default(0) @db.Decimal(16, 2)
@@ -287,20 +296,362 @@ model BoqRevisionSnapshot {
 }
 
 model Supplier {
-  id           String  @id @default(uuid())
-  code         String  @unique @db.VarChar(60)
-  name         String  @db.VarChar(255)
-  category     String  @db.VarChar(100)
-  npwp         String? @db.VarChar(50)
-  email        String? @db.VarChar(191)
-  phone        String? @db.VarChar(30)
-  paymentTerms String? @db.VarChar(100)
-  rating       Decimal @default(4.5) @db.Decimal(3, 2)
+  id            String    @id @default(uuid())
+  code          String    @unique @db.VarChar(60)
+  name          String    @db.VarChar(255)
+  category      String    @db.VarChar(100)
+  npwp          String?   @db.VarChar(50)
+  email         String?   @db.VarChar(191)
+  phone         String?   @db.VarChar(30)
+  paymentTerms  String?   @db.VarChar(100)
+  rating        Decimal   @default(4.5) @db.Decimal(3, 2)
+  kycStatus     KycStatus @default(PENDING_KYC)
+  kycReviewedBy String?
+  kycReviewedAt DateTime?
+  legalDocsJson Json?
 
-  vendorQuotes VendorQuote[]
+  vendorQuotes     VendorQuote[]
+  users            User[]
+  invites          VendorInviteToken[]
+  bidSubmissions   VendorBidSubmission[]
+  historicalPrices HistoricalUnitPrice[]
+  columnProfiles   VendorColumnProfile[]
 
   @@map("suppliers")
   @@schema("epc")
+}
+
+enum KycStatus {
+  PENDING_KYC
+  VERIFIED
+  SUSPENDED
+  BLACKLISTED
+
+  @@schema("procurement")
+}
+
+enum TenderStatus {
+  TENDER_OPEN
+  INQUIRY_SENT
+  SEALED_BIDDING
+  TBE_CBE_BAFO
+  BID_SUBMITTED
+  AWARDED_ACTIVE
+  LOST
+
+  @@schema("procurement")
+}
+
+enum NegotiationMode {
+  BLIND_COUNTER_OFFER
+  RANK_ONLY_BAFO
+
+  @@schema("procurement")
+}
+
+enum TenderInquiryStatus {
+  DRAFT
+  SENT
+  CLOSED
+
+  @@schema("procurement")
+}
+
+enum AwardMode {
+  LUMP_SUM
+  SPLIT_AWARD
+
+  @@schema("procurement")
+}
+
+enum BidSourceMode {
+  WEB
+  EXCEL_UPLOAD
+  ON_BEHALF
+
+  @@schema("procurement")
+}
+
+enum TbeStatus {
+  PENDING
+  PASSED
+  FAILED
+
+  @@schema("procurement")
+}
+
+enum TaxMode {
+  EXCLUDE_PPN
+  INCLUDE_PPN
+
+  @@schema("procurement")
+}
+
+model VendorInviteToken {
+  id         String    @id @default(uuid())
+  token      String    @unique @db.VarChar(255)
+  supplierId String
+  email      String    @db.VarChar(191)
+  expiresAt  DateTime
+  usedAt     DateTime?
+  supplier   Supplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@index([supplierId, email])
+  @@map("vendor_invite_tokens")
+  @@schema("procurement")
+}
+
+model TenderPackage {
+  id                 String          @id @default(uuid())
+  code               String          @unique @db.VarChar(60)
+  projectId          String
+  title              String          @db.VarChar(255)
+  clientName         String          @db.VarChar(255)
+  status             TenderStatus    @default(TENDER_OPEN)
+  submissionDeadline DateTime
+  currentRevision    Int             @default(0)
+  createdById        String
+  createdAt          DateTime        @default(now())
+  project            Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy          User            @relation("TenderCreatedBy", fields: [createdById], references: [id])
+  inquiries          TenderInquiry[]
+
+  @@index([status, submissionDeadline])
+  @@map("tender_packages")
+  @@schema("procurement")
+}
+
+model TenderInquiry {
+  id                String                @id @default(uuid())
+  tenderId          String
+  boqVersionId      String
+  code              String                @unique @db.VarChar(60)
+  title             String                @db.VarChar(255)
+  category          String                @db.VarChar(100)
+  negotiationMode   NegotiationMode
+  closingAt         DateTime
+  status            TenderInquiryStatus   @default(DRAFT)
+  selectedAwardMode AwardMode?
+  tender            TenderPackage         @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  submissions       VendorBidSubmission[]
+
+  @@index([tenderId, status])
+  @@map("tender_inquiries")
+  @@schema("procurement")
+}
+
+model VendorRfqInvite {
+  id         String   @id @default(uuid())
+  inquiryId  String
+  supplierId String
+  invitedAt  DateTime @default(now())
+
+  @@unique([inquiryId, supplierId])
+  @@index([supplierId, invitedAt])
+  @@map("vendor_rfq_invites")
+  @@schema("procurement")
+}
+
+model VendorColumnProfile {
+  id         String   @id @default(uuid())
+  supplierId String
+  name       String   @db.VarChar(100)
+  mappings   Json
+  updatedAt  DateTime @updatedAt
+  supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@unique([supplierId, name])
+  @@map("vendor_column_profiles")
+  @@schema("procurement")
+}
+
+model VendorBidSubmission {
+  id           String          @id @default(uuid())
+  inquiryId    String
+  supplierId   String
+  sourceMode   BidSourceMode
+  fileKey      String?         @db.VarChar(500)
+  isSealed     Boolean         @default(true)
+  tbeStatus    TbeStatus       @default(PENDING)
+  tbeNotes     String?         @db.Text
+  paymentTerms String?         @db.VarChar(100)
+  leadTimeDays Int?
+  taxMode      TaxMode         @default(EXCLUDE_PPN)
+  submittedAt  DateTime        @default(now())
+  inquiry      TenderInquiry   @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  supplier     Supplier        @relation(fields: [supplierId], references: [id])
+  lines        VendorBidLine[]
+
+  @@unique([inquiryId, supplierId])
+  @@index([supplierId, submittedAt])
+  @@map("vendor_bid_submissions")
+  @@schema("procurement")
+}
+
+model VendorBidLine {
+  id               String              @id @default(uuid())
+  submissionId     String
+  boqItemId        String
+  unitPrice        Decimal?            @db.Decimal(16, 2)
+  vendorQty        Decimal?            @db.Decimal(16, 3)
+  vendorUnit       String?             @db.VarChar(40)
+  conversionFactor Decimal?            @db.Decimal(16, 6)
+  brandSpec        String?             @db.Text
+  isNoQuote        Boolean             @default(false)
+  formulaErrorFlag Boolean             @default(false)
+  isAbnormallyLow  Boolean             @default(false)
+  submission       VendorBidSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([boqItemId])
+  @@map("vendor_bid_lines")
+  @@schema("procurement")
+}
+
+model WorkingBidSheet {
+  id        String   @id @default(uuid())
+  inquiryId String
+  ownerId   String
+  data      Json
+  updatedAt DateTime @updatedAt
+
+  @@index([inquiryId, ownerId])
+  @@map("working_bid_sheets")
+  @@schema("procurement")
+}
+
+model NegotiationRound {
+  id          String               @id @default(uuid())
+  inquiryId   String
+  roundNumber Int
+  mode        NegotiationMode
+  deadline    DateTime
+  createdAt   DateTime             @default(now())
+  messages    NegotiationMessage[]
+
+  @@unique([inquiryId, roundNumber])
+  @@map("negotiation_rounds")
+  @@schema("procurement")
+}
+
+model NegotiationMessage {
+  id         String           @id @default(uuid())
+  roundId    String
+  supplierId String
+  body       String           @db.Text
+  createdAt  DateTime         @default(now())
+  round      NegotiationRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+
+  @@index([supplierId, createdAt])
+  @@map("negotiation_messages")
+  @@schema("procurement")
+}
+
+model HistoricalUnitPrice {
+  id          String    @id @default(uuid())
+  itemCode    String    @db.VarChar(100)
+  description String    @db.VarChar(255)
+  unit        String    @db.VarChar(40)
+  unitPrice   Decimal   @db.Decimal(16, 2)
+  supplierId  String?
+  regionCode  String    @db.VarChar(60)
+  recordedAt  DateTime  @default(now())
+  supplier    Supplier? @relation(fields: [supplierId], references: [id])
+
+  @@index([itemCode, regionCode, recordedAt])
+  @@map("historical_unit_prices")
+  @@schema("procurement")
+}
+
+model ControlledDocument {
+  id        String   @id @default(uuid())
+  tenderId  String?
+  title     String   @db.VarChar(255)
+  fileKey   String   @db.VarChar(500)
+  status    String   @default("ACTIVE") @db.VarChar(30)
+  createdAt DateTime @default(now())
+
+  @@index([tenderId, status])
+  @@map("controlled_documents")
+  @@schema("doccontrol")
+}
+
+model DocumentTransmittal {
+  id         String   @id @default(uuid())
+  documentId String
+  reference  String   @unique @db.VarChar(100)
+  sentAt     DateTime @default(now())
+
+  @@index([documentId, sentAt])
+  @@map("document_transmittals")
+  @@schema("doccontrol")
+}
+
+model LegalContract {
+  id         String    @id @default(uuid())
+  tenderId   String?
+  contractNo String    @unique @db.VarChar(100)
+  status     String    @default("DRAFT") @db.VarChar(30)
+  signedAt   DateTime?
+
+  @@index([status])
+  @@map("legal_contracts")
+  @@schema("legal")
+}
+
+model BankGuarantee {
+  id         String   @id @default(uuid())
+  contractId String
+  type       String   @db.VarChar(40)
+  reference  String   @unique @db.VarChar(100)
+  amount     Decimal  @db.Decimal(16, 2)
+  expiryDate DateTime
+
+  @@index([expiryDate])
+  @@map("bank_guarantees")
+  @@schema("legal")
+}
+
+model VendorDeliveryDoc {
+  id              String   @id @default(uuid())
+  supplierId      String
+  purchaseOrderId String?
+  fileKey         String   @db.VarChar(500)
+  status          String   @default("PENDING") @db.VarChar(30)
+  acceptedQty     Decimal? @db.Decimal(16, 3)
+  createdAt       DateTime @default(now())
+
+  @@index([supplierId, status])
+  @@map("vendor_delivery_docs")
+  @@schema("doccontrol")
+}
+
+model VendorInvoice {
+  id              String   @id @default(uuid())
+  supplierId      String
+  purchaseOrderId String?
+  invoiceNo       String   @unique @db.VarChar(100)
+  invoiceAmount   Decimal  @db.Decimal(16, 2)
+  fileKey         String?  @db.VarChar(500)
+  status          String   @default("PENDING") @db.VarChar(30)
+  createdAt       DateTime @default(now())
+
+  @@index([supplierId, status])
+  @@map("vendor_invoices")
+  @@schema("accounting")
+}
+
+model ClientBillingMilestone {
+  id        String    @id @default(uuid())
+  projectId String
+  code      String    @db.VarChar(60)
+  title     String    @db.VarChar(255)
+  amount    Decimal   @db.Decimal(16, 2)
+  dueAt     DateTime?
+  status    String    @default("PENDING") @db.VarChar(30)
+
+  @@unique([projectId, code])
+  @@map("client_billing_milestones")
+  @@schema("accounting")
 }
 
 model PurchaseRequest {
