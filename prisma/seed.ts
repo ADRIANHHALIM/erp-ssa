@@ -961,13 +961,52 @@ async function main() {
     { code: 'TND-SSA-2026-001', projectId: cikandeProjectId, title: 'Workshop Cikande Fabrication Package', clientName: 'PT Krakatau Industrial Estate', status: 'TBE_CBE_BAFO' as const, submissionDeadline: new Date(Date.now() + 14 * 86400000) },
     { code: 'TND-SSA-2026-002', projectId: batangProjectId, title: 'PLTU Batang Unit 2 Piping Package', clientName: 'PT Bhimasena Power Indonesia', status: 'AWARDED_ACTIVE' as const, submissionDeadline: new Date(Date.now() - 7 * 86400000) },
   ];
+  const tenderBoq = await prisma.boqHeader.findFirst({ where: { projectId: cikandeProjectId, version: 1 }, include: { items: { orderBy: { lineNo: 'asc' } } } });
+  if (!tenderBoq || tenderBoq.items.length < 2) throw new Error('Seed BoQ is required before tender bid simulation.');
+  let activeInquiryId = '';
   for (const tenderSeed of tenderSeeds) {
     const { code, ...data } = tenderSeed;
     const tender = await prisma.tenderPackage.upsert({ where: { code }, update: data, create: { code, ...data, createdById: usersByEmail.get('estimator@ptssa.co.id')! } });
     if (code.endsWith('001')) {
-      await prisma.tenderInquiry.upsert({ where: { code: `${code}-INQ-01` }, update: {}, create: { tenderId: tender.id, boqVersionId: '1', code: `${code}-INQ-01`, title: 'Fabrication and material inquiry', category: 'STEEL', negotiationMode: 'BLIND_COUNTER_OFFER', closingAt: new Date(Date.now() + 3 * 86400000), status: 'CLOSED' } });
+      const inquiry = await prisma.tenderInquiry.upsert({ where: { code: `${code}-INQ-01` }, update: { boqVersionId: tenderBoq.id, closingAt: new Date(Date.now() - 3600000), status: 'CLOSED' }, create: { tenderId: tender.id, boqVersionId: tenderBoq.id, code: `${code}-INQ-01`, title: 'Fabrication and material inquiry', category: 'STEEL', negotiationMode: 'BLIND_COUNTER_OFFER', closingAt: new Date(Date.now() - 3600000), status: 'CLOSED' } });
+      activeInquiryId = inquiry.id;
     }
   }
+  if (!activeInquiryId) throw new Error('Active tender inquiry was not created.');
+  const sampleSuppliers = [
+    { code: 'SUP-SSA-001', tbeStatus: 'PASSED' as const, tbeNotes: 'Conforms to ASTM A36; complete competitive baseline.', taxMode: 'EXCLUDE_PPN' as const, missingLast: false, anomalyFirst: false, multiplier: 0.9 },
+    { code: 'SUP-SSA-002', tbeStatus: 'PASSED' as const, tbeNotes: 'Technically compliant; tax included, one line requires abnormal-low review.', taxMode: 'INCLUDE_PPN' as const, missingLast: false, anomalyFirst: true, multiplier: 0.92 },
+    { code: 'SUP-SSA-003', tbeStatus: 'PASSED' as const, tbeNotes: 'Technically compliant; one mandatory BoQ line not quoted.', taxMode: 'EXCLUDE_PPN' as const, missingLast: true, anomalyFirst: false, multiplier: 0.95 },
+    { code: 'SUP-SSA-004', tbeStatus: 'FAILED' as const, tbeNotes: 'FAILED: offered material grade does not meet specified ASTM A36 requirement.', taxMode: 'EXCLUDE_PPN' as const, missingLast: false, anomalyFirst: false, multiplier: 0.85 },
+  ];
+  const boqItems = tenderBoq.items;
+  const invitedSupplierIds: string[] = [];
+  for (const [vendorIndex, vendor] of sampleSuppliers.entries()) {
+    const supplierId = suppliersByCode.get(vendor.code)!;
+    invitedSupplierIds.push(supplierId);
+    const existing = await prisma.vendorBidSubmission.findUnique({ where: { inquiryId_supplierId: { inquiryId: activeInquiryId, supplierId } } });
+    const submissionData = { sourceMode: 'WEB' as const, isSealed: false, tbeStatus: vendor.tbeStatus, tbeNotes: vendor.tbeNotes, paymentTerms: 'NET 30', leadTimeDays: 14 + vendorIndex, taxMode: vendor.taxMode, submittedAt: new Date(Date.now() - 2 * 86400000) };
+    const submission = existing
+      ? await prisma.vendorBidSubmission.update({ where: { id: existing.id }, data: submissionData })
+      : await prisma.vendorBidSubmission.create({ data: { inquiryId: activeInquiryId, supplierId, ...submissionData } });
+    await prisma.vendorBidLine.deleteMany({ where: { submissionId: submission.id } });
+    const lineData = boqItems.map((item, index) => {
+      const noQuote = vendor.missingLast && index === boqItems.length - 1;
+      const abnormal = vendor.anomalyFirst && index === 0;
+      const taxGross = vendor.taxMode === 'INCLUDE_PPN' ? 1.11 : 1;
+      const priceMultiplier = abnormal ? 0.65 : vendor.multiplier;
+      return { submissionId: submission.id, boqItemId: item.id, unitPrice: noQuote ? null : Math.round(Number(item.unitRateApplied) * priceMultiplier * taxGross), vendorQty: Number(item.quantity), vendorUnit: item.unit, conversionFactor: 1, isNoQuote: noQuote, formulaErrorFlag: false, isAbnormallyLow: abnormal };
+    });
+    await prisma.vendorBidLine.createMany({ data: lineData });
+  }
+  await prisma.vendorRfqInvite.createMany({ data: invitedSupplierIds.map((supplierId) => ({ inquiryId: activeInquiryId, supplierId })), skipDuplicates: true });
+  await prisma.vendorColumnProfile.upsert({ where: { supplierId_name: { supplierId: suppliersByCode.get('SUP-SSA-001')!, name: 'Standard PT SSA RFQ' } }, update: { mappings: { itemCode: 0, description: 1, qty: 2, unit: 3, unitPrice: 4, brandSpec: 5, notes: 6 } }, create: { supplierId: suppliersByCode.get('SUP-SSA-001')!, name: 'Standard PT SSA RFQ', mappings: { itemCode: 0, description: 1, qty: 2, unit: 3, unitPrice: 4, brandSpec: 5, notes: 6 } } });
+  const activeRound = await prisma.negotiationRound.upsert({ where: { inquiryId_roundNumber: { inquiryId: activeInquiryId, roundNumber: 1 } }, update: { mode: 'BLIND_COUNTER_OFFER', deadline: new Date(Date.now() + 3 * 86400000) }, create: { inquiryId: activeInquiryId, roundNumber: 1, mode: 'BLIND_COUNTER_OFFER', deadline: new Date(Date.now() + 3 * 86400000) } });
+  await prisma.negotiationMessage.deleteMany({ where: { roundId: activeRound.id } });
+  await prisma.negotiationMessage.createMany({ data: [
+    { roundId: activeRound.id, supplierId: suppliersByCode.get('SUP-SSA-001')!, body: 'Please review the unit rates for the selected steel items and submit your best final offer by the round deadline.' },
+    { roundId: activeRound.id, supplierId: suppliersByCode.get('SUP-SSA-002')!, body: 'Please confirm the unusually low line and provide a cost breakdown with your best final offer.' },
+  ] });
   const historicalSeeds = [
     { itemCode: 'ASTM-A36-WF300', description: 'Baja profil WF 300', unit: 'kg', unitPrice: 24500, supplierId: suppliersByCode.get('SUP-SSA-001')!, regionCode: 'BANTEN-CIKANDE' },
     { itemCode: 'ASTM-A36-WF300', description: 'Baja profil WF 300', unit: 'kg', unitPrice: 25800, supplierId: suppliersByCode.get('SUP-SSA-002')!, regionCode: 'BANTEN-CIKANDE' },

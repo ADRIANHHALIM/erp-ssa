@@ -21,9 +21,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const matchItem = (row: typeof parsed.rows[number], index: number) => {
     const byCode = row.itemCode ? boq.items.find((item) => item.catalog?.code.toLowerCase() === row.itemCode.toLowerCase()) : undefined;
     if (byCode) return byCode;
-    if (index < boq.items.length && !row.description) return boq.items[index];
     const desc = row.description.toLowerCase().replace(/[^a-z0-9]+/g, '');
-    return desc ? boq.items.find((item) => item.itemName.toLowerCase().replace(/[^a-z0-9]+/g, '') === desc) : undefined;
+    const byDescription = desc ? boq.items.find((item) => item.itemName.toLowerCase().replace(/[^a-z0-9]+/g, '') === desc) : undefined;
+    if (byDescription) return byDescription;
+    const lineNo = row.rowIndex - (parsed.headerRowIndex + 1);
+    return boq.items.find((item) => item.lineNo === lineNo) ?? (index < boq.items.length ? boq.items[index] : undefined);
   };
   const mapped = parsed.rows.map((row, index) => ({ row, item: matchItem(row, index) })).filter((entry) => entry.item);
   if (!mapped.length) return NextResponse.json({ error: 'No uploaded rows matched the inquiry BoQ items' }, { status: 400 });

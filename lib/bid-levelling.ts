@@ -61,7 +61,7 @@ export function levelBids(boqItems: LevellingBoqItem[], submissions: LevellingSu
       return line.unitPrice === null || line.isNoQuote || line.formulaErrorFlag ? [] : [{ supplierId: bid.submission.supplierId, supplierName: bid.submission.supplierName, unitPrice: line.unitPrice, lineTotal: line.lineTotal!, isAbnormallyLow: line.isAbnormallyLow }];
     }).sort((a, b) => a.unitPrice - b.unitPrice);
     const assigned = options.assignments?.[item.id];
-    const winner = optionsForLine.find((candidate) => candidate.supplierId === assigned) ?? optionsForLine[0] ?? null;
+    const winner = assigned ? optionsForLine.find((candidate) => candidate.supplierId === assigned) ?? null : optionsForLine[0] ?? null;
     return { boqItemId: item.id, winner, candidates: optionsForLine };
   });
   const budget = boqItems.reduce((sum, item) => sum + item.quantity * item.unitRate, 0);

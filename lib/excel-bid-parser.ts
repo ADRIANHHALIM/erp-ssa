@@ -9,6 +9,8 @@ export function parseBidNumber(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   let text = String(value ?? '').trim().replace(/[\sRp$€£]/gi, '');
   if (!text || /^(n\/?q|-)$/i.test(text) || ERROR_RE.test(text)) return null;
+  if (/^\d{1,3}(?:\.\d{3})+$/.test(text)) text = text.replace(/\./g, '');
+  if (/^\d{1,3}(?:,\d{3})+$/.test(text)) text = text.replace(/,/g, '');
   const comma = text.lastIndexOf(','), dot = text.lastIndexOf('.');
   if (comma > dot) text = text.replace(/\./g, '').replace(',', '.');
   else if (dot > comma) text = text.replace(/,/g, '');

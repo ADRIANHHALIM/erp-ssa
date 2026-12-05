@@ -21,7 +21,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (inquiry.closingAt > new Date() || inquiry.submissions.some((bid) => bid.isSealed)) return NextResponse.json({ error: 'BAFO requires a closed, unsealed inquiry.' }, { status: 409 });
   const eligible = inquiry.submissions.filter((bid) => bid.tbeStatus === 'PASSED');
   const mode = parsed.data.mode ?? inquiry.negotiationMode;
-  if (mode === 'RANK_ONLY_BAFO' && (eligible.length < 3 || parsed.data.instructions.length < 3)) return NextResponse.json({ error: 'Rank-only BAFO requires at least three TBE-passed vendors.' }, { status: 400 });
+  if (mode === 'RANK_ONLY_BAFO' && (eligible.length < 3 || new Set(parsed.data.instructions.map((instruction) => instruction.supplierId)).size < 3)) return NextResponse.json({ error: 'Rank-only BAFO requires at least three distinct TBE-passed vendors.' }, { status: 400 });
   if (parsed.data.instructions.some((item) => !eligible.some((bid) => bid.supplierId === item.supplierId))) return NextResponse.json({ error: 'Only TBE-passed vendors may be invited to BAFO.' }, { status: 400 });
   const previousRound = await prisma.negotiationRound.findFirst({ where: { inquiryId: id }, orderBy: { roundNumber: 'desc' }, select: { roundNumber: true } });
   const roundNumber = (previousRound?.roundNumber ?? 0) + 1;
