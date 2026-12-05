@@ -1,0 +1,166 @@
+name: ptssa-epc-prod
+
+networks:
+  ptssa_edge:
+    driver: bridge
+  ptssa_internal:
+    driver: bridge
+    internal: true
+
+volumes:
+  postgres_data:
+  minio_data:
+  n8n_data:
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ERP_DOMAIN: ${ERP_DOMAIN:-erp.ptssa.co.id}
+      VENDOR_DOMAIN: ${VENDOR_DOMAIN:-vendor.ptssa.co.id}
+    volumes:
+      - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro
+    depends_on:
+      portal:
+        condition: service_healthy
+      attendance-app:
+        condition: service_healthy
+    networks:
+      - ptssa_edge
+      - ptssa_internal
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  portal:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Jakarta
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ssa_admin}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-ssa_erp}
+      JWT_SECRET: ${JWT_SECRET}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      WEBHOOK_HMAC_SECRET: ${WEBHOOK_HMAC_SECRET}
+      AUTOMATION_MODE: ${AUTOMATION_MODE:-n8n_live}
+      N8N_WEBHOOK_BASE_URL: ${N8N_WEBHOOK_BASE_URL:-http://n8n:5678/webhook}
+      STIRLING_PDF_URL: ${STIRLING_PDF_URL:-http://stirling-pdf:8080}
+      ATTENDANCE_APP_URL: http://attendance-app:3001
+      ATTENDANCE_APP_INTERNAL_URL: http://attendance-app:3001
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_BUCKET: ${S3_BUCKET:-ssa-epc-objects}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      ERP_DOMAIN: ${ERP_DOMAIN:-erp.ptssa.co.id}
+      VENDOR_DOMAIN: ${VENDOR_DOMAIN:-vendor.ptssa.co.id}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      stirling-pdf:
+        condition: service_healthy
+    networks:
+      - ptssa_internal
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  attendance-app:
+    build:
+      context: ./services/attendance-app
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      TZ: Asia/Jakarta
+    networks:
+      - ptssa_internal
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/attendance/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Jakarta
+      PGTZ: Asia/Jakarta
+      POSTGRES_USER: ${POSTGRES_USER:-ssa_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-ssa_erp}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - ptssa_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ssa_admin} -d ${POSTGRES_DB:-ssa_erp}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      TZ: Asia/Jakarta
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
+    volumes:
+      - minio_data:/data
+    networks:
+      - ptssa_internal
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  stirling-pdf:
+    image: stirlingtools/stirling-pdf:latest
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Jakarta
+      DOCKER_ENABLE_SECURITY: "false"
+    networks:
+      - ptssa_internal
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/info/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  n8n:
+    image: n8nio/n8n:latest
+    profiles: ["automation"]
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Jakarta
+      GENERIC_TIMEZONE: Asia/Jakarta
+      N8N_SECURE_COOKIE: "true"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - ptssa_internal
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5678/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
