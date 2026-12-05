@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
 
 const PUBLIC_API_PATHS = new Set([
+  '/api/health',
   '/api/auth/login',
   '/api/auth/logout',
   '/api/callbacks/n8n',
