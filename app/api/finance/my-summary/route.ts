@@ -13,6 +13,7 @@ function maskBankAccount(raw: string | null): string {
 export async function GET() {
   const auth = await requireApiSession();
   if (auth.errorResponse) return auth.errorResponse;
+  if (auth.session.role === 'VENDOR') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
   const employee = await prisma.employee.findUnique({
     where: { userId: auth.session.sub },

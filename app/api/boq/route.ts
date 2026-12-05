@@ -24,6 +24,7 @@ const createBoqSchema = z.object({
 export async function GET(request: NextRequest) {
   const auth = await requireApiSession();
   if (auth.errorResponse) return auth.errorResponse;
+  if (auth.session.role === 'VENDOR') return NextResponse.json({ error: 'Forbidden: internal BoQ data is not available to vendors' }, { status: 403 });
 
   const { searchParams } = new URL(request.url);
   const projectId = searchParams.get('projectId');
