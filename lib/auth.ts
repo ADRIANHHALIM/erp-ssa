@@ -13,7 +13,11 @@ export type SsaRole =
   | 'ENG_CIVIL'
   | 'ENG_MECHANICAL'
   | 'ENG_ELECTRICAL'
-  | 'WORKER';
+  | 'WORKER'
+  | 'DOC_CONTROL'
+  | 'LEGAL'
+  | 'ACCOUNTING'
+  | 'VENDOR';
 
 export const ENGINEERING_ROLES: SsaRole[] = [
   'ENG_CIVIL',
@@ -29,6 +33,7 @@ export interface SessionPayload {
   fullName: string;
   role: SsaRole;
   organizationId: string;
+  supplierId?: string;
 }
 
 function getJwtSecret(): Uint8Array {
@@ -48,6 +53,7 @@ export async function signSessionToken(payload: SessionPayload): Promise<string>
     fullName: payload.fullName,
     role: payload.role,
     organizationId: payload.organizationId,
+    ...(payload.supplierId ? { supplierId: payload.supplierId } : {}),
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(payload.sub)
@@ -67,7 +73,8 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
       typeof payload.email !== 'string' ||
       typeof payload.fullName !== 'string' ||
       typeof payload.role !== 'string' ||
-      typeof payload.organizationId !== 'string'
+      typeof payload.organizationId !== 'string' ||
+      (payload.role === 'VENDOR' && typeof payload.supplierId !== 'string')
     ) {
       return null;
     }
@@ -78,6 +85,7 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
       fullName: payload.fullName,
       role: payload.role as SsaRole,
       organizationId: payload.organizationId,
+      ...(typeof payload.supplierId === 'string' ? { supplierId: payload.supplierId } : {}),
     };
   } catch {
     return null;

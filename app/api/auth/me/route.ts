@@ -27,6 +27,7 @@ export async function GET() {
       fullName: true,
       role: true,
       organizationId: true,
+      supplierId: true,
       isActive: true,
       organization: {
         select: { code: true, name: true },

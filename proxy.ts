@@ -1,19 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
 
-const PUBLIC_API_PATHS = new Set([
-  '/api/health',
-  '/api/auth/login',
-  '/api/auth/logout',
-  '/api/callbacks/n8n',
-  '/api/attendance/check-in',
-  '/api/system/time',
-]);
+function isPublicApiPath(pathname: string) {
+  return pathname === '/api/health' || pathname.startsWith('/api/auth/') ||
+    pathname === '/api/system/time' || pathname.startsWith('/api/vendor/invite/') ||
+    pathname === '/api/callbacks/n8n';
+}
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (PUBLIC_API_PATHS.has(pathname)) {
+  if (pathname.startsWith('/api/') && isPublicApiPath(pathname)) {
     return NextResponse.next();
   }
 
@@ -22,7 +19,7 @@ export async function proxy(request: NextRequest) {
 
   if (pathname === '/login') {
     if (session) {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
+      return NextResponse.redirect(new URL(session.role === 'VENDOR' ? '/vendor' : '/dashboard', request.url));
     }
     return NextResponse.next();
   }
@@ -40,12 +37,18 @@ export async function proxy(request: NextRequest) {
       loginUrl.searchParams.set('redirect', pathname);
       return NextResponse.redirect(loginUrl);
     }
+    if (session.role === 'VENDOR') return NextResponse.redirect(new URL('/vendor', request.url));
     return NextResponse.next();
+  }
+
+  if (pathname === '/vendor' || pathname.startsWith('/vendor/')) {
+    if (!session) return NextResponse.redirect(new URL('/login', request.url));
+    if (session.role !== 'VENDOR') return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/api/:path*', '/login'],
+  matcher: ['/dashboard/:path*', '/vendor/:path*', '/api/:path*', '/login'],
 };

@@ -21,6 +21,10 @@ export const SSA_ROLE_LABELS: Record<SsaRole, string> = {
   ENG_MECHANICAL: 'Mechanical & Piping Engineering',
   ENG_ELECTRICAL: 'Electrical & Instrumentation',
   WORKER: 'Site Field Worker',
+  DOC_CONTROL: 'Document Control',
+  LEGAL: 'Legal & Contracts',
+  ACCOUNTING: 'Accounting & AP',
+  VENDOR: 'Vendor Portal',
 };
 
 export const SSA_PORTAL_META: Record<
@@ -67,6 +71,10 @@ export const SSA_PORTAL_META: Record<
     badge: 'FIELD OPS',
     focusSummary: 'Check-in absensi GPS geofence + liveness, ajukan izin/PTW & unduh slip gaji terenkripsi.',
   },
+  DOC_CONTROL: { portalName: 'Portal Document Control', badge: 'DOCUMENTS', focusSummary: 'Kelola revisi dokumen, transmittal, dan verifikasi BAST.' },
+  LEGAL: { portalName: 'Portal Legal', badge: 'CONTRACTS', focusSummary: 'Review kontrak dan pantau bank guarantee.' },
+  ACCOUNTING: { portalName: 'Portal Accounting', badge: 'ACCOUNTS PAYABLE', focusSummary: 'Kelola invoice vendor dan proses pencocokan 3-way.' },
+  VENDOR: { portalName: 'Vendor Portal', badge: 'EXTERNAL', focusSummary: 'Kelola penawaran dan dokumen vendor.' },
 };
 
 export interface BoqDivisionMeta {
@@ -121,6 +129,9 @@ export const BOQ_DIVISION_MAP: Record<BoqDivision, BoqDivisionMeta> = {
 };
 
 export const SSA_MODULES: SsaNavModule[] = [
+  { id: 'doc-control', label: 'Document Control', shortDesc: 'Controlled revisions, transmittals & BAST', href: '/dashboard/doc-control', iconName: 'EpcBoqDraftingIcon', allowedRoles: ['DOC_CONTROL'] },
+  { id: 'legal', label: 'Legal & Contracts', shortDesc: 'Contract reviews and bank guarantees', href: '/dashboard/legal', iconName: 'EpcPayslipVaultIcon', allowedRoles: ['LEGAL'] },
+  { id: 'accounting', label: 'Accounting & AP', shortDesc: 'Vendor invoices and three-way matching', href: '/dashboard/accounting', iconName: 'EpcFinanceLedgerIcon', allowedRoles: ['ACCOUNTING'] },
   {
     id: 'overview',
     label: 'Overview',

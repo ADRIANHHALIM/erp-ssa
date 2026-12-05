@@ -56,7 +56,17 @@ export function PortalRouter() {
       return <ElectricalEngineeringPortal />;
     case 'WORKER':
       return <SiteWorkerPortal />;
+    case 'DOC_CONTROL':
+      return <NewTeamPortal title="Document Control" description="Kelola revisi dokumen, transmittal, dan verifikasi BAST." />;
+    case 'LEGAL':
+      return <NewTeamPortal title="Legal & Contracts" description="Review kontrak dan pantau bank guarantee." />;
+    case 'ACCOUNTING':
+      return <NewTeamPortal title="Accounting & AP" description="Kelola invoice vendor dan proses pencocokan 3-way." />;
     default:
       return <PortalLoadingSkeleton />;
   }
+}
+
+function NewTeamPortal({ title, description }: { title: string; description: string }) {
+  return <Card className="p-6"><h1 className="text-2xl font-semibold">{title}</h1><p className="mt-2 text-sm text-slate-600">{description}</p></Card>;
 }

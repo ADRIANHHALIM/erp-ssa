@@ -31,6 +31,7 @@ export async function POST(request: NextRequest) {
         fullName: true,
         role: true,
         organizationId: true,
+        supplierId: true,
         isActive: true,
       },
     });
@@ -56,6 +57,7 @@ export async function POST(request: NextRequest) {
       fullName: user.fullName,
       role: user.role,
       organizationId: user.organizationId,
+      ...(user.role === 'VENDOR' && user.supplierId ? { supplierId: user.supplierId } : {}),
     });
 
     const response = NextResponse.json({

@@ -12,6 +12,7 @@ export interface SsaUser {
   fullName: string;
   role: SsaRole;
   organizationId: string;
+  supplierId?: string | null;
   organization?: { code: string; name: string };
 }
 
