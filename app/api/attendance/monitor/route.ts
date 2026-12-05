@@ -191,6 +191,21 @@ export async function GET(request: Request) {
     };
   });
 
+  // Surface checked-in employees (most recent check-in/out first) at the top of the roster
+  fullRoster.sort((a, b) => {
+    const rank = (row: (typeof fullRoster)[number]) =>
+      row.hasCheckedIn ? 0 : row.onLeaveOrPtw ? 1 : 2;
+    const rankDiff = rank(a) - rank(b);
+    if (rankDiff !== 0) return rankDiff;
+    if (a.hasCheckedIn && b.hasCheckedIn) {
+      const aTs = a.latestLog ? new Date(a.latestLog.serverTimestamp).getTime() : 0;
+      const bTs = b.latestLog ? new Date(b.latestLog.serverTimestamp).getTime() : 0;
+      if (bTs !== aTs) return bTs - aTs;
+    }
+    const divDiff = a.division.localeCompare(b.division);
+    return divDiff !== 0 ? divDiff : a.fullName.localeCompare(b.fullName);
+  });
+
   const divisionMap = new Map<
     string,
     { division: string; total: number; present: number; notYet: number; hseWarning: number }

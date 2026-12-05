@@ -111,13 +111,15 @@ export async function requireApiSession(allowedRoles?: SsaRole[]): Promise<
   return { session };
 }
 
-export function buildSessionCookieOptions(maxAge = SESSION_TTL_SECONDS) {
+export function buildSessionCookieOptions(maxAge = SESSION_TTL_SECONDS, isHttps = false) {
+  const forceSecure = process.env.COOKIE_SECURE === 'true';
+  const forceInsecure = process.env.COOKIE_SECURE === 'false';
   return {
     name: SESSION_COOKIE_NAME,
     httpOnly: true,
     sameSite: 'lax' as const,
     path: '/',
-    secure: process.env.NODE_ENV === 'production',
+    secure: forceInsecure ? false : forceSecure || isHttps,
     maxAge,
   };
 }

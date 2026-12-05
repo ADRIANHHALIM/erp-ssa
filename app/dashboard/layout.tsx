@@ -140,7 +140,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       <div className="hidden lg:block sticky top-0 h-screen p-3 shrink-0">
         <aside
           aria-label="Desktop sidebar"
-          className={`h-full flex flex-col rounded-[20px] border-0 bg-[#FF9A00] text-[#14171A] shadow-[0_12px_30px_rgba(20,23,26,0.10)] transition-all duration-200 ${
+          className={`h-full flex flex-col rounded-[20px] border-0 bg-[#FF9A00] text-[#14171A] shadow-[0_12px_30px_rgba(20,23,26,0.10)] transition-[width] duration-200 ${
             sidebarOpen ? 'w-[268px]' : 'w-[104px]'
           }`}
         >
@@ -545,7 +545,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                 className="min-h-[36px] w-full min-w-0 bg-transparent border-0 text-sm font-medium text-[#14171A] tabular-nums focus:outline-none cursor-pointer truncate"
               >
                 {projects.length === 0 ? (
-                  <option value="">Loading projects...</option>
+                  <option value="">
+                    {loading ? 'Loading projects...' : 'Belum ada proyek'}
+                  </option>
                 ) : (
                   projects.map((proj) => (
                     <option key={proj.id} value={proj.id}>

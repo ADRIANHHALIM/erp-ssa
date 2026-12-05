@@ -1,8 +1,31 @@
+import os from "node:os";
 import type { NextConfig } from "next";
+
+function getLocalDevOrigins(): string[] {
+  const origins = new Set<string>(["localhost", "127.0.0.1"]);
+
+  for (const netList of Object.values(os.networkInterfaces())) {
+    for (const net of netList ?? []) {
+      if (net.family === "IPv4" && !net.internal) {
+        origins.add(net.address);
+      }
+    }
+  }
+
+  if (process.env.ALLOWED_DEV_ORIGINS) {
+    for (const host of process.env.ALLOWED_DEV_ORIGINS.split(",")) {
+      const trimmed = host.trim();
+      if (trimmed) origins.add(trimmed);
+    }
+  }
+
+  return Array.from(origins);
+}
 
 const nextConfig: NextConfig = {
   output: "standalone",
   skipTrailingSlashRedirect: true,
+  allowedDevOrigins: getLocalDevOrigins(),
   async rewrites() {
     const attendanceUrl =
       process.env.ATTENDANCE_APP_INTERNAL_URL ||

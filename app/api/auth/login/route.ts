@@ -68,8 +68,12 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    const isHttps =
+      request.nextUrl.protocol === 'https:' ||
+      request.headers.get('x-forwarded-proto') === 'https';
+
     response.cookies.set({
-      ...buildSessionCookieOptions(),
+      ...buildSessionCookieOptions(undefined, isHttps),
       value: token,
     });
 

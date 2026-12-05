@@ -55,9 +55,13 @@ export function AbsencePage() {
         params.set('projectId', activeProjectId);
       }
       const [logsRes, recapRes] = await Promise.all([
-        fetch(`/api/attendance/logs?${params.toString()}`, { credentials: 'include' }),
+        fetch(`/api/attendance/logs?${params.toString()}`, {
+          credentials: 'include',
+          cache: 'no-store',
+        }),
         fetch(`/api/attendance/recap?scope=self&period=${encodeURIComponent(selectedPeriod)}`, {
           credentials: 'include',
+          cache: 'no-store',
         }),
       ]);
       if (!logsRes.ok) {

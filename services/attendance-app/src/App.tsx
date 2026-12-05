@@ -410,7 +410,10 @@ export default function App() {
     async function initCameraAndHuman() {
       try {
         if (!navigator.mediaDevices?.getUserMedia) {
-          throw new Error('Camera API unavailable in this browser context.');
+          const msg = !window.isSecureContext
+            ? `Kamera diblokir browser karena alamat "${window.location.origin}" menggunakan HTTP non-localhost. Buka lewat http://localhost:3000 atau gunakan HTTPS.`
+            : 'Camera API unavailable in this browser context.';
+          throw new Error(msg);
         }
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },

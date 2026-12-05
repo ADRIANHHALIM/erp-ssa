@@ -33,6 +33,7 @@ export function AttendanceMonitorPage() {
   const [activeTab, setActiveTab] = useState<MonitorTab>('TODAY');
   const [date, setDate] = useState<string>(wibDate);
   const [lastLiveSyncAt, setLastLiveSyncAt] = useState<string | null>(null);
+  const [liveSyncTick, setLiveSyncTick] = useState<number>(0);
   const [division, setDivision] = useState<string>('ALL');
   const [chartDivisionFilter, setChartDivisionFilter] = useState<CanonicalDivisionBucket | null>(null);
   const [status, setStatus] = useState<string>('ALL');
@@ -44,17 +45,21 @@ export function AttendanceMonitorPage() {
 
   const isHrAdmin = user?.role === 'HR_ADMIN';
 
-  const loadMonitor = useCallback(async () => {
-    if (!isHrAdmin) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setErrorMsg(null);
+  const loadMonitor = useCallback(
+    async (silent = false) => {
+      if (!isHrAdmin) {
+        setLoading(false);
+        return;
+      }
+      if (!silent) {
+        setLoading(true);
+      }
+      setErrorMsg(null);
     try {
       const params = new URLSearchParams({ date, division, status, projectId });
       const res = await fetch(`/api/attendance/monitor?${params.toString()}`, {
         credentials: 'include',
+        cache: 'no-store',
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -79,7 +84,7 @@ export function AttendanceMonitorPage() {
   }, [loadMonitor]);
 
   useEffect(() => {
-    if (!isHrAdmin || activeTab !== 'TODAY') return;
+    if (!isHrAdmin) return;
     const es = new EventSource('/api/attendance/stream');
     es.onmessage = (ev) => {
       try {
@@ -89,15 +94,18 @@ export function AttendanceMonitorPage() {
           parsed.type === 'CLOCK_OUT' ||
           parsed.type === 'CORRECTION_APPROVED'
         ) {
-          void loadMonitor();
+          setLiveSyncTick((t) => t + 1);
+          void loadMonitor(true);
         }
       } catch {
         // Ignore malformed event
       }
     };
     const fallbackInterval = setInterval(() => {
-      void loadMonitor();
-    }, 30_000);
+      if (activeTab === 'TODAY') {
+        void loadMonitor(true);
+      }
+    }, 10_000);
     return () => {
       es.close();
       clearInterval(fallbackInterval);
@@ -158,7 +166,7 @@ export function AttendanceMonitorPage() {
                 <span>Absence Check-In</span>
               </Button>
             </Link>
-            <Button variant="outline" onClick={loadMonitor}>
+            <Button variant="outline" onClick={() => void loadMonitor(false)}>
               <RefreshCw size={14} aria-hidden="true" />
               <span>Refresh</span>
             </Button>
@@ -270,7 +278,10 @@ export function AttendanceMonitorPage() {
       )}
 
       {activeTab === 'RECAP' && (
-        <MonthlyRecapTab divisions={byDivision.map((d) => d.division)} />
+        <MonthlyRecapTab
+          divisions={byDivision.map((d) => d.division)}
+          liveSyncTick={liveSyncTick}
+        />
       )}
 
       {activeTab === 'LOCATIONS' && <AttendanceLocationsTab projects={projects} />}

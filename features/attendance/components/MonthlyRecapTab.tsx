@@ -24,9 +24,10 @@ import type { MonthlyRecapRow } from '../types';
 
 interface MonthlyRecapTabProps {
   divisions: string[];
+  liveSyncTick?: number;
 }
 
-export function MonthlyRecapTab({ divisions }: MonthlyRecapTabProps) {
+export function MonthlyRecapTab({ divisions, liveSyncTick = 0 }: MonthlyRecapTabProps) {
   const [period, setPeriod] = useState<string>(() => getWibParts().period);
   const [division, setDivision] = useState<string>('ALL');
   const [workingDays, setWorkingDays] = useState<number>(0);
@@ -37,14 +38,18 @@ export function MonthlyRecapTab({ divisions }: MonthlyRecapTabProps) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  const loadRecap = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
+  const loadRecap = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setLoading(true);
+      }
+      setErrorMsg(null);
     try {
       const params = new URLSearchParams({ period });
       if (division !== 'ALL') params.set('division', division);
       const res = await fetch(`/api/attendance/recap?${params.toString()}`, {
         credentials: 'include',
+        cache: 'no-store',
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -63,10 +68,18 @@ export function MonthlyRecapTab({ divisions }: MonthlyRecapTabProps) {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      void loadRecap();
+      void loadRecap(false);
     }, 0);
     return () => clearTimeout(timer);
   }, [loadRecap]);
+
+  useEffect(() => {
+    if (liveSyncTick === 0) return;
+    const timer = setTimeout(() => {
+      void loadRecap(true);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadRecap, liveSyncTick]);
 
   const totalPresent = rows.reduce((s, r) => s + r.presentDays, 0);
   const totalOvertimeH = rows.reduce((s, r) => s + r.overtimeHours, 0);
