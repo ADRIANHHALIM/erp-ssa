@@ -313,6 +313,7 @@ model Supplier {
   kycStatus         KycStatus @default(PENDING_KYC)
   kycReviewedBy     String?
   kycReviewedAt     DateTime?
+  kycReviewNotes    String?   @db.Text
   legalDocsJson     Json?
   picName           String?   @db.VarChar(150)
   bankName          String?   @db.VarChar(150)
@@ -667,6 +668,7 @@ model LegalContract {
   signedAt          DateTime?
   projectId         String?
   contractType      String    @default("CLIENT_SPK") @db.VarChar(40)
+  supplierId        String?
   counterpartyName  String?   @db.VarChar(255)
   fileKey           String?   @db.VarChar(500)
   liquidatedDamages String?   @db.Text
