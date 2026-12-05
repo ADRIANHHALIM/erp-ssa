@@ -149,6 +149,7 @@ model Project {
   boqHeaders            BoqHeader[]
   purchaseRequests      PurchaseRequest[]
   tenders               TenderPackage[]
+  purchaseOrders        PurchaseOrder[]
   employees             Employee[]
   attendanceLogs        AttendanceLog[]
   attendanceLocations   AttendanceLocation[]
@@ -318,6 +319,7 @@ model Supplier {
   historicalPrices HistoricalUnitPrice[]
   columnProfiles   VendorColumnProfile[]
   rfqInvites       VendorRfqInvite[]
+  purchaseOrders   PurchaseOrder[]
 
   @@map("suppliers")
   @@schema("epc")
@@ -437,6 +439,7 @@ model TenderInquiry {
   tender            TenderPackage         @relation(fields: [tenderId], references: [id], onDelete: Cascade)
   submissions       VendorBidSubmission[]
   invites           VendorRfqInvite[]
+  purchaseOrders    PurchaseOrder[]
 
   @@index([tenderId, status])
   @@map("tender_inquiries")
@@ -510,6 +513,25 @@ model VendorBidLine {
 
   @@index([boqItemId])
   @@map("vendor_bid_lines")
+  @@schema("procurement")
+}
+
+model PurchaseOrder {
+  id         String        @id @default(uuid())
+  poNumber   String        @unique @db.VarChar(60)
+  inquiryId  String
+  supplierId String
+  projectId  String
+  amount     Decimal       @db.Decimal(16, 2)
+  items      Json
+  status     String        @default("DRAFT") @db.VarChar(30)
+  createdAt  DateTime      @default(now())
+  inquiry    TenderInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  supplier   Supplier      @relation(fields: [supplierId], references: [id])
+  project    Project       @relation(fields: [projectId], references: [id])
+
+  @@index([inquiryId, supplierId])
+  @@map("purchase_orders")
   @@schema("procurement")
 }
 
