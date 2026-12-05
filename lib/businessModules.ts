@@ -228,13 +228,7 @@ export const SSA_MODULES: SsaNavModule[] = [
     shortDesc: 'Workforce master, HSE certification expiry & Permit-to-Work approvals',
     href: '/dashboard/employees',
     iconName: 'EpcHardHatIcon',
-    allowedRoles: [
-      'HR_ADMIN',
-      'DIRECTOR',
-      'ENG_CIVIL',
-      'ENG_MECHANICAL',
-      'ENG_ELECTRICAL',
-    ],
+    allowedRoles: ['HR_ADMIN', 'DIRECTOR'],
   },
   {
     id: 'payroll',
@@ -268,15 +262,7 @@ export const SSA_MODULES: SsaNavModule[] = [
     shortDesc: 'Transactional outbox, n8n AI HITL approvals & immutable audit log',
     href: '/dashboard/audit',
     iconName: 'EpcRelayAuditIcon',
-    allowedRoles: [
-      'HR_ADMIN',
-      'DIRECTOR',
-      'ESTIMATOR',
-      'PROCUREMENT',
-      'ENG_CIVIL',
-      'ENG_MECHANICAL',
-      'ENG_ELECTRICAL',
-    ],
+    allowedRoles: ['HR_ADMIN', 'DIRECTOR', 'ESTIMATOR'],
     badge: 'HITL',
   },
 ];

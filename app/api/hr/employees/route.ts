@@ -28,7 +28,7 @@ function computeHseStatus(expiry: Date | null): 'VALID' | 'EXPIRING_SOON' | 'EXP
 }
 
 export async function GET(request: NextRequest) {
-  const auth = await requireApiSession();
+  const auth = await requireApiSession(['HR_ADMIN', 'DIRECTOR']);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { searchParams } = new URL(request.url);

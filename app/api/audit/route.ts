@@ -3,7 +3,7 @@ import prisma from '@/lib/prisma';
 import { requireApiSession } from '@/lib/auth';
 
 export async function GET(request: NextRequest) {
-  const auth = await requireApiSession();
+  const auth = await requireApiSession(['HR_ADMIN', 'DIRECTOR', 'ESTIMATOR']);
   if (auth.errorResponse) return auth.errorResponse;
 
   const { searchParams } = new URL(request.url);
