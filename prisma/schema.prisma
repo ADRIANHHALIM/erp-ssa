@@ -145,11 +145,14 @@ model Project {
   status          String   @default("ACTIVE") @db.VarChar(40)
   createdAt       DateTime @default(now())
 
-  region                Region                 @relation(fields: [regionId], references: [id])
+  region                Region                   @relation(fields: [regionId], references: [id])
   boqHeaders            BoqHeader[]
   purchaseRequests      PurchaseRequest[]
   tenders               TenderPackage[]
   purchaseOrders        PurchaseOrder[]
+  controlledDocuments   ControlledDocument[]
+  legalContracts        LegalContract[]
+  billingMilestones     ClientBillingMilestone[]
   employees             Employee[]
   attendanceLogs        AttendanceLog[]
   attendanceLocations   AttendanceLocation[]
@@ -298,23 +301,23 @@ model BoqRevisionSnapshot {
 }
 
 model Supplier {
-  id            String    @id @default(uuid())
-  code          String    @unique @db.VarChar(60)
-  name          String    @db.VarChar(255)
-  category      String    @db.VarChar(100)
-  npwp          String?   @db.VarChar(50)
-  email         String?   @db.VarChar(191)
-  phone         String?   @db.VarChar(30)
-  paymentTerms  String?   @db.VarChar(100)
-  rating        Decimal   @default(4.5) @db.Decimal(3, 2)
-  kycStatus     KycStatus @default(PENDING_KYC)
-  kycReviewedBy String?
-  kycReviewedAt DateTime?
-  legalDocsJson Json?
-  picName       String?   @db.VarChar(150)
-  bankName      String?   @db.VarChar(150)
-  bankAccountName String? @db.VarChar(150)
-  bankAccountNumber String? @db.VarChar(80)
+  id                String    @id @default(uuid())
+  code              String    @unique @db.VarChar(60)
+  name              String    @db.VarChar(255)
+  category          String    @db.VarChar(100)
+  npwp              String?   @db.VarChar(50)
+  email             String?   @db.VarChar(191)
+  phone             String?   @db.VarChar(30)
+  paymentTerms      String?   @db.VarChar(100)
+  rating            Decimal   @default(4.5) @db.Decimal(3, 2)
+  kycStatus         KycStatus @default(PENDING_KYC)
+  kycReviewedBy     String?
+  kycReviewedAt     DateTime?
+  legalDocsJson     Json?
+  picName           String?   @db.VarChar(150)
+  bankName          String?   @db.VarChar(150)
+  bankAccountName   String?   @db.VarChar(150)
+  bankAccountNumber String?   @db.VarChar(80)
 
   vendorQuotes     VendorQuote[]
   users            User[]
@@ -522,18 +525,18 @@ model VendorBidLine {
 }
 
 model PurchaseOrder {
-  id         String        @id @default(uuid())
-  poNumber   String        @unique @db.VarChar(60)
-  inquiryId  String
-  supplierId String
-  projectId  String
-  amount     Decimal       @db.Decimal(16, 2)
-  items      Json
-  status     String        @default("DRAFT") @db.VarChar(30)
-  createdAt  DateTime      @default(now())
-  inquiry    TenderInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
-  supplier   Supplier      @relation(fields: [supplierId], references: [id])
-  project    Project       @relation(fields: [projectId], references: [id])
+  id           String              @id @default(uuid())
+  poNumber     String              @unique @db.VarChar(60)
+  inquiryId    String
+  supplierId   String
+  projectId    String
+  amount       Decimal             @db.Decimal(16, 2)
+  items        Json
+  status       String              @default("DRAFT") @db.VarChar(30)
+  createdAt    DateTime            @default(now())
+  inquiry      TenderInquiry       @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  supplier     Supplier            @relation(fields: [supplierId], references: [id])
+  project      Project             @relation(fields: [projectId], references: [id])
   deliveryDocs VendorDeliveryDoc[]
   invoices     VendorInvoice[]
 
@@ -562,7 +565,7 @@ model NegotiationRound {
   deadline    DateTime
   createdAt   DateTime             @default(now())
   responses   VendorBafoResponse[]
-  inquiry     TenderInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  inquiry     TenderInquiry        @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
   messages    NegotiationMessage[]
 
   @@unique([inquiryId, roundNumber])
@@ -571,15 +574,15 @@ model NegotiationRound {
 }
 
 model VendorBafoResponse {
-  id             String           @id @default(uuid())
-  roundId        String
-  supplierId     String
-  response       String           @db.VarChar(30)
-  revisedPrices  Json?
-  paymentTerms   String?          @db.VarChar(100)
-  leadTimeDays   Int?
-  createdAt      DateTime         @default(now())
-  round          NegotiationRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  id            String           @id @default(uuid())
+  roundId       String
+  supplierId    String
+  response      String           @db.VarChar(30)
+  revisedPrices Json?
+  paymentTerms  String?          @db.VarChar(100)
+  leadTimeDays  Int?
+  createdAt     DateTime         @default(now())
+  round         NegotiationRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
 
   @@unique([roundId, supplierId])
   @@index([supplierId, createdAt])
@@ -617,12 +620,23 @@ model HistoricalUnitPrice {
 }
 
 model ControlledDocument {
-  id        String   @id @default(uuid())
-  tenderId  String?
-  title     String   @db.VarChar(255)
-  fileKey   String   @db.VarChar(500)
-  status    String   @default("ACTIVE") @db.VarChar(30)
-  createdAt DateTime @default(now())
+  id             String                @id @default(uuid())
+  tenderId       String?
+  projectId      String?
+  documentNumber String?               @unique @db.VarChar(100)
+  documentType   String?               @db.VarChar(60)
+  revision       Int                   @default(0)
+  supersedesId   String?
+  createdById    String?
+  title          String                @db.VarChar(255)
+  fileKey        String                @db.VarChar(500)
+  status         String                @default("ACTIVE") @db.VarChar(30)
+  reviewNotes    String?               @db.Text
+  createdAt      DateTime              @default(now())
+  project        Project?              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  supersedes     ControlledDocument?   @relation("DocumentRevisions", fields: [supersedesId], references: [id])
+  revisions      ControlledDocument[]  @relation("DocumentRevisions")
+  transmittals   DocumentTransmittal[]
 
   @@index([tenderId, status])
   @@map("controlled_documents")
@@ -630,10 +644,15 @@ model ControlledDocument {
 }
 
 model DocumentTransmittal {
-  id         String   @id @default(uuid())
-  documentId String
-  reference  String   @unique @db.VarChar(100)
-  sentAt     DateTime @default(now())
+  id              String             @id @default(uuid())
+  documentId      String
+  reference       String             @unique @db.VarChar(100)
+  recipientEmail  String?            @db.VarChar(191)
+  notes           String?            @db.Text
+  acknowledgedAt  DateTime?
+  acknowledgement String?            @db.Text
+  sentAt          DateTime           @default(now())
+  document        ControlledDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
   @@index([documentId, sentAt])
   @@map("document_transmittals")
@@ -641,11 +660,22 @@ model DocumentTransmittal {
 }
 
 model LegalContract {
-  id         String    @id @default(uuid())
-  tenderId   String?
-  contractNo String    @unique @db.VarChar(100)
-  status     String    @default("DRAFT") @db.VarChar(30)
-  signedAt   DateTime?
+  id                String    @id @default(uuid())
+  tenderId          String?
+  contractNo        String    @unique @db.VarChar(100)
+  status            String    @default("DRAFT") @db.VarChar(30)
+  signedAt          DateTime?
+  projectId         String?
+  contractType      String    @default("CLIENT_SPK") @db.VarChar(40)
+  counterpartyName  String?   @db.VarChar(255)
+  fileKey           String?   @db.VarChar(500)
+  liquidatedDamages String?   @db.Text
+  retentionPct      Decimal?  @db.Decimal(5, 2)
+  paymentTerms      String?   @db.VarChar(255)
+  forceMajeure      String?   @db.Text
+  warrantyMonths    Int?
+  riskChecklist     Json?
+  project           Project?  @relation(fields: [projectId], references: [id])
 
   @@index([status])
   @@map("legal_contracts")
@@ -659,6 +689,9 @@ model BankGuarantee {
   reference  String   @unique @db.VarChar(100)
   amount     Decimal  @db.Decimal(16, 2)
   expiryDate DateTime
+  supplierId String?
+  fileKey    String?  @db.VarChar(500)
+  notes      String?  @db.Text
 
   @@index([expiryDate])
   @@map("bank_guarantees")
@@ -666,13 +699,17 @@ model BankGuarantee {
 }
 
 model VendorDeliveryDoc {
-  id              String   @id @default(uuid())
+  id              String         @id @default(uuid())
   supplierId      String
   purchaseOrderId String?
-  fileKey         String   @db.VarChar(500)
-  status          String   @default("PENDING") @db.VarChar(30)
-  acceptedQty     Decimal? @db.Decimal(16, 3)
-  createdAt       DateTime @default(now())
+  fileKey         String         @db.VarChar(500)
+  status          String         @default("PENDING") @db.VarChar(30)
+  documentType    String         @default("SURAT_JALAN") @db.VarChar(40)
+  reviewNotes     String?        @db.Text
+  verifiedById    String?
+  verifiedAt      DateTime?
+  acceptedQty     Decimal?       @db.Decimal(16, 3)
+  createdAt       DateTime       @default(now())
   purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
 
   @@index([supplierId, status])
@@ -681,14 +718,14 @@ model VendorDeliveryDoc {
 }
 
 model VendorInvoice {
-  id              String   @id @default(uuid())
+  id              String         @id @default(uuid())
   supplierId      String
   purchaseOrderId String?
-  invoiceNo       String   @unique @db.VarChar(100)
-  invoiceAmount   Decimal  @db.Decimal(16, 2)
-  fileKey         String?  @db.VarChar(500)
-  status          String   @default("PENDING") @db.VarChar(30)
-  createdAt       DateTime @default(now())
+  invoiceNo       String         @unique @db.VarChar(100)
+  invoiceAmount   Decimal        @db.Decimal(16, 2)
+  fileKey         String?        @db.VarChar(500)
+  status          String         @default("PENDING") @db.VarChar(30)
+  createdAt       DateTime       @default(now())
   purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
 
   @@index([supplierId, status])
@@ -697,16 +734,40 @@ model VendorInvoice {
 }
 
 model ClientBillingMilestone {
-  id        String    @id @default(uuid())
-  projectId String
-  code      String    @db.VarChar(60)
-  title     String    @db.VarChar(255)
-  amount    Decimal   @db.Decimal(16, 2)
-  dueAt     DateTime?
-  status    String    @default("PENDING") @db.VarChar(30)
+  id            String    @id @default(uuid())
+  projectId     String
+  code          String    @db.VarChar(60)
+  title         String    @db.VarChar(255)
+  amount        Decimal   @db.Decimal(16, 2)
+  dueAt         DateTime?
+  status        String    @default("PENDING") @db.VarChar(30)
+  deliveryDocId String?
+  retentionPct  Decimal   @default(0) @db.Decimal(5, 2)
+  ppnAmount     Decimal   @default(0) @db.Decimal(16, 2)
+  pphAmount     Decimal   @default(0) @db.Decimal(16, 2)
+  cashInAt      DateTime?
+  project       Project   @relation(fields: [projectId], references: [id])
 
   @@unique([projectId, code])
   @@map("client_billing_milestones")
+  @@schema("accounting")
+}
+
+model ThreeWayMatchRecord {
+  id               String   @id @default(uuid())
+  purchaseOrderId  String
+  deliveryDocId    String
+  invoiceId        String
+  status           String   @db.VarChar(30)
+  amountVariance   Decimal  @db.Decimal(16, 2)
+  quantityVariance Decimal  @db.Decimal(16, 3)
+  overrideReason   String?  @db.Text
+  checkedById      String
+  checkedAt        DateTime @default(now())
+
+  @@unique([purchaseOrderId, deliveryDocId, invoiceId])
+  @@index([status, checkedAt])
+  @@map("three_way_match_records")
   @@schema("accounting")
 }
 
@@ -805,6 +866,8 @@ model Employee {
   birthDate         DateTime
   hseCertName       String?   @db.VarChar(150)
   hseCertExpiry     DateTime?
+  contractType      String?   @db.VarChar(40)
+  contractExpiry    DateTime?
   email             String?   @db.VarChar(191)
   phone             String?   @db.VarChar(30)
   bankAccount       String?   @db.VarChar(100)
