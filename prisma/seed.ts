@@ -33,6 +33,9 @@ async function main() {
     { email: 'mechanical@ptssa.co.id', fullName: 'Dimas Pratama', role: 'ENG_MECHANICAL' },
     { email: 'electrical@ptssa.co.id', fullName: 'Sari Wulandari', role: 'ENG_ELECTRICAL' },
     { email: 'worker.welder@ptssa.co.id', fullName: 'Agus Pratama', role: 'WORKER' },
+    { email: 'doc.control@ptssa.co.id', fullName: 'Nadia Permata', role: 'DOC_CONTROL' },
+    { email: 'legal@ptssa.co.id', fullName: 'Rizky Mahendra', role: 'LEGAL' },
+    { email: 'accounting@ptssa.co.id', fullName: 'Intan Puspita', role: 'ACCOUNTING' },
   ];
 
   const usersByEmail = new Map<string, string>();
@@ -937,6 +940,41 @@ async function main() {
       create: s,
     });
     suppliersByCode.set(s.code, record.id);
+  }
+
+  const vendorAccounts = [
+    { email: 'vendor.grp@vendor-demo.id', fullName: 'Vendor GRP', supplierCode: 'SUP-SSA-001', kycStatus: 'VERIFIED' as const },
+    { email: 'vendor.sbf@vendor-demo.id', fullName: 'Vendor SBF', supplierCode: 'SUP-SSA-002', kycStatus: 'PENDING_KYC' as const },
+    { email: 'vendor.schneider@vendor-demo.id', fullName: 'Vendor Schneider', supplierCode: 'SUP-SSA-004', kycStatus: 'VERIFIED' as const },
+  ];
+  for (const vendor of vendorAccounts) {
+    const supplierId = suppliersByCode.get(vendor.supplierCode)!;
+    await prisma.supplier.update({ where: { id: supplierId }, data: { kycStatus: vendor.kycStatus } });
+    await prisma.user.upsert({
+      where: { email: vendor.email },
+      update: { fullName: vendor.fullName, role: 'VENDOR', supplierId, isActive: true },
+      create: { organizationId: org.id, email: vendor.email, passwordHash, fullName: vendor.fullName, role: 'VENDOR', supplierId, isActive: true },
+    });
+  }
+
+  const tenderSeeds = [
+    { code: 'TND-SSA-2026-001', projectId: cikandeProjectId, title: 'Workshop Cikande Fabrication Package', clientName: 'PT Krakatau Industrial Estate', status: 'TBE_CBE_BAFO' as const, submissionDeadline: new Date(Date.now() + 14 * 86400000) },
+    { code: 'TND-SSA-2026-002', projectId: batangProjectId, title: 'PLTU Batang Unit 2 Piping Package', clientName: 'PT Bhimasena Power Indonesia', status: 'AWARDED_ACTIVE' as const, submissionDeadline: new Date(Date.now() - 7 * 86400000) },
+  ];
+  for (const tenderSeed of tenderSeeds) {
+    const { code, ...data } = tenderSeed;
+    const tender = await prisma.tenderPackage.upsert({ where: { code }, update: data, create: { code, ...data, createdById: usersByEmail.get('estimator@ptssa.co.id')! } });
+    if (code.endsWith('001')) {
+      await prisma.tenderInquiry.upsert({ where: { code: `${code}-INQ-01` }, update: {}, create: { tenderId: tender.id, boqVersionId: '1', code: `${code}-INQ-01`, title: 'Fabrication and material inquiry', category: 'STEEL', negotiationMode: 'BLIND_COUNTER_OFFER', closingAt: new Date(Date.now() + 3 * 86400000), status: 'CLOSED' } });
+    }
+  }
+  const historicalSeeds = [
+    { itemCode: 'ASTM-A36-WF300', description: 'Baja profil WF 300', unit: 'kg', unitPrice: 24500, supplierId: suppliersByCode.get('SUP-SSA-001')!, regionCode: 'BANTEN-CIKANDE' },
+    { itemCode: 'ASTM-A36-WF300', description: 'Baja profil WF 300', unit: 'kg', unitPrice: 25800, supplierId: suppliersByCode.get('SUP-SSA-002')!, regionCode: 'BANTEN-CIKANDE' },
+    { itemCode: 'CRANE-50T-RENT', description: 'Sewa crawler crane 50 ton', unit: 'day', unitPrice: 18500000, supplierId: suppliersByCode.get('SUP-SSA-003')!, regionCode: 'JATENG-BATANG' },
+  ];
+  for (const price of historicalSeeds) {
+    if (!(await prisma.historicalUnitPrice.findFirst({ where: { itemCode: price.itemCode, supplierId: price.supplierId, regionCode: price.regionCode } }))) await prisma.historicalUnitPrice.create({ data: price });
   }
 
   // 4 PRs spread across all 4 projects covering PO_ISSUED, EXECUTIVE_OVER_500M, STANDARD_UNDER_500M, and PENDING_APPROVAL
