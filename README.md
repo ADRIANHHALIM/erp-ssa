@@ -118,3 +118,5 @@ cd services/attendance-app && npm install && npm run dev
 ```bash
 UAT_BASE_URL=http://localhost:3000 npm run uat
 ```
+
+See [docs/UAT-REPORT.md](docs/UAT-REPORT.md) for the latest recorded verification and [docs/INFRASTRUCTURE-RUNBOOK.md](docs/INFRASTRUCTURE-RUNBOOK.md) for production cutover and rollback steps. A UAT pass requires a running seeded database and application server.
