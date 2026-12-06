@@ -37,8 +37,7 @@ export function getStorageDriver(): StorageDriver {
 }
 
 export function getLocalStorageDir(): string {
-  const configured = process.env.STORAGE_LOCAL_DIR?.trim() || './storage/uploads';
-  return path.resolve(/*turbopackIgnore: true*/ process.cwd(), configured);
+  return path.join(/*turbopackIgnore: true*/ process.cwd(), 'storage', 'uploads');
 }
 
 export function isValidStorageSegment(segment: string): boolean {
@@ -69,7 +68,7 @@ export function resolveSafeStoragePath(storageKey: string): string | null {
   }
   const segments = normalizedKey.split('/');
   const baseDir = getLocalStorageDir();
-  const resolved = path.resolve(/*turbopackIgnore: true*/ baseDir, ...segments);
+  const resolved = `${baseDir}${path.sep}${segments.join(path.sep)}`;
   const normalizedBase = baseDir.endsWith(path.sep) ? baseDir : `${baseDir}${path.sep}`;
   if (!resolved.startsWith(normalizedBase)) {
     return null;
@@ -213,7 +212,7 @@ export async function putObject(params: {
   if (!fullPath) {
     throw new StorageValidationError('Failed to resolve safe storage path.');
   }
-  await fs.mkdir(path.dirname(fullPath), { recursive: true });
+  await fs.mkdir(fullPath.slice(0, fullPath.lastIndexOf(path.sep)), { recursive: true });
   await fs.writeFile(fullPath, params.body);
   return { key: normalizedKey, driver };
 }
@@ -250,7 +249,8 @@ export async function getObjectStream(key: string): Promise<{
     if (!stat.isFile()) return null;
     const nodeStream = (await import('fs')).createReadStream(fullPath);
     const webStream = Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
-    const ext = path.extname(fullPath).toLowerCase();
+    const extensionIndex = normalizedKey.lastIndexOf('.');
+    const ext = extensionIndex >= 0 ? normalizedKey.slice(extensionIndex).toLowerCase() : '';
     const contentType =
       ext === '.png'
         ? 'image/png'

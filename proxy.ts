@@ -3,6 +3,8 @@ import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
 
 function isPublicApiPath(pathname: string) {
   return pathname === '/api/health' || pathname.startsWith('/api/auth/') ||
+    // This handler validates its signed attendance embed token or falls back to a session.
+    pathname === '/api/attendance/check-in' ||
     pathname === '/api/system/time' || pathname.startsWith('/api/vendor/invite/') ||
     pathname === '/api/callbacks/n8n';
 }

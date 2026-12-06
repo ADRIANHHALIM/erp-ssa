@@ -24,6 +24,10 @@ function getLocalDevOrigins(): string[] {
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // User uploads are runtime data persisted outside the standalone bundle.
+  outputFileTracingExcludes: {
+    "/*": ["./storage/uploads/**"],
+  },
   skipTrailingSlashRedirect: true,
   allowedDevOrigins: getLocalDevOrigins(),
   async rewrites() {

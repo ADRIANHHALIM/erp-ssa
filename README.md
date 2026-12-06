@@ -48,7 +48,7 @@ Zero-dependency SVG + HTML `<ExecutiveComboChart />` (`components/ui/ExecutiveCo
 
 ## Security & Storage Highlights
 
-- **Zero Base64 Blobs in PostgreSQL**: `lib/storage.ts` validates uploaded images (`<= 2 MB`, JPEG `FF D8 FF` / PNG `89 50 4E 47` magic bytes), writes binary files to `STORAGE_LOCAL_DIR` (S3/MinIO-ready via `STORAGE_DRIVER`), and stores only `/api/attendance/photos/...` in `hr.AttendanceLog.photoUrl`.
+- **Zero Base64 Blobs in PostgreSQL**: `lib/storage.ts` validates uploaded images (`<= 2 MB`, JPEG `FF D8 FF` / PNG `89 50 4E 47` magic bytes), writes binary files under the fixed `storage/uploads` root (S3/MinIO-ready via `STORAGE_DRIVER`), and stores only `/api/attendance/photos/...` in `hr.AttendanceLog.photoUrl`.
 - **RBAC Photo Streaming**: `GET /api/attendance/photos/[...key]` enforces `requireApiSession` (`401` unauthenticated, `403` non-owner non-HR/Director, `400` on path traversal / invalid segments) and streams with `X-Content-Type-Options: nosniff` and `Cache-Control: private, max-age=3600`.
 - **API, Webhook & Time Hardening**: `requireApiSession` role checks on all routes, HMAC-SHA256 + 5-minute replay-window verification on `/api/callbacks/n8n`, same-origin `postMessage` handshake for the attendance iframe, and **Authoritative WIB World Clock** (`lib/worldTime.ts`, `/api/system/time`, `LiveWorldClock`, SSE `/api/attendance/stream`, `CLIENT_CLOCK_DRIFT` guard, and `SEED_TODAY_ATTENDANCE="false"` pure live mode).
 

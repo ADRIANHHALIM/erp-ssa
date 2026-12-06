@@ -83,7 +83,6 @@ services:
       SMTP_FROM: ${SMTP_FROM:-PT SSA HRD System <hrd@ptssa.co.id>}
       SMTP_OVERRIDE_TO: ${SMTP_OVERRIDE_TO:-}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
-      STORAGE_LOCAL_DIR: ${STORAGE_LOCAL_DIR:-/app/storage/uploads}
       NODE_ENV: production
     volumes:
       - ssa_uploads:/app/storage/uploads
